@@ -173,14 +173,17 @@ public sealed class ReplayParserLog : IDisposable
 
         public override FourCC NextEntry()
         {
+            uint tag;
             try
             {
-                return new(_input.ReadUInt32());
+                tag = _input.ReadUInt32();
             }
             catch (EndOfStreamException)
             {
                 return default;
             }
+            // a zero here is not the end of the replay but a misread, e.g. a Boss Mod Reborn field the reader didn't skip
+            return tag != 0 ? new(tag) : throw new InvalidOperationException("Replay contains an empty tag");
         }
 
         public override bool CanRead() => true;
@@ -222,52 +225,82 @@ public sealed class ReplayParserLog : IDisposable
         public override ulong ReadActorID() => _input.ReadUInt64();
     }
 
+    // Boss Mod Reborn logs share the format but write a few things differently, which makes a plain read fail or stop early.
+    // Such logs get read again as Reborn ones; the oldest also wrote the Beastmaster beast count as an int.
+    private enum Flavor { Vbm, Reborn, RebornIntBeastCount }
+
     public static Replay Parse(string path, ref float progress, CancellationToken cancel)
     {
-        try
+        Replay? best = null;
+        var bestFlavor = Flavor.Vbm;
+        Exception? error = null;
+        foreach (var flavor in Enum.GetValues<Flavor>())
         {
-            Input? input = null;
-            Stream rawStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            Span<byte> header = stackalloc byte[4];
-            if (rawStream.Read(header) == header.Length)
+            try
             {
-                var headerMagic = new FourCC(header);
-                if (headerMagic == ReplayLogFormatMagic.CompressedBinary)
-                {
-                    var decompressStream = new BrotliStream(rawStream, CompressionMode.Decompress, false);
-                    input = new BinaryInput(decompressStream);
-                }
-                else if (headerMagic == ReplayLogFormatMagic.RawBinary)
-                {
-                    input = new BinaryInput(rawStream);
-                }
+                var replay = Parse(path, ref progress, cancel, flavor, out var incomplete);
+                if (best == null || replay.Ops.Count > best.Ops.Count)
+                    (best, bestFlavor) = (replay, flavor);
+                if (!incomplete)
+                    break;
             }
-            if (input == null)
+            catch (Exception e)
             {
-                rawStream.Seek(0, SeekOrigin.Begin);
-                input = new TextInput(rawStream);
+                error ??= e;
+                if (flavor != Flavor.Vbm)
+                    Service.Log($"Reading {path} as {flavor} failed: {e.Message}");
             }
-
-            var streamInvLength = 1.0f / rawStream.Length;
-            var curOp = 0;
-            using ReplayBuilder builder = new(path);
-            using ReplayParserLog parser = new(input, builder);
-            while (parser.ParseLine())
-            {
-                if ((++curOp & 0x3ff) == 0)
-                {
-                    progress = rawStream.Position * streamInvLength;
-                    if (cancel.IsCancellationRequested)
-                        break;
-                }
-            }
-            return cancel.IsCancellationRequested ? new() : builder.Finish();
         }
-        catch (Exception e)
+
+        if (best == null)
         {
-            Service.Log($"Failed to read {path}: {e}");
+            Service.Log($"Failed to read {path}: {error}");
             return new();
         }
+        if (bestFlavor != Flavor.Vbm)
+            Service.Log($"Read {path} as {bestFlavor}");
+        return best;
+    }
+
+    private static Replay Parse(string path, ref float progress, CancellationToken cancel, Flavor flavor, out bool incomplete)
+    {
+        Input? input = null;
+        Stream rawStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Span<byte> header = stackalloc byte[4];
+        if (rawStream.Read(header) == header.Length)
+        {
+            var headerMagic = new FourCC(header);
+            if (headerMagic == ReplayLogFormatMagic.CompressedBinary)
+            {
+                var decompressStream = new BrotliStream(rawStream, CompressionMode.Decompress, false);
+                input = new BinaryInput(decompressStream);
+            }
+            else if (headerMagic == ReplayLogFormatMagic.RawBinary)
+            {
+                input = new BinaryInput(rawStream);
+            }
+        }
+        if (input == null)
+        {
+            rawStream.Seek(0, SeekOrigin.Begin);
+            input = new TextInput(rawStream);
+        }
+
+        var streamInvLength = 1.0f / rawStream.Length;
+        var curOp = 0;
+        using ReplayBuilder builder = new(path);
+        using ReplayParserLog parser = new(input, builder, flavor);
+        while (parser.ParseLine())
+        {
+            if ((++curOp & 0x3ff) == 0)
+            {
+                progress = rawStream.Position * streamInvLength;
+                if (cancel.IsCancellationRequested)
+                    break;
+            }
+        }
+        incomplete = parser._incomplete;
+        return cancel.IsCancellationRequested ? new() : builder.Finish();
     }
 
     private readonly Input _input;
@@ -280,10 +313,15 @@ public sealed class ReplayParserLog : IDisposable
     private DateTime _legacyPrevTS;
     private double _invQPF = 1.0 / TimeSpan.TicksPerSecond;
 
-    private ReplayParserLog(Input input, ReplayBuilder builder)
+    private bool _incomplete; // stream ended mid-record
+    private readonly Flavor _flavor; // Boss Mod Reborn logs: ACT+ carries an extra int from version 27, and RFLG (render flags) records exist
+    private bool _reborn => _flavor != Flavor.Vbm;
+
+    private ReplayParserLog(Input input, ReplayBuilder builder, Flavor flavor)
     {
         _input = input;
         _builder = builder;
+        _flavor = flavor;
         _dispatch = new()
         {
             [new("VER "u8)] = ParseVersion,
@@ -397,6 +435,8 @@ public sealed class ReplayParserLog : IDisposable
             [new("RACT"u8)] = ParseReplayActions,
             [new("RPRI"u8)] = ParseReplayPriorities
         };
+        if (_reborn)
+            _dispatch[new("RFLG"u8)] = () => { _input.ReadActorID(); _input.ReadInt(); return null; };
     }
 
     public void Dispose() => _input.Dispose();
@@ -425,6 +465,7 @@ public sealed class ReplayParserLog : IDisposable
         catch (EndOfStreamException ex)
         {
             Service.PluginLog.Warning(ex, $"The replay is incomplete.");
+            _incomplete = true;
             return false;
         }
 
@@ -561,7 +602,7 @@ public sealed class ReplayParserLog : IDisposable
         }
         else
         {
-            return new
+            var op = new ActorState.OpCreate
             (
                 _input.ReadULong(true),
                 _input.ReadUInt(true),
@@ -580,6 +621,9 @@ public sealed class ReplayParserLog : IDisposable
                 _input.ReadActorID(),
                 _version >= 14 ? _input.ReadUInt(false) : 0
             );
+            if (_reborn && _version >= 27)
+                _input.ReadInt(); // Reborn-only field, not used here
+            return op;
         }
     }
 
@@ -815,7 +859,7 @@ public sealed class ReplayParserLog : IDisposable
     private ClientState.OpBeastmasterBeastsChange ParseClientBeastmasterBeasts()
     {
         var contents = new byte[ClientState.NumBeastmasterBeasts];
-        var count = _input.ReadByte(false);
+        var count = _flavor == Flavor.RebornIntBeastCount ? _input.ReadInt() : _input.ReadByte(false);
         for (var i = 0; i < count; i++)
             contents[i] = _input.ReadByte(false);
         return new(contents);
