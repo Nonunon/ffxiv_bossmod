@@ -665,14 +665,14 @@ class T07DoomtrainStates : StateMachineBuilder
         ComponentCondition<AetherSurge>(id + 0x20, 10.7f, a => a.NumCasts >= 4, "Cones 1", 2);
         ComponentCondition<AetherialRay>(id + 0x21, 1.8f, a => a.NumCasts >= 1, "Tank cone 1")
             .SetHint(StateMachine.StateHint.Tankbuster);
-        ComponentCondition<AetherSurge>(id + 0x30, 7.5f, a => a.NumCasts >= 8, "Cones 2");
+        ComponentCondition<AetherSurge>(id + 0x30, 7.5f, a => a.NumCasts >= 8, "Cones 2", 2);
         ComponentCondition<AetherialRay>(id + 0x31, 1.6f, a => a.NumCasts >= 2, "Tank cone 2")
             .SetHint(StateMachine.StateHint.Tankbuster);
-        // third set starts 4.5-7.2s after the second resolves; a slow kill sees a fourth start before the orb dies
-        ComponentCondition<AetherSurge>(id + 0x40, 10.5f, a => a.NumCasts >= 12, "Cones 3", 3);
-        ComponentCondition<AetherialRay>(id + 0x41, 1.6f, a => a.NumCasts >= 3, "Tank cone 3", 2)
+        // third set starts 4.5-7.2s after the second resolves; a fast kill never sees it, a slow one sees a fourth start
+        ComponentCondition<AetherSurge>(id + 0x40, 10.5f, a => a.NumCasts >= 12 || OrbDead(), "Cones 3", 4);
+        ComponentCondition<AetherialRay>(id + 0x41, 1.6f, a => a.NumCasts >= 3 || OrbDead(), "Tank cone 3", 3)
             .SetHint(StateMachine.StateHint.Tankbuster);
-        Condition(id + 0x48, 3, () => Module.Enemies(OID.AetherIntermission).All(a => a.IsDeadOrDestroyed), "Orb dies", 30)
+        Condition(id + 0x48, 3, OrbDead, "Orb dies", 30)
             .DeactivateOnExit<AetherSurge>()
             .DeactivateOnExit<AetherialRay>();
         ComponentCondition<RunawayTrain>(id + 0x50, 19.5f, r => r.NumCasts > 0, "Raidwide")
@@ -680,6 +680,8 @@ class T07DoomtrainStates : StateMachineBuilder
             .ExecOnExit<CarGeometry>(c => c.Car = 4)
             .SetHint(StateMachine.StateHint.Raidwide);
     }
+
+    private bool OrbDead() => Module.Enemies(OID.AetherIntermission).All(a => a.IsDeadOrDestroyed);
 
     private void Car4Return(uint id, float delay)
     {
