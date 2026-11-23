@@ -162,13 +162,6 @@ class CarGeometry : BossComponent
     // thunderous breath needs everyone up; plasma beams can leave a platform as the only safe spot
     private bool NeedPads => (Module.FindComponent<HeadOnEmission>()?.GoUp ?? false) || (Module.FindComponent<LevinSignal>()?.Pending ?? false);
 
-    // a knockback or pull that slides you over a pad jumps you mid-slide, so don't start in a pad's lane
-    public void AddPadLaneHints(AIHints hints, WDir startDir, float distance, DateTime activation)
-    {
-        foreach (var p in Portals)
-            hints.AddForbiddenZone(ShapeDistance.Rect(p, startDir, distance, 0, 1.25f), activation);
-    }
-
     private void SetPlain(WPos center)
     {
         Arena.Bounds = new ArenaBoundsRect(10, CarHeight);
@@ -321,17 +314,7 @@ class Electray(BossModule module) : Components.GenericAOEs(module)
 
 class LightningBurst(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeCircle(5), (uint)IconID.LightningBurst, AID.LightningBurst, centerAtTarget: true, damageType: AIHints.PredictedDamageType.Tankbuster);
 
-class LightningExpress(BossModule module) : Components.KnockbackFromCastTarget(module, AID.LightningExpress, 30, kind: Kind.DirForward, stopAtWall: true)
-{
-    private readonly CarGeometry? _car = module.FindComponent<CarGeometry>();
-
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        base.AddAIHints(slot, actor, assignment, hints);
-        foreach (var c in Casters)
-            _car?.AddPadLaneHints(hints, new(0, -1), Distance, Module.CastFinishAt(c.CastInfo));
-    }
-}
+class LightningExpress(BossModule module) : Components.KnockbackFromCastTarget(module, AID.LightningExpress, 30, kind: Kind.DirForward, stopAtWall: true);
 
 // the helper's cast ends with the pull, the boss's visual a second earlier; it pulls the whole car up to ~19y forward (crates block it)
 class Windpipe(BossModule module) : Components.KnockbackFromCastTarget(module, AID.Windpipe, 19, kind: Kind.DirForward, stopAtWall: true)
@@ -359,13 +342,6 @@ class Windpipe(BossModule module) : Components.KnockbackFromCastTarget(module, A
             }
         }
         return VV.Max(dist, VFloat.Zero);
-    }
-
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        base.AddAIHints(slot, actor, assignment, hints);
-        foreach (var c in Casters)
-            _car?.AddPadLaneHints(hints, new(0, 1), Distance, Module.CastFinishAt(c.CastInfo));
     }
 }
 
