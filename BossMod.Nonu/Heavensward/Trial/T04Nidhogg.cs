@@ -88,12 +88,19 @@ class AkhMorn(BossModule module) : Components.StackWithIcon(module, (uint)IconID
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        if ((AID)spell.Action.ID is AID.AkhMorn or AID.AkhMornRepeat && ++_hits >= 4)
+        if ((AID)spell.Action.ID is not (AID.AkhMorn or AID.AkhMornRepeat) || Stacks.Count == 0)
+            return;
+        if (++_hits >= 4)
         {
             Stacks.Clear();
             _hits = 0;
             ++NumFinishedStacks;
+            return;
         }
+        var stack = Stacks[0];
+        stack.Activation = WorldState.FutureTime(_hits == 1 ? 2.1f : 1.1f);
+        stack.Hits = 4 - _hits;
+        Stacks[0] = stack;
     }
 }
 
