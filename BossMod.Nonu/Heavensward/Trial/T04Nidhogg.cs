@@ -12,7 +12,7 @@ public enum OID : uint
     Estinien = 0xF8062, // R0.500, x1, EventNpc type
     Exit = 0x1E850B, // R0.500, x1, EventObj type
     Actor1E8536 = 0x1E8536, // R2.000, x1, EventObj type
-    HighJumpMarker = 0x1EA05C, // R0.500, x11, EventObj type, left where each clone landed
+    HighJumpMarker = 0x1EA05C, // R0.500, x11, EventObj type, left where each clone landed, 8y bleed pool for ~16s
     Actor1EA161 = 0x1EA161, // R2.000, x1, EventObj type
 }
 
@@ -97,6 +97,8 @@ class AkhMorn(BossModule module) : Components.StackWithIcon(module, (uint)IconID
     }
 }
 
+class HighJumpPool(BossModule module) : Components.Voidzone(module, 8, OID.HighJumpMarker);
+
 class Adds(BossModule module) : Components.AddsMulti(module, [OID.ShadowBrobinyak, OID.ShadowFalak, OID.ShadowDragon], 1);
 
 class T04NidhoggStates : StateMachineBuilder
@@ -116,6 +118,7 @@ class T04NidhoggStates : StateMachineBuilder
             .ActivateOnEnter<ElectricPredation>()
             .ActivateOnEnter<TheSerpentsApple>()
             .ActivateOnEnter<HighJump>()
+            .ActivateOnEnter<HighJumpPool>()
             .ActivateOnEnter<AkhMorn>()
             .ActivateOnEnter<Adds>();
     }
