@@ -42,7 +42,7 @@ public enum AID : uint
     HighJump = 6311, // NidhoggClone->self, no cast, range 8 circle
     Geirskogul = 6312, // Boss/NidhoggClone->self, 3.0s cast, range 62+R width 8 rect
     AlaMorn = 6313, // Boss->player, 4.0s cast, single-target
-    Drachenlance = 6314, // Boss->self, no cast, range 10+R ?-degree cone
+    Drachenlance = 6314, // Boss->self, no cast, range 10 90-degree cone, aimed at the boss's target
     AkhMorn = 6315, // Boss->players, 5.0s cast, range 6 circle
     AkhMornRepeat = 6316, // Boss->players, no cast, range 6 circle
     FlameBlast = 6317, // Helper->self, 10.5s cast, range 50+R width 17 rect
@@ -69,6 +69,40 @@ class SuperJump(BossModule module) : Components.ProximityAOEs(module, AID.SuperJ
 class RipperClaw(BossModule module) : Components.StandardAOEs(module, AID.RipperClaw, new AOEShapeCone(8.4f, 45.Degrees()));
 class ElectricPredation(BossModule module) : Components.Cleave(module, AID.ElectricPredation, new AOEShapeCone(12.9f, 60.Degrees()), (uint)OID.ShadowFalak);
 class TheSerpentsApple(BossModule module) : Components.Cleave(module, AID.TheSerpentsApple, new AOEShapeCone(11.96f, 60.Degrees()), (uint)OID.ShadowBrobinyak);
+
+class Drachenlance(BossModule module) : Components.GenericAOEs(module, AID.Drachenlance)
+{
+    private static readonly AOEShapeCone _shape = new(10, 45.Degrees());
+    private DateTime _next;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (_next != default && _next <= WorldState.FutureTime(5) && _next > WorldState.FutureTime(-1) && actor.InstanceID != Module.PrimaryActor.TargetID)
+            yield return new(_shape, Module.PrimaryActor.Position, Module.PrimaryActor.Rotation, _next);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (caster != Module.PrimaryActor)
+            return;
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.Geirskogul when NumCasts == 0:
+                _next = WorldState.FutureTime(7.2f);
+                break;
+            case AID.Drachenlance:
+                ++NumCasts;
+                _next = NumCasts == 1 ? WorldState.FutureTime(4.2f) : default;
+                break;
+            case AID.SuperJumpVisual when NumCasts == 2:
+                _next = WorldState.FutureTime(9.2f);
+                break;
+            case AID.AlaMorn when NumCasts == 3:
+                _next = WorldState.FutureTime(5.2f);
+                break;
+        }
+    }
+}
 
 class HighJump(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.HighJump, AID.HighJump, 8, 5.1f)
 {
@@ -124,6 +158,7 @@ class T04NidhoggStates : StateMachineBuilder
             .ActivateOnEnter<RipperClaw>()
             .ActivateOnEnter<ElectricPredation>()
             .ActivateOnEnter<TheSerpentsApple>()
+            .ActivateOnEnter<Drachenlance>()
             .ActivateOnEnter<HighJump>()
             .ActivateOnEnter<HighJumpPool>()
             .ActivateOnEnter<AkhMorn>()
