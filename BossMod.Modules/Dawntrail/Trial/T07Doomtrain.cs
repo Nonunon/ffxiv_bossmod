@@ -119,6 +119,7 @@ class CarGeometry : BossComponent
     public AOEShape AirShape { get; private set; } = new AOEShapeRect(0, 0, 0);
     private List<(WPos from, WPos to)> _portals = [];
     private List<(WPos center, float halfWidth, float halfLength)> _platforms = [];
+    private List<WPos> _crates = [];
     public IEnumerable<WPos> Portals => _portals.Select(p => p.from);
 
     private PolygonClipper Clipper => Arena.Bounds.Clipper;
@@ -149,6 +150,13 @@ class CarGeometry : BossComponent
         if (actor.PosRot.Y < 4)
             foreach (var (c, hw, hl) in _platforms)
                 hints.TemporaryObstacles.Add(Shapes.RectOutline(c, hl, hw));
+        // pathing only: keep 0.5y off the crate walls, or the AI scrapes along them
+        foreach (var c in _crates)
+            hints.TemporaryObstacles.Add(Shapes.RectOutline(c, CrateHalfSize, CrateHalfSize));
+        // stepping on a pad sends you up, also right after dropping down next to it; stay off unless going up
+        if (!(Module.FindComponent<HeadOnEmission>()?.GoUp ?? false))
+            foreach (var p in Portals)
+                hints.AddForbiddenZone(ShapeDistance.Circle(p, 2.5f));
     }
 
     private void SetPlain(WPos center)
@@ -159,6 +167,7 @@ class CarGeometry : BossComponent
         AirShape = new AOEShapeRect(0, 0, 0);
         _portals = [];
         _platforms = [];
+        _crates = [];
     }
 
     public static readonly WDir[] Car2Crates = [new(2.5f, -2.5f), new(-2.5f, 7.5f)];
@@ -177,6 +186,7 @@ class CarGeometry : BossComponent
         AirShape = new AOEShapeRect(0, 0, 0);
         _portals = [];
         _platforms = [];
+        _crates = [.. Car2Crates.Select(o => Arena.Center + o)];
     }
 
     private void Car3() => SetPlatforms(new(100, 200), [(new(-7.5f, 5), 2.5f, 10.1f), (new(7.5f, 5), 2.5f, 10.1f)], [(new(-3.3f, 4.9f), new(-7.6f, 4.9f)), (new(3.3f, 4.9f), new(7.6f, 4.9f))]);
@@ -198,6 +208,7 @@ class CarGeometry : BossComponent
         GroundShape = new AOEShapeCustom(Clipper.Difference(new(rect), new(air!)));
         _platforms = [.. platforms.Select(p => (center + p.offset, p.halfWidth, p.halfLength))];
         _portals = [.. portals.Select(p => (center + p.from, center + p.to))];
+        _crates = [];
     }
 
     public void MultiCar4()
