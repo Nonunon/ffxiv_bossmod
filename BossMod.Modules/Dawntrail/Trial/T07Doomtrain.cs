@@ -371,6 +371,7 @@ class HeadOnEmission(BossModule module) : Components.GenericAOEs(module)
 {
     private readonly CarGeometry _car = module.FindComponent<CarGeometry>()!;
     private readonly List<(bool Air, DateTime Activation)> _casts = [];
+    public bool GoUp => _casts.Count > 0 && !_casts[0].Air;
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _casts.Take(1).Select(c => new AOEInstance(c.Air ? _car.AirShape : _car.GroundShape, Arena.Center, default, c.Activation));
 
