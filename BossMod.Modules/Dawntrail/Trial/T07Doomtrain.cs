@@ -302,7 +302,8 @@ class LightningExpress(BossModule module) : Components.KnockbackFromCastTarget(m
 class Windpipe(BossModule module) : Components.KnockbackFromCastTarget(module, AID.Windpipe, 19, kind: Kind.DirForward, stopAtWall: true)
 {
     public override IEnumerable<Source> Sources(int slot, Actor actor) => Casters.Select(c => new Source(c.Position, Distance, Module.CastFinishAt(c.CastInfo!), Shape, c.CastInfo!.Rotation + 180.Degrees(), KnockbackKind));
-    public override PointTest DestinationUnsafe(int slot, Actor actor) => pos => pos.InRect(Arena.Center - new WDir(0, 15), new WDir(0, 10), 10);
+    // landing up to 2y into Blastpipe is fine (there are 2s to walk out), so nobody has to hug the back wall to stay clear
+    public override PointTest DestinationUnsafe(int slot, Actor actor) => pos => pos.InRect(Arena.Center - new WDir(0, 15), new WDir(0, 8), 10);
 }
 
 class Blastpipe(BossModule module) : Components.GenericAOEs(module, AID.Blastpipe)
