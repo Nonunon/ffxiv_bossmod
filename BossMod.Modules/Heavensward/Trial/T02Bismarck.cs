@@ -206,10 +206,10 @@ class DeckArena(BossModule module) : BossComponent(module)
     public static readonly WPos Center = new(-9, -3.5f);
     public static readonly ArenaBoundsCustom DeckBounds = new(28, new([new RelPolygonWithHoles([
         new(-5.14f, -16), new(-1.56f, -16), new(-1.28f, -13.78f), new(2.45f, -11.2f), new(5.31f, -10.43f), new(6.47f, -8.7f), new(6.93f, -6.36f), new(7.44f, -6.15f),
-        new(8.6f, -11.79f), new(9.5f, -11.7f), new(10.5f, -1.23f), new(10, 1.53f), new(10, 3.55f), new(7.22f, 15.44f), new(4.59f, 19.91f), new(2.48f, 20.7f),
-        new(-2.07f, 24.24f), new(-7.32f, 24.5f), new(-12.81f, 22.67f), new(-13.5f, 21.75f), new(-15.88f, 21.75f), new(-19.71f, 19.56f), new(-20.22f, 16.17f), new(-22.25f, 12.38f),
-        new(-22.25f, 9.54f), new(-21.76f, 9.06f), new(-22.01f, 5.66f), new(-21.01f, 3.42f), new(-21.26f, 1.49f), new(-20.48f, -3.13f), new(-19.19f, -6.5f), new(-18.23f, -7.68f),
-        new(-17.99f, -10.67f), new(-16.85f, -12.37f), new(-13.59f, -14.28f), new(-12.48f, -14.05f), new(-11.57f, -15.43f), new(-6.97f, -16.78f)])]));
+        new(7.65f, -6.79f), new(8.46f, -6.7f), new(8.97f, -1.75f), new(10.6f, -1.75f), new(10, 1.53f), new(10, 3.55f), new(7.22f, 15.44f), new(4.59f, 19.91f),
+        new(2.48f, 20.7f), new(-2.07f, 24.24f), new(-7.32f, 24.5f), new(-12.81f, 22.67f), new(-13.5f, 21.75f), new(-15.88f, 21.75f), new(-19.71f, 19.56f), new(-20.22f, 16.17f),
+        new(-22.25f, 12.38f), new(-22.25f, 9.54f), new(-21.76f, 9.06f), new(-22.01f, 5.66f), new(-21.01f, 3.42f), new(-21.26f, 1.49f), new(-20.48f, -3.13f), new(-19.19f, -6.5f),
+        new(-18.23f, -7.68f), new(-17.99f, -10.67f), new(-16.85f, -12.37f), new(-13.59f, -14.28f), new(-12.48f, -14.05f), new(-11.57f, -15.43f), new(-6.97f, -16.78f)])]));
     public static readonly ArenaBoundsCustom ShellBounds = new(28, new([new RelPolygonWithHoles([
         new(13.11f, -19.5f), new(17.84f, -19.5f), new(20.15f, -18.63f), new(20.94f, -16.25f), new(19.59f, -16.25f), new(19.45f, -15.92f), new(21.37f, -15.71f), new(22.11f, -13.5f),
         new(21, -12.75f), new(22.25f, -12.75f), new(22.25f, -10.89f), new(15.92f, -12.89f), new(16.14f, -12.36f), new(19.4f, -10.49f), new(23.09f, -10.21f), new(22.51f, -7.02f),
