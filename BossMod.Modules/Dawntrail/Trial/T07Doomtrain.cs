@@ -161,11 +161,14 @@ class CarGeometry : BossComponent
         _platforms = [];
     }
 
+    public static readonly WDir[] Car2Crates = [new(2.5f, -2.5f), new(-2.5f, 7.5f)];
+    public const float CrateHalfSize = 2.5f;
+
     private void Car2()
     {
         var rect = CurveApprox.Rect(new WDir(10, 0), new WDir(0, CarHeight));
-        var crate1 = CurveApprox.Rect(new WDir(2.5f, -2.5f), new WDir(2.5f, 0), new WDir(0, 2.5f));
-        var crate2 = CurveApprox.Rect(new WDir(-2.5f, 7.5f), new WDir(2.5f, 0), new WDir(0, 2.5f));
+        var crate1 = CurveApprox.Rect(Car2Crates[0], new WDir(CrateHalfSize, 0), new WDir(0, CrateHalfSize));
+        var crate2 = CurveApprox.Rect(Car2Crates[1], new WDir(CrateHalfSize, 0), new WDir(0, CrateHalfSize));
         var poly = Clipper.Difference(new(rect), new(crate1));
         poly = Clipper.Difference(new(poly), new(crate2));
         Arena.Bounds = new ArenaBoundsCustom(CarHeight, poly);
@@ -304,6 +307,27 @@ class Windpipe(BossModule module) : Components.KnockbackFromCastTarget(module, A
     public override IEnumerable<Source> Sources(int slot, Actor actor) => Casters.Select(c => new Source(c.Position, Distance, Module.CastFinishAt(c.CastInfo!), Shape, c.CastInfo!.Rotation + 180.Degrees(), KnockbackKind));
     // landing up to 2y into Blastpipe is fine (there are 2s to walk out), so nobody has to hug the back wall to stay clear
     public override PointTest DestinationUnsafe(int slot, Actor actor) => pos => pos.InRect(Arena.Center - new WDir(0, 15), new WDir(0, 8), 10);
+
+    // the pull always goes towards the front of the car; a crate only counts as cover 0.75y inside its edges,
+    // so the AI stands in the middle of its shadow instead of rubbing the other crate's wall (crate corners are rounded too)
+    private const float CrateMargin = 0.75f;
+    private readonly CarGeometry? _car = module.FindComponent<CarGeometry>();
+
+    public override VFloat CalculateDistance(WVec position, WVec direction)
+    {
+        var dist = position.Z - (Arena.Center.Z - CarGeometry.CarHeight) - 0.1f;
+        if (_car?.Car == 2)
+        {
+            foreach (var offset in CarGeometry.Car2Crates)
+            {
+                var crate = Arena.Center + offset;
+                var gap = position.Z - (crate.Z + CarGeometry.CrateHalfSize) - 0.1f;
+                var covered = ((position.X - crate.X).Abs() < CarGeometry.CrateHalfSize - CrateMargin) & (gap >= VFloat.Zero);
+                dist = VV.ConditionalSelect(covered, VV.Min(dist, gap), dist);
+            }
+        }
+        return VV.Max(dist, VFloat.Zero);
+    }
 }
 
 class Blastpipe(BossModule module) : Components.GenericAOEs(module, AID.Blastpipe)
