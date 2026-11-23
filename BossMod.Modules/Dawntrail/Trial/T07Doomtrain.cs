@@ -153,10 +153,20 @@ class CarGeometry : BossComponent
         // pathing only: keep 0.5y off the crate walls, or the AI scrapes along them
         foreach (var c in _crates)
             hints.TemporaryObstacles.Add(Shapes.RectOutline(c, CrateHalfSize, CrateHalfSize));
-        // stepping on a pad sends you up, also right after dropping down next to it; stay off unless going up
-        if (!(Module.FindComponent<HeadOnEmission>()?.GoUp ?? false))
+        // stepping on a pad sends you up, also right after dropping down next to it; stay off unless going up might be needed
+        if (!NeedPads)
             foreach (var p in Portals)
                 hints.AddForbiddenZone(ShapeDistance.Circle(p, 2.5f));
+    }
+
+    // thunderous breath needs everyone up; plasma beams can leave a platform as the only safe spot
+    private bool NeedPads => (Module.FindComponent<HeadOnEmission>()?.GoUp ?? false) || (Module.FindComponent<LevinSignal>()?.Pending ?? false);
+
+    // a knockback or pull that slides you over a pad jumps you mid-slide, so don't start in a pad's lane
+    public void AddPadLaneHints(AIHints hints, WDir startDir, float distance, DateTime activation)
+    {
+        foreach (var p in Portals)
+            hints.AddForbiddenZone(ShapeDistance.Rect(p, startDir, distance, 0, 1.25f), activation);
     }
 
     private void SetPlain(WPos center)
@@ -223,6 +233,7 @@ class CarGeometry : BossComponent
 class LevinSignal(BossModule module) : Components.GenericAOEs(module)
 {
     private readonly List<(Actor Caster, DateTime Activation, float Length, float Offset)> _casters = [];
+    public bool Pending => _casters.Count > 0;
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _casters.Select(c => new AOEInstance(new AOEShapeRect(c.Length, 2.5f), c.Caster.Position + new WDir(0, c.Offset), default, c.Activation));
 
@@ -310,7 +321,17 @@ class Electray(BossModule module) : Components.GenericAOEs(module)
 
 class LightningBurst(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeCircle(5), (uint)IconID.LightningBurst, AID.LightningBurst, centerAtTarget: true, damageType: AIHints.PredictedDamageType.Tankbuster);
 
-class LightningExpress(BossModule module) : Components.KnockbackFromCastTarget(module, AID.LightningExpress, 30, kind: Kind.DirForward, stopAtWall: true);
+class LightningExpress(BossModule module) : Components.KnockbackFromCastTarget(module, AID.LightningExpress, 30, kind: Kind.DirForward, stopAtWall: true)
+{
+    private readonly CarGeometry? _car = module.FindComponent<CarGeometry>();
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        foreach (var c in Casters)
+            _car?.AddPadLaneHints(hints, new(0, -1), Distance, Module.CastFinishAt(c.CastInfo));
+    }
+}
 
 // the helper's cast ends with the pull, the boss's visual a second earlier; it pulls the whole car up to ~19y forward (crates block it)
 class Windpipe(BossModule module) : Components.KnockbackFromCastTarget(module, AID.Windpipe, 19, kind: Kind.DirForward, stopAtWall: true)
@@ -338,6 +359,13 @@ class Windpipe(BossModule module) : Components.KnockbackFromCastTarget(module, A
             }
         }
         return VV.Max(dist, VFloat.Zero);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        foreach (var c in Casters)
+            _car?.AddPadLaneHints(hints, new(0, 1), Distance, Module.CastFinishAt(c.CastInfo));
     }
 }
 
