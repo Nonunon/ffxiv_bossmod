@@ -238,7 +238,7 @@ public sealed class ReplayParserLog : IDisposable
         {
             try
             {
-                var replay = Parse(path, ref progress, cancel, flavor, out var incomplete);
+                var replay = Parse(path, flavor, ref progress, out var incomplete, cancel);
                 if (best == null || replay.Ops.Count > best.Ops.Count)
                     (best, bestFlavor) = (replay, flavor);
                 if (!incomplete)
@@ -262,7 +262,7 @@ public sealed class ReplayParserLog : IDisposable
         return best;
     }
 
-    private static Replay Parse(string path, ref float progress, CancellationToken cancel, Flavor flavor, out bool incomplete)
+    private static Replay Parse(string path, Flavor flavor, ref float progress, out bool incomplete, CancellationToken cancel)
     {
         Input? input = null;
         Stream rawStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -315,7 +315,7 @@ public sealed class ReplayParserLog : IDisposable
 
     private bool _incomplete; // stream ended mid-record
     private readonly Flavor _flavor; // Boss Mod Reborn logs: ACT+ carries an extra int from version 27, and RFLG (render flags) records exist
-    private bool _reborn => _flavor != Flavor.Vbm;
+    private bool IsReborn => _flavor != Flavor.Vbm;
 
     private ReplayParserLog(Input input, ReplayBuilder builder, Flavor flavor)
     {
@@ -435,8 +435,15 @@ public sealed class ReplayParserLog : IDisposable
             [new("RACT"u8)] = ParseReplayActions,
             [new("RPRI"u8)] = ParseReplayPriorities
         };
-        if (_reborn)
-            _dispatch[new("RFLG"u8)] = () => { _input.ReadActorID(); _input.ReadInt(); return null; };
+        if (IsReborn)
+        {
+            _dispatch[new("RFLG"u8)] = () =>
+            {
+                _input.ReadActorID();
+                _input.ReadInt();
+                return null;
+            };
+        }
     }
 
     public void Dispose() => _input.Dispose();
@@ -621,7 +628,7 @@ public sealed class ReplayParserLog : IDisposable
                 _input.ReadActorID(),
                 _version >= 14 ? _input.ReadUInt(false) : 0
             );
-            if (_reborn && _version >= 27)
+            if (IsReborn && _version >= 27)
                 _input.ReadInt(); // Reborn-only field, not used here
             return op;
         }
