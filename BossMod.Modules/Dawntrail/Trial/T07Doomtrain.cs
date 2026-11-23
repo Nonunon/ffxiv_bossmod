@@ -773,24 +773,31 @@ class T07DoomtrainStates : StateMachineBuilder
     private void Car5(uint id, float delay)
     {
         Hails(id, delay, 14.1f, 14.1f);
-        Cast(id + 0x10, AID.TurretCrossing, 4.3f, 2.7f)
+        // the whole sequence repeats until the boss dies; a slow kill saw the start of a third round, the enrage is unseen
+        Car5Loop(id + 0x10, 4.3f, 2);
+        Car5Loop(id + 0x10000, 4.3f, 4);
+        Car5Loop(id + 0x20000, 4.3f, 6);
+        SimpleState(id + 0xFF0000, 10000, "???");
+    }
+
+    private void Car5Loop(uint id, float delay, int headOns)
+    {
+        Cast(id, AID.TurretCrossing, delay, 2.7f)
             .ActivateOnEnter<Electray>();
-        HeadOn(id + 0x20, 2.3f, 3);
-        ComponentCondition<Electray>(id + 0x30, 3.3f, e => e.NumCasts >= 6, "Lasers");
-        HeadOn(id + 0x40, 3.1f, 4);
-        ComponentCondition<Electray>(id + 0x50, 3.2f, e => e.NumCasts >= 12, "Lasers");
-        ExpressOrWindpipe(id + 0x60, 3.1f);
-        ComponentCondition<Electray>(id + 0x68, 5.2f, e => e.NumCasts >= 18, "Lasers")
+        HeadOn(id + 0x10, 2.3f, headOns + 1);
+        ComponentCondition<Electray>(id + 0x20, 3.3f, e => e.NumCasts >= 6, "Lasers");
+        HeadOn(id + 0x30, 3.1f, headOns + 2);
+        ComponentCondition<Electray>(id + 0x40, 3.2f, e => e.NumCasts >= 12, "Lasers");
+        ExpressOrWindpipe(id + 0x50, 3.1f);
+        ComponentCondition<Electray>(id + 0x58, 5.2f, e => e.NumCasts >= 18, "Lasers")
             .DeactivateOnExit<Electray>();
-        Cast(id + 0x70, AID.BatteringArmsVisual, 5.2f, 5.7f)
+        Cast(id + 0x60, AID.BatteringArmsVisual, 5.2f, 5.7f)
             .ActivateOnEnter<DerailmentSiege>();
-        ComponentCondition<DerailmentSiege>(id + 0x80, 4.2f, d => d.NumCasts >= 4, "Tower")
+        ComponentCondition<DerailmentSiege>(id + 0x70, 4.2f, d => d.NumCasts >= 4, "Tower")
             .DeactivateOnExit<DerailmentSiege>()
             .SetHint(StateMachine.StateHint.Raidwide);
-        Tankbusters(id + 0x90, 2.2f);
-        Hails(id + 0xA0, 7.8f, 14.1f, 14.1f);
-        // TODO: second hail of the last set and the enrage unseen (kills end before it)
-        SimpleState(id + 0xFF0000, 10000, "???");
+        Tankbusters(id + 0x80, 2.2f);
+        Hails(id + 0x90, 7.8f, 14.1f, 14.1f);
     }
 
     private State Tankbusters(uint id, float delay)
