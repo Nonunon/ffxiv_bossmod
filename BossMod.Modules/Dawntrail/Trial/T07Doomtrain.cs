@@ -176,9 +176,9 @@ class CarGeometry : BossComponent
         _platforms = [];
     }
 
-    private void Car3() => SetPlatforms(new(100, 200), [(new(-7.5f, 5), 2.5f, 10.1f), (new(7.5f, 5), 2.5f, 10.1f)], [(new(-3.9f, 4.9f), new(-7.6f, 4.9f)), (new(4.1f, 4.9f), new(7.6f, 4.9f))]);
+    private void Car3() => SetPlatforms(new(100, 200), [(new(-7.5f, 5), 2.5f, 10.1f), (new(7.5f, 5), 2.5f, 10.1f)], [(new(-3.3f, 4.9f), new(-7.6f, 4.9f)), (new(3.3f, 4.9f), new(7.6f, 4.9f))]);
 
-    private void Car5() => SetPlatforms(new(100, 300), [(new(-7.5f, 10), 2.5f, 5), (new(7.5f, 0), 2.5f, 5)], [(new(-3.9f, 10), new(-7.6f, 10)), (new(4.1f, 0), new(7.6f, 0))]);
+    private void Car5() => SetPlatforms(new(100, 300), [(new(-7.5f, 10), 2.5f, 5), (new(7.5f, 0), 2.5f, 5)], [(new(-3.3f, 10), new(-7.6f, 10)), (new(3.3f, 0), new(7.6f, 0))]);
 
     private void SetPlatforms(WPos center, (WDir offset, float halfWidth, float halfLength)[] platforms, (WDir from, WDir to)[] portals)
     {
