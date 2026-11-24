@@ -119,21 +119,15 @@ class RollingThunder(BossModule module) : BossComponent(module)
 
     private static bool Tethered(Actor actor) => actor.FindStatus(SID.Causality) != null;
 
-    private Actor? Collector()
-    {
-        // one player is enough, and two players sharing the orbs may never reach three stacks
-        return Raid.WithoutSlot().Where(p => Tethered(p) && p.FindStatus(SID.Terror) == null)
-            .OrderByDescending(p => p.FindStatus(SID.Electroconductivity)?.Extra ?? 0)
-            .ThenBy(p => ActiveOrbs.Select(o => (o.Position - p.Position).LengthSq()).DefaultIfEmpty(0).Min())
-            .FirstOrDefault();
-    }
+    // the partner may be a human who never moves, so every tethered player goes for the orbs
+    private static bool Collects(Actor actor) => Tethered(actor) && actor.FindStatus(SID.Terror) == null;
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         if (!Tethered(actor))
             return;
         hints.Add("Don't use actions!", actor.CastInfo != null);
-        if (actor == Collector())
+        if (Collects(actor))
             hints.Add(ActiveOrbs.Any() ? "Pick up 3 orbs!" : "No orbs left!");
     }
 
@@ -147,13 +141,13 @@ class RollingThunder(BossModule module) : BossComponent(module)
         hints.MaxCastTime = 0;
         hints.ForceCancelCast = true;
 
-        if (actor == Collector() && ActiveOrbs.Closest(actor.Position) is var orb && orb != null)
+        if (Collects(actor) && ActiveOrbs.Closest(actor.Position) is var orb && orb != null)
             hints.GoalZones.Add(AIHints.GoalProximity(orb.Position, 40, 100));
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        if (pc == Collector())
+        if (Collects(pc))
             foreach (var orb in ActiveOrbs)
                 Arena.AddCircle(orb.Position, 1, ArenaColor.Safe);
     }
