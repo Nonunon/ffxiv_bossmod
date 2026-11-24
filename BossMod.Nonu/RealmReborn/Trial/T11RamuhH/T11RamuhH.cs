@@ -51,43 +51,44 @@ class Thunderbolt(BossModule module) : Components.StandardAOEs(module, AID.Thund
 class GreyArbiter(BossModule module) : Components.Adds(module, (uint)OID.GreyArbiter, 1);
 
 // a marked player should drop their thunderstorm on a terrified player, unless something else already hits them
+// other players may not run this module, so nobody is assigned: every marked player heads over, like a tower,
+// and stops once another marked player is already close enough to hit them
 class ThunderstormPlayer(BossModule module) : Components.SpreadFromCastTargets(module, AID.ThunderstormPlayer, 5)
 {
+    private const float RescueRadius = 3;
     private readonly IReadOnlyList<Actor> _groundCasters = module.Enemies(OID.Helper);
 
-    private bool Freed(Actor terrified)
+    private bool Freed(Actor terrified, Actor rescuer)
     {
-        if (Spreads.Any(s => s.Target == terrified))
+        if (Spreads.Any(s => s.Target == terrified || s.Target != rescuer && s.Target.Position.InCircle(terrified.Position, s.Radius)))
             return true;
         if (_groundCasters.Any(c => c.CastInfo != null && (AID)c.CastInfo.Action.ID == AID.ThunderstormGround && terrified.Position.InCircle(c.CastInfo.LocXZ, 5)))
             return true;
         return Module.PrimaryActor.CastInfo != null && (AID)Module.PrimaryActor.CastInfo.Action.ID == AID.Thunderspark && terrified.Position.InCircle(Module.PrimaryActor.Position, 7.2f);
     }
 
-    private (Actor? rescuer, Actor? terrified) Rescue()
+    private Actor? Rescue(Actor actor)
     {
-        foreach (var terrified in Raid.WithoutSlot().Where(p => p.FindStatus(SID.Terror) != null && !Freed(p)))
-        {
-            var rescuer = Spreads.Select(s => s.Target).Where(t => t.FindStatus(SID.Terror) == null).Closest(terrified.Position);
-            if (rescuer != null)
-                return (rescuer, terrified);
-        }
-        return (null, null);
+        if (!IsSpreadTarget(actor) || actor.FindStatus(SID.Terror) != null)
+            return null;
+        var terrified = Raid.WithoutSlot().Where(p => p != actor && p.FindStatus(SID.Terror) != null).ToList();
+        // once there, stay, even if someone else turns up; otherwise go for the nearest one nobody covers yet
+        return terrified.FirstOrDefault(p => actor.Position.InCircle(p.Position, RescueRadius))
+            ?? terrified.Where(p => !Freed(p, actor)).Closest(actor.Position);
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        var (rescuer, terrified) = Rescue();
-        if (actor == rescuer && terrified != null)
-            hints.Add($"Drop thunderstorm on {terrified.Name}!", !actor.Position.InCircle(terrified.Position, 2));
+        if (Rescue(actor) is var terrified && terrified != null)
+            hints.Add($"Drop thunderstorm on {terrified.Name}!", !actor.Position.InCircle(terrified.Position, RescueRadius));
         else
             base.AddHints(slot, actor, hints);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        var (rescuer, terrified) = Rescue();
-        if (actor != rescuer || terrified == null)
+        var terrified = Rescue(actor);
+        if (terrified == null)
         {
             base.AddAIHints(slot, actor, assignment, hints);
             return;
@@ -96,15 +97,14 @@ class ThunderstormPlayer(BossModule module) : Components.SpreadFromCastTargets(m
         var spread = Spreads.First(s => s.Target == actor);
         foreach (var other in Spreads.Where(s => s.Target != actor))
             hints.AddForbiddenZone(ShapeDistance.Circle(other.Target.Position, other.Radius), other.Activation);
-        hints.AddForbiddenZone(ShapeDistance.InvertedCircle(terrified.Position, 2), spread.Activation);
+        hints.AddForbiddenZone(ShapeDistance.InvertedCircle(terrified.Position, RescueRadius), spread.Activation);
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
         base.DrawArenaForeground(pcSlot, pc);
-        var (rescuer, terrified) = Rescue();
-        if (pc == rescuer && terrified != null)
-            Arena.AddCircle(terrified.Position, 2, ArenaColor.Safe);
+        if (Rescue(pc) is var terrified && terrified != null)
+            Arena.AddCircle(terrified.Position, RescueRadius, ArenaColor.Safe);
     }
 }
 
