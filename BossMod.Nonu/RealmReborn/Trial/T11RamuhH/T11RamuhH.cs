@@ -109,36 +109,28 @@ class ThunderstormPlayer(BossModule module) : Components.SpreadFromCastTargets(m
 }
 
 // causality damages the player on every action; three orbs give surge protection, which removes it from both tethered players
-class RollingThunder(BossModule module) : Components.StayMove(module)
+// there is no stock "no actions, but keep moving" mode, so the hints that already stop actions are used: every target forbidden
+// (attacks, autos, casts at enemies), no new casts, current cast cancelled; instant actions on self or allies still go through
+class RollingThunder(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _orbs = module.Enemies(OID.LightningOrb);
 
     private IEnumerable<Actor> ActiveOrbs => _orbs.Where(o => o.EventState != 7);
 
+    private static bool Tethered(Actor actor) => actor.FindStatus(SID.Causality) != null;
+
     private Actor? Collector()
     {
         // one player is enough, and two players sharing the orbs may never reach three stacks
-        var tethered = Raid.WithoutSlot().Where(p => p.FindStatus(SID.Causality) != null && p.FindStatus(SID.Terror) == null).ToList();
-        return tethered.OrderByDescending(p => p.FindStatus(SID.Electroconductivity)?.Extra ?? 0)
+        return Raid.WithoutSlot().Where(p => Tethered(p) && p.FindStatus(SID.Terror) == null)
+            .OrderByDescending(p => p.FindStatus(SID.Electroconductivity)?.Extra ?? 0)
             .ThenBy(p => ActiveOrbs.Select(o => (o.Position - p.Position).LengthSq()).DefaultIfEmpty(0).Min())
             .FirstOrDefault();
     }
 
-    public override void OnStatusGain(Actor actor, in ActorStatus status)
-    {
-        if ((SID)status.ID == SID.Causality && Raid.TryFindSlot(actor, out var slot))
-            SetState(slot, new(Requirement.NoActions, WorldState.CurrentTime));
-    }
-
-    public override void OnStatusLose(Actor actor, in ActorStatus status)
-    {
-        if ((SID)status.ID == SID.Causality && Raid.TryFindSlot(actor, out var slot))
-            ClearState(slot);
-    }
-
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (PlayerStates[slot].Requirement != Requirement.NoActions)
+        if (!Tethered(actor))
             return;
         hints.Add("Don't use actions!", actor.CastInfo != null);
         if (actor == Collector())
@@ -147,14 +139,13 @@ class RollingThunder(BossModule module) : Components.StayMove(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (PlayerStates[slot].Requirement != Requirement.NoActions)
+        if (!Tethered(actor))
             return;
 
-        base.AddAIHints(slot, actor, assignment, hints);
-
-        // the store build doesn't know the no-actions mode yet, so also forbid every target
         foreach (var e in hints.PotentialTargets)
             e.Priority = AIHints.Enemy.PriorityForbidden;
+        hints.MaxCastTime = 0;
+        hints.ForceCancelCast = true;
 
         if (actor == Collector() && ActiveOrbs.Closest(actor.Position) is var orb && orb != null)
             hints.GoalZones.Add(AIHints.GoalProximity(orb.Position, 40, 100));
@@ -162,7 +153,7 @@ class RollingThunder(BossModule module) : Components.StayMove(module)
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        if (PlayerStates[pcSlot].Requirement == Requirement.NoActions && pc == Collector())
+        if (pc == Collector())
             foreach (var orb in ActiveOrbs)
                 Arena.AddCircle(orb.Position, 1, ArenaColor.Safe);
     }
