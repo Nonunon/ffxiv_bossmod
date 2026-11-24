@@ -225,9 +225,19 @@ class Imps(BossModule module) : BossComponent(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (actor.FindStatus(SID.Imp) == null || InvigoratedTyphon() is not { } typhon)
+        if (actor.FindStatus(SID.Imp) == null)
             return;
-        hints.ForcedTarget = typhon;
+
+        if (InvigoratedTyphon() is not { } typhon)
+        {
+            // nothing else to press while waiting for aqua breath; the plates only count on typhon
+            if (!Module.PrimaryActor.IsDead && Module.PrimaryActor.IsTargetable)
+                hints.ActionsToExecute.Push(ActionID.MakeSpell(AID.ImpPunch), Module.PrimaryActor, ActionQueue.Priority.Low);
+            return;
+        }
+
+        if (hints.FindEnemy(typhon) is { } enemy)
+            enemy.ShouldBeTargeted = true;
         hints.GoalZones.Add(AIHints.GoalSingleTarget(Arena.Center, SevereSnort.SafeRadius - 1, 10));
         hints.ActionsToExecute.Push(ActionID.MakeSpell(AID.ImpPunch), typhon, ActionQueue.Priority.High);
     }
