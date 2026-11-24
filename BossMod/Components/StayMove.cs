@@ -4,7 +4,7 @@
 // priorities can be used to simplify implementation when e.g. status changes at different stages of the mechanic (eg if prep status is replaced with pyretic, we want to allow them to happen in any sequence)
 public class StayMove(BossModule module, float maxTimeToShowHint = float.PositiveInfinity) : BossComponent(module)
 {
-    public enum Requirement { None, Stay, Move, NoMove, NoActions }
+    public enum Requirement { None, Stay, Move, NoMove }
     public record struct PlayerState(Requirement Requirement, DateTime Activation, int Priority = 0);
 
     public readonly PlayerState[] PlayerStates = new PlayerState[PartyState.MaxAllies];
@@ -26,10 +26,6 @@ public class StayMove(BossModule module, float maxTimeToShowHint = float.Positiv
                 if (float.IsInfinity(MaxTimeToShowHint) || PlayerStates[slot].Activation <= WorldState.FutureTime(MaxTimeToShowHint))
                     hints.Add("Stop moving!", actor.Position != actor.PrevPosition);
                 break;
-            case Requirement.NoActions:
-                if (float.IsInfinity(MaxTimeToShowHint) || PlayerStates[slot].Activation <= WorldState.FutureTime(MaxTimeToShowHint))
-                    hints.Add("Don't use actions!", actor.CastInfo != null);
-                break;
         }
     }
 
@@ -47,9 +43,6 @@ public class StayMove(BossModule module, float maxTimeToShowHint = float.Positiv
                 break;
             case Requirement.NoMove:
                 hints.AddSpecialMode(AIHints.SpecialMode.PyreticMove, PlayerStates[slot].Activation);
-                break;
-            case Requirement.NoActions:
-                hints.AddSpecialMode(AIHints.SpecialMode.NoActions, PlayerStates[slot].Activation);
                 break;
         }
     }
