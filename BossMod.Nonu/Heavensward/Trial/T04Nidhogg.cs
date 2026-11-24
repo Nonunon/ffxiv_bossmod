@@ -28,7 +28,7 @@ public enum AID : uint
     Ability6074 = 6074, // TheScarletPrice->self, 5.5s cast, single-target, they despawn when it ends
     SuperJumpVisual = 6105, // Boss->self, no cast, single-target
     Ability6283 = 6283, // Helper->self, no cast, single-target
-    TheScarletWhisper = 6298, // Boss->self, no cast, range 10+R ?-degree cone
+    TheScarletWhisper = 6298, // Boss->self, no cast, range 10+R 120-degree cone, aimed at the boss's target
     DeafeningBellow = 6299, // Boss->self, no cast, range 80 circle
     Cauterize = 6300, // Boss->self, 3.5s cast, range 80+R width 22 rect
     Touchdown = 6301, // Boss->self, no cast, range 80 circle
@@ -70,17 +70,19 @@ class RipperClaw(BossModule module) : Components.StandardAOEs(module, AID.Ripper
 class ElectricPredation(BossModule module) : Components.Cleave(module, AID.ElectricPredation, new AOEShapeCone(12.9f, 60.Degrees()), (uint)OID.ShadowFalak);
 class TheSerpentsApple(BossModule module) : Components.Cleave(module, AID.TheSerpentsApple, new AOEShapeCone(11.96f, 60.Degrees()), (uint)OID.ShadowBrobinyak);
 
-class Drachenlance(BossModule module) : Components.GenericAOEs(module, AID.Drachenlance)
+abstract class TimedFrontal(BossModule module, Enum aid, AOEShape shape) : Components.GenericAOEs(module, aid)
 {
-    private static readonly AOEShapeCone _shape = new(10, 45.Degrees());
-    private DateTime _next;
+    protected DateTime Next;
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
-        if (_next != default && _next <= WorldState.FutureTime(5) && _next > WorldState.FutureTime(-1) && actor.InstanceID != Module.PrimaryActor.TargetID)
-            yield return new(_shape, Module.PrimaryActor.Position, Module.PrimaryActor.Rotation, _next);
+        if (Next != default && Next <= WorldState.FutureTime(5) && Next > WorldState.FutureTime(-1) && Module.PrimaryActor.IsTargetable && actor.InstanceID != Module.PrimaryActor.TargetID)
+            yield return new(shape, Module.PrimaryActor.Position, Module.PrimaryActor.Rotation, Next);
     }
+}
 
+class Drachenlance(BossModule module) : TimedFrontal(module, AID.Drachenlance, new AOEShapeCone(10, 45.Degrees()))
+{
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         if (caster != Module.PrimaryActor)
@@ -88,19 +90,57 @@ class Drachenlance(BossModule module) : Components.GenericAOEs(module, AID.Drach
         switch ((AID)spell.Action.ID)
         {
             case AID.Geirskogul when NumCasts == 0:
-                _next = WorldState.FutureTime(7.2f);
+                Next = WorldState.FutureTime(7.2f);
                 break;
             case AID.Drachenlance:
                 ++NumCasts;
-                _next = NumCasts == 1 ? WorldState.FutureTime(4.2f) : default;
+                Next = NumCasts == 1 ? WorldState.FutureTime(4.2f) : default;
                 break;
             case AID.SuperJumpVisual when NumCasts == 2:
-                _next = WorldState.FutureTime(9.2f);
+                Next = WorldState.FutureTime(9.2f);
                 break;
             case AID.AlaMorn when NumCasts == 3:
-                _next = WorldState.FutureTime(5.2f);
+                Next = WorldState.FutureTime(5.2f);
                 break;
         }
+    }
+}
+
+class TheScarletWhisper : TimedFrontal
+{
+    private AID _prev;
+
+    public TheScarletWhisper(BossModule module) : base(module, AID.TheScarletWhisper, new AOEShapeCone(22, 60.Degrees()))
+    {
+        Next = WorldState.FutureTime(6.1f);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (caster != Module.PrimaryActor)
+            return;
+        var aid = (AID)spell.Action.ID;
+        switch (aid)
+        {
+            case AID.TheScarletWhisper:
+                ++NumCasts;
+                Next = default;
+                break;
+            case AID.HotWingVisual when NumCasts == 1:
+                Next = WorldState.FutureTime(8.2f);
+                break;
+            case AID.DeafeningBellow when _prev == AID.TheScarletWhisper && NumCasts == 2:
+                Next = WorldState.FutureTime(4.1f);
+                break;
+            case AID.DeafeningBellow when _prev == AID.Touchdown && NumCasts == 3:
+                Next = WorldState.FutureTime(8.3f);
+                break;
+            case AID.DeafeningBellow when _prev == AID.HotTailVisual:
+                Next = WorldState.FutureTime(9.2f);
+                break;
+        }
+        if (aid is not (AID.AutoAttack or AID.AutoAttackBoss or AID.Ability6041))
+            _prev = aid;
     }
 }
 
@@ -159,6 +199,7 @@ class T04NidhoggStates : StateMachineBuilder
             .ActivateOnEnter<ElectricPredation>()
             .ActivateOnEnter<TheSerpentsApple>()
             .ActivateOnEnter<Drachenlance>()
+            .ActivateOnEnter<TheScarletWhisper>()
             .ActivateOnEnter<HighJump>()
             .ActivateOnEnter<HighJumpPool>()
             .ActivateOnEnter<AkhMorn>()
