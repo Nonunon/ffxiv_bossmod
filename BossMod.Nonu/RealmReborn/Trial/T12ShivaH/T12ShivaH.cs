@@ -23,16 +23,16 @@ public enum AID : uint
     Icebrand = 2454, // Boss->self, no cast, range 12+R 120-degree cone, tankbuster
     HailstormVisual = 2455, // Boss->self, 3.0s cast, single-target
     Hailstorm = 2456, // HailstormHelper->players, 3.0s cast, range 6 circle spread
-    Permafrost = 2457, // Boss->self, 0.7s cast, range 20 circle, raidwide
+    Permafrost = 2457, // Boss->self, 0.7s cast, range 20 circle, raidwide, thin ice 1.2s later
     AbsoluteZero = 2460, // Boss->self, no cast, range 60+R circle, raidwide
     DreamsOfIce = 2461, // Boss->self, 2.0s cast, single-target, damage up stack, precedes icicle impact
     IcicleImpact = 2462, // IcicleHelper->self, 5.0s cast, range 10 circle
-    HeavenlyStrike = 2464, // Boss->self, no cast, range 20 circle, raidwide 6.3s after icebrand, no measurable knockback in the logs
+    HeavenlyStrike = 2464, // Boss->self, no cast, range 20 circle, 5y knockback that lands ~0.8s later, 6.3s after icebrand and again ~29s later in the same sword stance
     GlacierBash = 2465, // Boss->self, 3.0s cast, range 8+R 120-degree cone, stun
     DiamondDust = 2466, // Boss->self, 9.0s cast, range 60+R circle, raidwide, wipe if a soldier is alive
     DiamondDustHelper = 3094, // HailstormHelper->self, 9.0s cast, range 60+R circle
     DiamondDustHit = 2442, // Boss->players, no cast, range 60 circle
-    IceBoulder = 2467, // Helper->player, no cast, single-target, freezes a player past about 18y after diamond dust
+    IceBoulder = 2467, // Helper->player, no cast, single-target, freezes a player past about 19.5y after diamond dust, pushes them ~2.5y back in
 }
 
 public enum SID : uint
@@ -43,6 +43,8 @@ public enum SID : uint
     DeepFreeze = 487, // Boss->player, extra=0x1, after diamond dust
     VulnerabilityUp = 202, // IcicleHelper->player, extra=stacks
     Stun = 149, // Boss->player, glacier bash
+    ThinIce = 604, // none->player, extra=0xC8, 5s after permafrost, any step slides you ~20y
+    Frostbite = 605, // Boss->player, extra=0x0, permafrost dot
 }
 
 public enum IconID : uint
@@ -57,13 +59,76 @@ class IceSoldier(BossModule module) : Components.Adds(module, (uint)OID.IceSoldi
 class IceBoulder(BossModule module) : Components.Adds(module, (uint)OID.IceBoulder, 2);
 class Permafrost(BossModule module) : Components.RaidwideCast(module, AID.Permafrost);
 
-// after diamond dust, anyone past about 18y gets encased in an ice boulder (players reached 21y unharmed before it, 17.5y after it)
+// after diamond dust the edge freezes: standing at 19.96y got a boulder, 17.5y was fine; before it players reached the 21.5y wall unharmed
 class FrozenEdge(BossModule module) : BossComponent(module)
 {
+    public bool Active { get; private set; }
+
     public override void OnCastFinished(Actor caster, ActorCastInfo spell)
     {
         if ((AID)spell.Action.ID == AID.DiamondDust)
-            Arena.Bounds = new ArenaBoundsCircle(17);
+        {
+            Active = true;
+            Arena.Bounds = new ArenaBoundsCircle(19);
+        }
+    }
+}
+
+// thin ice lands 1.2s after permafrost and lasts 5s; a single step slides you about 20y, straight into the frozen edge
+class ThinIce(BossModule module) : BossComponent(module)
+{
+    private DateTime _lands;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.Permafrost)
+            _lands = Module.CastFinishAt(spell, 1.2f);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (actor.FindStatus(SID.ThinIce) != null)
+            hints.AddSpecialMode(AIHints.SpecialMode.PyreticMove, WorldState.CurrentTime);
+        else if (_lands != default && WorldState.CurrentTime < _lands)
+            hints.AddSpecialMode(AIHints.SpecialMode.PyreticMove, _lands);
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (actor.FindStatus(SID.ThinIce) != null)
+            hints.Add("Thin ice: any step slides you 20y, stand still!");
+        else if (_lands != default && WorldState.CurrentTime < _lands)
+            hints.Add("Stop moving before the ice lands", false);
+    }
+}
+
+// sword stance only: untelegraphed, 6.3s after icebrand and again ~29s later until melt; only matters once the edge freezes
+class HeavenlyStrike(BossModule module) : Components.Knockback(module, AID.HeavenlyStrike)
+{
+    private DateTime _next;
+    private readonly FrozenEdge? _edge = module.FindComponent<FrozenEdge>();
+
+    public override IEnumerable<Source> Sources(int slot, Actor actor)
+    {
+        if (_next != default && _edge is { Active: true })
+            yield return new(Module.PrimaryActor.Position, 5, _next);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.Icebrand:
+                _next = WorldState.FutureTime(7.1f);
+                break;
+            case AID.HeavenlyStrike:
+                ++NumCasts;
+                _next = WorldState.FutureTime(30.2f);
+                break;
+            case AID.Melt:
+                _next = default;
+                break;
+        }
     }
 }
 
@@ -150,7 +215,9 @@ class T12ShivaHStates : StateMachineBuilder
             .ActivateOnEnter<IceSoldier>()
             .ActivateOnEnter<IceBoulder>()
             .ActivateOnEnter<Permafrost>()
-            .ActivateOnEnter<FrozenEdge>();
+            .ActivateOnEnter<FrozenEdge>()
+            .ActivateOnEnter<ThinIce>()
+            .ActivateOnEnter<HeavenlyStrike>();
     }
 }
 
