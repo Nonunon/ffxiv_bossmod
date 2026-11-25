@@ -1,0 +1,158 @@
+namespace BossMod.RealmReborn.Trial.T13Nabriales;
+
+public enum OID : uint
+{
+    Boss = 0xE41, // R1.000, x1
+    Helper = 0x1B2, // R0.500, x12, Helper type
+    DarkAetherIsten = 0xE43, // R1.000, spawn during fight, small orb, physical vulnerability
+    DarkAetherSina = 0xE44, // R1.000, spawn during fight, big orb, leaves a shadow sprite
+    DarkAetherSalas = 0xE45, // R1.000, spawn during fight, medium orb, magic vulnerability
+    ShadowSprite = 0xE46, // R0.800, spawn during fight
+    Extension = 0xE47, // R1.000, spawn during fight, pulls everyone into the meteor room
+    AetherialTear = 0xE48, // R1.500, spawn during fight, kill it before the big meteor lands
+    Comet = 0x1E98A7, // R0.500, EventObj type, comet landing spot, hits 12s after it appears
+    BigMeteor = 0x1E98A6, // R0.500, EventObj type, center of the meteor room
+}
+
+public enum AID : uint
+{
+    DarkFire = 3431, // Boss->player, no cast, range 5 circle, autoattack
+    Spark = 3432, // Boss->player, 3.0s cast, single-target, tankbuster
+    SparkRepeat = 3433, // Boss->player, no cast, single-target, repeats from double or triple
+    Double = 3443, // Boss->self, 2.0s cast, single-target, next spark hits twice
+    Triple = 3444, // Boss->self, 2.0s cast, single-target, next spark hits three times
+    IstenBurst = 3421, // DarkAetherIsten->self, no cast, range 5 circle
+    SinaBurst = 3422, // DarkAetherSina->self, no cast, range 10 circle
+    SalasBurst = 3423, // DarkAetherSalas->self, no cast, range 8 circle
+    DarkII = 3424, // ShadowSprite->self, 2.5s cast, range 50 60-degree cone
+    DarkIV = 3420, // Boss->self, no cast, range 50 circle, raidwide after the orb phase
+    EndOfDays = 3434, // Boss->self, 2.5s cast, range 50 width 8 rect
+    QuakeIII = 3437, // Boss->self, 3.5s cast, range 55 circle, raidwide
+    Blight = 3426, // Boss->self, no cast, range 55 circle, raidwide, applies blight
+    Extend = 3425, // Boss->self, no cast, single-target
+    AetherialPull = 3427, // Extension->self, no cast, range 50 circle, pull into the meteor room
+    Comet = 3429, // Helper->self, no cast, range 50 circle, hits everyone, hard if nobody stands on the spot
+    AetherialTide = 3502, // Helper->self, no cast, range 50 circle, end of the meteor room
+}
+
+public enum SID : uint
+{
+    PhysicalVulnerabilityUp = 657, // DarkAetherIsten->player, extra=stacks
+    MagicVulnerabilityUp = 658, // DarkAetherSalas->player, extra=stacks
+    Blight = 659, // Boss->player, extra=0x0
+    Double = 661, // Boss->Boss, extra=0x0
+    Triple = 662, // Boss->Boss, extra=0x0
+    DamageUp = 566, // none->Boss, extra=stacks, one per orb that reaches him
+}
+
+class Spark(BossModule module) : Components.SingleTargetCast(module, AID.Spark, "Tankbuster, repeats after double or triple");
+class DarkII(BossModule module) : Components.StandardAOEs(module, AID.DarkII, new AOEShapeCone(50, 30.Degrees()));
+class EndOfDays(BossModule module) : Components.StandardAOEs(module, AID.EndOfDays, new AOEShapeRect(50, 4));
+class QuakeIII(BossModule module) : Components.RaidwideCast(module, AID.QuakeIII);
+class ShadowSprite(BossModule module) : Components.Adds(module, (uint)OID.ShadowSprite, 1);
+class AetherialTear(BossModule module) : Components.Adds(module, (uint)OID.AetherialTear, 2);
+
+// orbs drift from the edge toward the boss and burst on the first player they touch; each one that reaches him gives him a damage up stack
+// a small orb gives physical vulnerability, a medium one magic vulnerability, so players alternate; someone who already has
+// the matching vulnerability stays out of that orb's burst and leaves it to others
+class DarkAether(BossModule module) : BossComponent(module)
+{
+    private readonly IReadOnlyList<Actor> _isten = module.Enemies(OID.DarkAetherIsten);
+    private readonly IReadOnlyList<Actor> _sina = module.Enemies(OID.DarkAetherSina);
+    private readonly IReadOnlyList<Actor> _salas = module.Enemies(OID.DarkAetherSalas);
+
+    private IEnumerable<(Actor orb, float radius, SID vuln)> Orbs()
+    {
+        foreach (var o in _isten.Where(o => !o.IsDead))
+            yield return (o, 5, SID.PhysicalVulnerabilityUp);
+        foreach (var o in _salas.Where(o => !o.IsDead))
+            yield return (o, 8, SID.MagicVulnerabilityUp);
+        foreach (var o in _sina.Where(o => !o.IsDead))
+            yield return (o, 10, default);
+    }
+
+    private static bool Avoid(Actor actor, SID vuln) => vuln != default && actor.FindStatus(vuln) != null;
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Orbs().Any(o => Avoid(actor, o.vuln) && actor.Position.InCircle(o.orb.Position, o.radius)))
+            hints.Add("Stay away from orbs of the type you are vulnerable to!");
+        else if (Orbs().Any())
+            hints.Add("Catch orbs before they reach the boss", false);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var (orb, radius, vuln) in Orbs())
+            if (Avoid(actor, vuln))
+                hints.AddForbiddenZone(ShapeDistance.Circle(orb.Position, radius));
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        foreach (var (orb, radius, vuln) in Orbs())
+        {
+            var avoid = Avoid(pc, vuln);
+            Arena.Actor(orb, avoid ? ArenaColor.Enemy : ArenaColor.Object, true);
+            Arena.AddCircle(orb.Position, radius, avoid ? ArenaColor.Danger : ArenaColor.Safe);
+        }
+    }
+}
+
+// one player standing on each landing spot keeps the comet from hitting the whole party hard
+// TODO: blighted non-tanks are said to die soaking these, but every player is blighted by then, so nobody is forbidden yet
+class Comet(BossModule module) : Components.GenericTowers(module, AID.Comet)
+{
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID == OID.Comet)
+            Towers.Add(new(actor.Position, 2, activation: WorldState.FutureTime(12)));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == AID.Comet)
+        {
+            ++NumCasts;
+            Towers.RemoveAll(t => t.Position.InCircle(caster.Position, 1));
+        }
+    }
+}
+
+// the meteor phase plays out in a second, identical room 220y to the east
+class MeteorRoom(BossModule module) : BossComponent(module)
+{
+    private static readonly WPos _mainCenter = new(0, 0);
+    private static readonly WPos _meteorCenter = new(220, 0);
+
+    public override void Update()
+    {
+        var center = Raid.Player()?.Position.X > 110 ? _meteorCenter : _mainCenter;
+        if (Arena.Center != center)
+            Arena.Center = center;
+    }
+}
+
+class T13NabrialesStates : StateMachineBuilder
+{
+    public T13NabrialesStates(BossModule module) : base(module)
+    {
+        TrivialPhase()
+            .ActivateOnEnter<Spark>()
+            .ActivateOnEnter<DarkII>()
+            .ActivateOnEnter<EndOfDays>()
+            .ActivateOnEnter<QuakeIII>()
+            .ActivateOnEnter<ShadowSprite>()
+            .ActivateOnEnter<AetherialTear>()
+            .ActivateOnEnter<DarkAether>()
+            .ActivateOnEnter<Comet>()
+            .ActivateOnEnter<MeteorRoom>();
+    }
+}
+
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 84, NameID = 3287, Incomplete = true)]
+public class T13Nabriales(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(27))
+{
+    // the boss despawns and comes back untargetable for the meteor room, so the new instance starts on combat alone
+    protected override bool CheckPull() => PrimaryActor.InCombat;
+}
