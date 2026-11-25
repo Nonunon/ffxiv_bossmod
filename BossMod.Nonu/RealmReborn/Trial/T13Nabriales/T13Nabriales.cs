@@ -94,7 +94,8 @@ class DarkAether(BossModule module) : BossComponent(module)
         {
             var avoid = Avoid(pc, vuln);
             Arena.Actor(orb, avoid ? ArenaColor.Enemy : ArenaColor.Object, true);
-            Arena.AddCircle(orb.Position, radius, avoid ? ArenaColor.Danger : ArenaColor.Safe);
+            if (avoid)
+                Arena.AddCircle(orb.Position, radius, ArenaColor.Danger);
         }
     }
 }
