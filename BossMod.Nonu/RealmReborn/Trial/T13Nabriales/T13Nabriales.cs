@@ -116,8 +116,8 @@ class DarkAether(BossModule module) : BossComponent(module)
 }
 
 // one player standing on each landing spot keeps the comet from hitting the whole party hard
-// blight makes a soak deadly, and everyone carries it into the room (its time left multiplied by 10), so tanks and healers
-// take the comets while blighted dps stay off them and kill the tear
+// blight makes a soak deadly; whoever is sucked in early carries it into the room with its time left multiplied by 10,
+// so blighted dps stay off the comets and kill the tear, while tanks, healers and anyone who arrived clean soak
 class Comet(BossModule module) : Components.GenericTowers(module, AID.Comet)
 {
     public override void Update()
@@ -140,6 +140,35 @@ class Comet(BossModule module) : Components.GenericTowers(module, AID.Comet)
             ++NumCasts;
             Towers.RemoveAll(t => t.Position.InCircle(caster.Position, 1));
         }
+    }
+}
+
+// blight lasts 18s and the vortex in the center sends whoever reaches it into the meteor room with blight's time left times 10;
+// staying out at the edge through the pulls until it falls off means arriving clean (Nonu's MNK run), then walking in
+class Vortex(BossModule module) : BossComponent(module)
+{
+    private const float HoldOutRadius = 16;
+
+    private static bool InMainRoom(Actor actor) => actor.Position.X < 110;
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (!InMainRoom(actor) || !Module.Enemies(OID.Extension).Any(e => !e.IsDead) && actor.FindStatus(SID.Blight) == null)
+            return;
+        if (actor.FindStatus(SID.Blight) != null)
+            hints.Add("Stay away from the vortex until blight falls off!", actor.Position.InCircle(Arena.Center, HoldOutRadius));
+        else
+            hints.Add("Walk into the vortex", false);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (!InMainRoom(actor))
+            return;
+        if (actor.FindStatus(SID.Blight) != null)
+            hints.AddForbiddenZone(ShapeDistance.Circle(Arena.Center, HoldOutRadius));
+        else if (Module.Enemies(OID.Extension).Any(e => !e.IsDead))
+            hints.GoalZones.Add(AIHints.GoalProximity(Arena.Center, 40, 100));
     }
 }
 
@@ -170,6 +199,7 @@ class T13NabrialesStates : StateMachineBuilder
             .ActivateOnEnter<AetherialTear>()
             .ActivateOnEnter<DarkAether>()
             .ActivateOnEnter<Comet>()
+            .ActivateOnEnter<Vortex>()
             .ActivateOnEnter<MeteorRoom>();
     }
 }
