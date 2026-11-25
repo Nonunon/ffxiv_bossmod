@@ -73,12 +73,22 @@ class DarkAether(BossModule module) : BossComponent(module)
 
     private static bool Avoid(Actor actor, SID vuln) => vuln != default && actor.FindStatus(vuln) != null;
 
+    // the orb this player should catch: big ones first (no vulnerability, they leave a sprite to kill), then the nearest one
+    // that doesn't stack a vulnerability they already have; an orb is left alone when another living player who can take it
+    // is closer, so nobody is assigned and players who don't run the module are still counted
+    private Actor? Catch(Actor actor)
+    {
+        var candidates = Orbs().Where(o => !Avoid(actor, o.vuln)).Where(o => !Raid.WithoutSlot().Any(p => p != actor && !p.IsDead && !Avoid(p, o.vuln)
+            && (p.Position - o.orb.Position).LengthSq() < (actor.Position - o.orb.Position).LengthSq()));
+        return candidates.OrderBy(o => o.vuln == default ? 0 : 1).ThenBy(o => (actor.Position - o.orb.Position).LengthSq()).Select(o => o.orb).FirstOrDefault();
+    }
+
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         if (Orbs().Any(o => Avoid(actor, o.vuln) && actor.Position.InCircle(o.orb.Position, o.radius)))
             hints.Add("Stay away from orbs of the type you are vulnerable to!");
-        else if (Orbs().Any())
-            hints.Add("Catch orbs before they reach the boss", false);
+        else if (Catch(actor) != null)
+            hints.Add("Catch the highlighted orb", false);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
@@ -86,24 +96,37 @@ class DarkAether(BossModule module) : BossComponent(module)
         foreach (var (orb, radius, vuln) in Orbs())
             if (Avoid(actor, vuln))
                 hints.AddForbiddenZone(ShapeDistance.Circle(orb.Position, radius));
+        if (Catch(actor) is var target && target != null)
+            hints.GoalZones.Add(AIHints.GoalProximity(target.Position, 40, 100));
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
+        var target = Catch(pc);
         foreach (var (orb, radius, vuln) in Orbs())
         {
             var avoid = Avoid(pc, vuln);
             Arena.Actor(orb, avoid ? ArenaColor.Enemy : ArenaColor.Object, true);
             if (avoid)
                 Arena.AddCircle(orb.Position, radius, ArenaColor.Danger);
+            else if (orb == target)
+                Arena.AddCircle(orb.Position, 1.5f, ArenaColor.Safe);
         }
     }
 }
 
 // one player standing on each landing spot keeps the comet from hitting the whole party hard
-// TODO: blighted non-tanks are said to die soaking these, but every player is blighted by then, so nobody is forbidden yet
+// blight makes a soak deadly, and everyone carries it into the room (its time left multiplied by 10), so tanks and healers
+// take the comets while blighted dps stay off them and kill the tear
 class Comet(BossModule module) : Components.GenericTowers(module, AID.Comet)
 {
+    public override void Update()
+    {
+        var forbidden = Raid.WithSlot().Where(p => p.Item2.Role is not (Role.Tank or Role.Healer) && p.Item2.FindStatus(SID.Blight) != null).Mask();
+        for (var i = 0; i < Towers.Count; ++i)
+            Towers[i] = Towers[i] with { ForbiddenSoakers = forbidden };
+    }
+
     public override void OnActorCreated(Actor actor)
     {
         if ((OID)actor.OID == OID.Comet)
