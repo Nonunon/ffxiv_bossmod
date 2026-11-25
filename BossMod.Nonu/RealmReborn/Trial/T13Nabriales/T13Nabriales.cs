@@ -207,7 +207,8 @@ class T13NabrialesStates : StateMachineBuilder
 {
     public T13NabrialesStates(BossModule module) : base(module)
     {
-        TrivialPhase()
+        // the boss despawns for the vortex and comes back (same instance) in the meteor room, so only death ends the fight
+        SimplePhase(0, id => SimpleState(id, 10000, "Enrage"), "Fight")
             .ActivateOnEnter<Spark>()
             .ActivateOnEnter<DarkII>()
             .ActivateOnEnter<EndOfDays>()
@@ -217,13 +218,10 @@ class T13NabrialesStates : StateMachineBuilder
             .ActivateOnEnter<DarkAether>()
             .ActivateOnEnter<Comet>()
             .ActivateOnEnter<Vortex>()
-            .ActivateOnEnter<MeteorRoom>();
+            .ActivateOnEnter<MeteorRoom>()
+            .Raw.Update = () => Module.PrimaryActor.IsDead;
     }
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 84, NameID = 3287, Incomplete = true)]
-public class T13Nabriales(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(27))
-{
-    // the boss despawns and comes back untargetable for the meteor room, so the new instance starts on combat alone
-    protected override bool CheckPull() => PrimaryActor.InCombat;
-}
+public class T13Nabriales(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(27));
