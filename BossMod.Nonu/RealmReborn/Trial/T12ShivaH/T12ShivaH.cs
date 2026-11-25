@@ -74,10 +74,21 @@ class FrozenEdge(BossModule module) : BossComponent(module)
     }
 }
 
-// thin ice lands 1.2s after permafrost and lasts 5s; a single step slides you about 20y, straight into the frozen edge
-class ThinIce(BossModule module) : BossComponent(module)
+// thin ice lands 1.2s after permafrost and lasts 5s; a single step slides you about 20y, straight into the frozen edge.
+// nothing forced movement during it in the logs (icicles start 6s after it ends), so this is stand still, with O10N's escape:
+// if the current spot is unsafe, only step in a direction whose 20y slide lands safely
+class ThinIce(BossModule module) : Components.Knockback(module, ignoreImmunes: true)
 {
+    private const float SlideDistance = 20;
     private DateTime _lands;
+
+    private static bool OnIce(Actor actor) => actor.FindStatus(SID.ThinIce) != null;
+
+    public override IEnumerable<Source> Sources(int slot, Actor actor)
+    {
+        if (OnIce(actor))
+            yield return new(actor.Position, SlideDistance, default, null, actor.Rotation, Kind.DirForward);
+    }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
@@ -85,20 +96,37 @@ class ThinIce(BossModule module) : BossComponent(module)
             _lands = Module.CastFinishAt(spell, 1.2f);
     }
 
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        if (actor.FindStatus(SID.ThinIce) != null)
-            hints.AddSpecialMode(AIHints.SpecialMode.PyreticMove, WorldState.CurrentTime);
-        else if (_lands != default && WorldState.CurrentTime < _lands)
-            hints.AddSpecialMode(AIHints.SpecialMode.PyreticMove, _lands);
-    }
-
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (actor.FindStatus(SID.ThinIce) != null)
-            hints.Add("Thin ice: any step slides you 20y, stand still!");
+        if (OnIce(actor))
+            hints.Add($"Thin ice: any step slides you {SlideDistance:f0}y, stand still!", false);
         else if (_lands != default && WorldState.CurrentTime < _lands)
             hints.Add("Stop moving before the ice lands", false);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (!OnIce(actor))
+        {
+            if (_lands != default && WorldState.CurrentTime < _lands)
+                hints.AddSpecialMode(AIHints.SpecialMode.PyreticMove, _lands);
+            return;
+        }
+
+        var isUnsafe = DestinationUnsafe(slot, actor);
+        if (!isUnsafe.CallOnce(actor.Position))
+        {
+            hints.AddSpecialMode(AIHints.SpecialMode.PyreticMove, WorldState.CurrentTime);
+            return;
+        }
+
+        var from = new WVec(actor.Position);
+        hints.AddForbiddenZone(Sdf.Discrete(p =>
+        {
+            var dir = (p - from).Normalized();
+            var land = from + dir * VV.Min(VV.Create(SlideDistance), CalculateDistance(from, dir));
+            return isUnsafe(WVec.Select((p - from).LengthSq() < 1f, from, land));
+        }), WorldState.CurrentTime);
     }
 }
 
