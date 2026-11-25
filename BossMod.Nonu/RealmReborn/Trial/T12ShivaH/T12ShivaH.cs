@@ -4,6 +4,7 @@ public enum OID : uint
 {
     Boss = 0xC1C, // R2.000, x1
     IceSoldier = 0xC20, // R1.900, x4, spawn during fight
+    IceBoulder = 0xC1F, // R2.160, spawn during fight, encases a player who touches the edge after diamond dust
     IcicleHelper = 0xC21, // R0.500, x9, Helper type
     HailstormHelper = 0xC22, // R0.500, x8, Helper type
     Helper = 0xC23, // R0.500, x8
@@ -22,7 +23,7 @@ public enum AID : uint
     Icebrand = 2454, // Boss->self, no cast, range 12+R 120-degree cone, tankbuster
     HailstormVisual = 2455, // Boss->self, 3.0s cast, single-target
     Hailstorm = 2456, // HailstormHelper->players, 3.0s cast, range 6 circle spread
-    Permafrost = 2457, // Boss->self, 1.0s cast, range 20 circle, freezes the floor (not seen in logs yet)
+    Permafrost = 2457, // Boss->self, 0.7s cast, range 20 circle, raidwide
     AbsoluteZero = 2460, // Boss->self, no cast, range 60+R circle, raidwide
     DreamsOfIce = 2461, // Boss->self, 2.0s cast, single-target, damage up stack, precedes icicle impact
     IcicleImpact = 2462, // IcicleHelper->self, 5.0s cast, range 10 circle
@@ -31,7 +32,7 @@ public enum AID : uint
     DiamondDust = 2466, // Boss->self, 9.0s cast, range 60+R circle, raidwide, wipe if a soldier is alive
     DiamondDustHelper = 3094, // HailstormHelper->self, 9.0s cast, range 60+R circle
     DiamondDustHit = 2442, // Boss->players, no cast, range 60 circle
-    IceBoulder = 2467, // ?->player, no cast, single-target, freezes a player who touches the edge in phase 2 (not seen in logs yet)
+    IceBoulder = 2467, // Helper->player, no cast, single-target, freezes a player past about 18y after diamond dust
 }
 
 public enum SID : uint
@@ -53,6 +54,18 @@ class Hailstorm(BossModule module) : Components.SpreadFromCastTargets(module, AI
 class GlacierBash(BossModule module) : Components.StandardAOEs(module, AID.GlacierBash, new AOEShapeCone(10, 60.Degrees()));
 class DiamondDust(BossModule module) : Components.RaidwideCast(module, AID.DiamondDust, "Raidwide, wipe if a soldier is alive");
 class IceSoldier(BossModule module) : Components.Adds(module, (uint)OID.IceSoldier, 1);
+class IceBoulder(BossModule module) : Components.Adds(module, (uint)OID.IceBoulder, 2);
+class Permafrost(BossModule module) : Components.RaidwideCast(module, AID.Permafrost);
+
+// after diamond dust, anyone past about 18y gets encased in an ice boulder (players reached 21y unharmed before it, 17.5y after it)
+class FrozenEdge(BossModule module) : BossComponent(module)
+{
+    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.DiamondDust)
+            Arena.Bounds = new ArenaBoundsCircle(17);
+    }
+}
 
 // the first set is five circles at once, the second is nine in a row 0.5s apart; showing all nine covers the whole arena,
 // so only the ones landing within a second of the next one are shown
@@ -124,7 +137,6 @@ class Icebrand(BossModule module) : Components.Cleave(module, AID.Icebrand, new 
     }
 }
 
-// TODO: phase 2 edge freeze (ice boulder) and permafrost (thin ice, stand still), never reached in the logs
 class T12ShivaHStates : StateMachineBuilder
 {
     public T12ShivaHStates(BossModule module) : base(module)
@@ -135,7 +147,10 @@ class T12ShivaHStates : StateMachineBuilder
             .ActivateOnEnter<Icebrand>()
             .ActivateOnEnter<GlacierBash>()
             .ActivateOnEnter<DiamondDust>()
-            .ActivateOnEnter<IceSoldier>();
+            .ActivateOnEnter<IceSoldier>()
+            .ActivateOnEnter<IceBoulder>()
+            .ActivateOnEnter<Permafrost>()
+            .ActivateOnEnter<FrozenEdge>();
     }
 }
 
