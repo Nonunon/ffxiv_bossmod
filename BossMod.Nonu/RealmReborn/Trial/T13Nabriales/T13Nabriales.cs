@@ -150,6 +150,13 @@ class Comet(BossModule module) : Components.GenericTowers(module, AID.Comet)
             Towers.Add(new(actor.Position, 2, activation: WorldState.FutureTime(12)));
     }
 
+    // killing the tear ends the room early: pending spots despawn without a comet
+    public override void OnActorDestroyed(Actor actor)
+    {
+        if ((OID)actor.OID == OID.Comet)
+            Towers.RemoveAll(t => t.Position.InCircle(actor.Position, 1));
+    }
+
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         if ((AID)spell.Action.ID == AID.Comet)
@@ -157,6 +164,8 @@ class Comet(BossModule module) : Components.GenericTowers(module, AID.Comet)
             ++NumCasts;
             Towers.RemoveAll(t => t.Position.InCircle(caster.Position, 1));
         }
+        else if ((AID)spell.Action.ID == AID.AetherialTide)
+            Towers.Clear();
     }
 }
 
