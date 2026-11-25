@@ -117,14 +117,31 @@ class DarkAether(BossModule module) : BossComponent(module)
 
 // one player standing on each landing spot keeps the comet from hitting the whole party hard
 // blight makes a soak deadly; whoever is sucked in early carries it into the room with its time left multiplied by 10,
-// so blighted dps stay off the comets and kill the tear, while tanks, healers and anyone who arrived clean soak
+// so tanks always soak, blighted players never do, and healers stay off (a dead healer costs more than a missed comet);
+// dps who arrived clean may take one (drawn safe) but the AI keeps them on the tear
 class Comet(BossModule module) : Components.GenericTowers(module, AID.Comet)
 {
+    private BitMask _forbidden;
+
+    private static bool Forbidden(Actor p) => p.Role != Role.Tank && (p.Role == Role.Healer || p.FindStatus(SID.Blight) != null);
+
     public override void Update()
     {
-        var forbidden = Raid.WithSlot().Where(p => p.Item2.Role is not (Role.Tank or Role.Healer) && p.Item2.FindStatus(SID.Blight) != null).Mask();
+        _forbidden = Raid.WithSlot().Where(p => Forbidden(p.Item2)).Mask();
         for (var i = 0; i < Towers.Count; ++i)
-            Towers[i] = Towers[i] with { ForbiddenSoakers = forbidden };
+            Towers[i] = Towers[i] with { ForbiddenSoakers = _forbidden };
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (actor.Role == Role.Tank || _forbidden[slot] || Towers.Any(t => t.IsInside(actor)))
+            base.AddHints(slot, actor, hints);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (actor.Role == Role.Tank || _forbidden[slot])
+            base.AddAIHints(slot, actor, assignment, hints);
     }
 
     public override void OnActorCreated(Actor actor)
