@@ -150,6 +150,14 @@ class Comet(BossModule module) : Components.GenericTowers(module, AID.Comet)
             Towers.Add(new(actor.Position, 2, activation: WorldState.FutureTime(12)));
     }
 
+    // a spot is safe-coloured only while it's yours to take: you may soak it and it still needs someone, or you're the one in it;
+    // a spot someone else already holds turns danger-coloured like a forbidden one
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        foreach (var t in Towers)
+            DrawTower(Arena, t.Position, t.Radius, !t.ForbiddenSoakers[pcSlot] && (t.IsInside(pc) || t.NumInside(Module) < t.MinSoakers));
+    }
+
     // killing the tear ends the room early: pending spots despawn without a comet
     public override void OnActorDestroyed(Actor actor)
     {
