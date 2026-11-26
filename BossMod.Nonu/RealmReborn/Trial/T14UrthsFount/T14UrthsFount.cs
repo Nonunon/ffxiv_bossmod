@@ -64,7 +64,18 @@ class Gagnrath(BossModule module) : Components.GenericAOEs(module, AID.Gagnrath)
         }
     }
 }
-class Gungnir(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Gungnir, AID.Gungnir, 10, 5);
+// the drop is the spear's self-cast, so the stock main-target check never clears it; the spear spawns on and targets its player
+class Gungnir(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Gungnir, AID.Gungnir, 10, 5)
+{
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action != SpreadAction)
+            return;
+        ++NumFinishedSpreads;
+        if (Spreads.RemoveAll(s => s.Target.InstanceID == caster.TargetID) == 0 && Spreads.Count > 0)
+            Spreads.Remove(Spreads.MinBy(s => (s.Target.Position - caster.Position).LengthSq()));
+    }
+}
 class GungnirSpear(BossModule module) : Components.Adds(module, (uint)OID.GungnirSpear, 1);
 class Sanngetall(BossModule module) : Components.SingleTargetCast(module, AID.SanngetallVisual);
 class Einherjar(BossModule module) : Components.RaidwideCast(module, AID.Einherjar);
