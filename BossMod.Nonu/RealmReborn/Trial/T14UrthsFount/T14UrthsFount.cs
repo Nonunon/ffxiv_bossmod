@@ -107,7 +107,8 @@ class T14UrthsFountStates : StateMachineBuilder
 {
     public T14UrthsFountStates(BossModule module) : base(module)
     {
-        TrivialPhase()
+        // shin-zantetsuken replaces his first action after 6:00 (cast at 360.8s and 365.6s), and lands 30s later
+        TrivialPhase(0, 390)
             .ActivateOnEnter<Valknut>()
             .ActivateOnEnter<HallOfStone>()
             .ActivateOnEnter<Gagnrath>()
