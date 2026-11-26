@@ -140,7 +140,7 @@ class T14UrthsFountStates : StateMachineBuilder
         // shin-zantetsuken takes his next action slot once he's below 15% (150.1s, 200.8s in synced kills) or past 6:00
         // (360.8s, 365.6s, 364.1s); one hit through two thresholds gets a single valknut and the later loop (100% to 68% in one
         // hit went straight to the 80% loop), so skipped phases just end at once
-        Mechanics(SimplePhase(0, id => ValknutCast(id, 5.0f), "Pull"))
+        Mechanics(SimplePhase(0, Pull, "P1: until 95%"))
             .Raw.Update = () => Ended() || BelowAndIdle(0.95f);
         Mechanics(SimplePhase(1, Phase1A, "P1: until 80%"))
             .Raw.Update = () => Ended() || BelowAndIdle(0.8f);
@@ -163,6 +163,22 @@ class T14UrthsFountStates : StateMachineBuilder
         .ActivateOnEnter<Sanngetall>()
         .ActivateOnEnter<Einherjar>()
         .ActivateOnEnter<ShinZantetsuken>();
+
+    // he starts on the first hit; ~7.5s gaps, seen as far as valknut, sann, sorrow, valknut, lead, sann, sorrow, valknut (two
+    // slow unsynced pulls, every other pull matches the start), so the 4-action loop is the simplest fit
+    private void Pull(uint id)
+    {
+        ValknutCast(id, 5.0f);
+        for (var i = 0u; i < 10; ++i)
+        {
+            var l = id + 0x100000 + i * 0x100000;
+            SanngetallCast(l, 7.5f);
+            HallOfSorrowHit(l + 0x10000, 7.6f);
+            ValknutCast(l + 0x20000, 7.1f);
+            HallOfLeadHit(l + 0x30000, 7.5f);
+        }
+        SimpleState(id + 0xFF0000, 100, "???");
+    }
 
     private void Phase1A(uint id)
     {
