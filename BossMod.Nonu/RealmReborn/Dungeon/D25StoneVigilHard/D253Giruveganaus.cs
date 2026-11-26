@@ -1,0 +1,36 @@
+namespace BossMod.RealmReborn.Dungeon.D25StoneVigilHard.D253Giruveganaus;
+
+public enum OID : uint
+{
+    Boss = 0xBBF, // R3.400, x1
+    Actor1B2 = 0x1B2, // R0.500, x2
+    Giruveganaus = 0xBC0, // R3.400, x1
+}
+
+public enum AID : uint
+{
+    RipperClaw = 2310, // Boss->self, 2.2s cast, range 5+R ?-degree cone
+    HeatBreath = 2312, // Boss/Giruveganaus->self, no cast, range 8+R ?-degree cone
+    TailSmash = 2313, // Boss/Giruveganaus->self, 3.0s cast, range 12+R ?-degree cone
+    WildCharge = 2314, // Boss/Giruveganaus->Actor1B2, 3.5s cast, width 8 rect charge
+    Bloodboil = 2315, // Boss/Giruveganaus->self, 3.0s cast, single-target
+}
+
+// TODO: angles unconfirmed; ripper claw hit straight ahead, tail smash hit someone 168 degrees off his facing
+class RipperClaw(BossModule module) : Components.StandardAOEs(module, AID.RipperClaw, new AOEShapeCone(8.4f, 45.Degrees()));
+class TailSmash(BossModule module) : Components.StandardAOEs(module, AID.TailSmash, new AOEShapeCone(15.4f, 45.Degrees(), 180.Degrees()));
+class WildCharge(BossModule module) : Components.ChargeAOEs(module, AID.WildCharge, 4);
+
+class D253GiruveganausStates : StateMachineBuilder
+{
+    public D253GiruveganausStates(BossModule module) : base(module)
+    {
+        TrivialPhase()
+            .ActivateOnEnter<RipperClaw>()
+            .ActivateOnEnter<TailSmash>()
+            .ActivateOnEnter<WildCharge>();
+    }
+}
+
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 25, NameID = 2774, Incomplete = true)]
+public class D253Giruveganaus(ModuleInit init) : BossModule(init, new(-126.8f, -52.3f), new ArenaBoundsCircle(21)); // TODO: arena from where players stood, not traced
