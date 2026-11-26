@@ -164,18 +164,24 @@ class T14UrthsFountStates : StateMachineBuilder
         .ActivateOnEnter<Einherjar>()
         .ActivateOnEnter<ShinZantetsuken>();
 
-    // he starts on the first hit; ~7.5s gaps, seen as far as valknut, sann, sorrow, valknut, lead, sann, sorrow, valknut (two
-    // slow unsynced pulls, every other pull matches the start), so the 4-action loop is the simplest fit
+    // he starts on the first hit; a 10-action loop ~7.5s apart, lead only every third sann/sorrow/valknut group (3 full loops in
+    // Nonu's slow chip-down pull, every other pull matches as far as it got)
     private void Pull(uint id)
     {
         ValknutCast(id, 5.0f);
-        for (var i = 0u; i < 10; ++i)
+        for (var i = 0u; i < 4; ++i)
         {
-            var l = id + 0x100000 + i * 0x100000;
+            var l = id + 0x100000 + i * 0x200000;
             SanngetallCast(l, 7.5f);
             HallOfSorrowHit(l + 0x10000, 7.6f);
             ValknutCast(l + 0x20000, 7.1f);
             HallOfLeadHit(l + 0x30000, 7.5f);
+            SanngetallCast(l + 0x40000, 7.2f);
+            HallOfSorrowHit(l + 0x50000, 7.6f);
+            ValknutCast(l + 0x60000, 7.1f);
+            SanngetallCast(l + 0x70000, 7.5f);
+            HallOfSorrowHit(l + 0x80000, 7.6f);
+            ValknutCast(l + 0x90000, 7.1f);
         }
         SimpleState(id + 0xFF0000, 100, "???");
     }
