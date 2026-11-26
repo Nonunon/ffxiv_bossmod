@@ -98,7 +98,15 @@ class Gungnir(BossModule module) : Components.SpreadFromIcon(module, (uint)IconI
             Spreads.Remove(Spreads.MinBy(s => (s.Target.Position - caster.Position).LengthSq()));
     }
 }
-class GungnirSpear(BossModule module) : Components.Adds(module, (uint)OID.GungnirSpear, 1);
+// the spear's bleed hits the whole party for as long as it lives
+class GungnirSpear(BossModule module) : Components.Adds(module, (uint)OID.GungnirSpear, 1)
+{
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (ActiveActors.Any())
+            hints.Add("Kill Gungnir!");
+    }
+}
 class Sanngetall(BossModule module) : Components.SingleTargetCast(module, AID.SanngetallVisual);
 class Einherjar(BossModule module) : Components.RaidwideCast(module, AID.Einherjar);
 class ShinZantetsuken(BossModule module) : Components.CastHint(module, AID.ShinZantetsuken, "Enrage!", true);
