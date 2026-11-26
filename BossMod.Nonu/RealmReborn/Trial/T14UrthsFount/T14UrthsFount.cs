@@ -134,12 +134,13 @@ class T14UrthsFountStates : StateMachineBuilder
 {
     public T14UrthsFountStates(BossModule module) : base(module)
     {
-        // the opener's order varies between pulls (crossing 80% also fires an extra valknut); crossing 60% fires valknut at once,
-        // then hall of lead and einherjar, and from there it's a fixed 200s loop (3 pushes, step for step); shin-zantetsuken
-        // replaces his first action after 6:00 either way (360.8s, 365.6s, 364.1s)
+        // the opener's order varies between pulls (crossing 80% also fires an extra valknut); crossing 60% fires valknut as soon
+        // as his current cast ends (0-2.2s), then hall of lead and einherjar, and from there it's a fixed 200s loop (5 pushes, step
+        // for step); shin-zantetsuken takes his next action slot once he's below 15% (150.1s, 200.8s in synced kills) or past 6:00
+        // (360.8s, 365.6s, 364.1s)
         Mechanics(SimplePhase(0, id => SimpleState(id, 360, "Shin-Zantetsuken (or 60% hp)"), "P1: until 60%"))
-            .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || Module.PrimaryActor.HPRatio < 0.6f || (Module.PrimaryActor.CastInfo?.IsSpell(AID.Einherjar) ?? false) || (Module.PrimaryActor.CastInfo?.IsSpell(AID.ShinZantetsuken) ?? false);
-        Mechanics(SimplePhase(1, Phase2, "P2: until enrage"))
+            .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || Module.PrimaryActor.HPRatio < 0.6f && Module.PrimaryActor.CastInfo == null || (Module.PrimaryActor.CastInfo?.IsSpell(AID.Einherjar) ?? false) || (Module.PrimaryActor.CastInfo?.IsSpell(AID.ShinZantetsuken) ?? false);
+        Mechanics(SimplePhase(1, Phase2, "P2: until 15% hp or 6:00"))
             .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || (Module.PrimaryActor.CastInfo?.IsSpell(AID.ShinZantetsuken) ?? false);
         Mechanics(DeathPhase(2, Enrage));
     }
@@ -156,7 +157,7 @@ class T14UrthsFountStates : StateMachineBuilder
 
     private void Phase2(uint id)
     {
-        ValknutCast(id, 0.5f);
+        ValknutCast(id, 1.0f);
         HallOfLeadHit(id + 0x10000, 4.5f);
         Phase2Loop(id + 0x100000, 4.1f);
         Phase2Loop(id + 0x300000, 4.1f);
