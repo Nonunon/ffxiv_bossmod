@@ -135,7 +135,6 @@ class CarGeometry : BossComponent
             AirShape.Outline(Arena, Arena.Center, default, ArenaColor.Border);
     }
 
-    // jumps only trigger close to the spot; along the platform wall 0.5y off it they don't
     private const float PortalRadius = 0.5f;
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
@@ -150,16 +149,13 @@ class CarGeometry : BossComponent
         if (actor.PosRot.Y < 4)
             foreach (var (c, hw, hl) in _platforms)
                 hints.TemporaryObstacles.Add(Shapes.RectOutline(c, hl, hw));
-        // pathing only: keep 0.5y off the crate walls, or the AI scrapes along them
         foreach (var c in _crates)
             hints.TemporaryObstacles.Add(Shapes.RectOutline(c, CrateHalfSize, CrateHalfSize));
-        // stepping on a pad sends you up, also right after dropping down next to it; stay off unless going up might be needed
         if (!NeedPads)
             foreach (var p in Portals)
                 hints.AddForbiddenZone(ShapeDistance.Circle(p, 2.5f));
     }
 
-    // thunderous breath needs everyone up; plasma beams can leave a platform as the only safe spot
     private bool NeedPads => (Module.FindComponent<HeadOnEmission>()?.GoUp ?? false) || (Module.FindComponent<LevinSignal>()?.Pending ?? false);
 
     private void SetPlain(WPos center)
@@ -316,15 +312,11 @@ class LightningBurst(BossModule module) : Components.BaitAwayIcon(module, new AO
 
 class LightningExpress(BossModule module) : Components.KnockbackFromCastTarget(module, AID.LightningExpress, 30, kind: Kind.DirForward, stopAtWall: true);
 
-// the helper's cast ends with the pull, the boss's visual a second earlier; it pulls the whole car up to ~19y forward (crates block it)
 class Windpipe(BossModule module) : Components.KnockbackFromCastTarget(module, AID.Windpipe, 19, kind: Kind.DirForward, stopAtWall: true)
 {
     public override IEnumerable<Source> Sources(int slot, Actor actor) => Casters.Select(c => new Source(c.Position, Distance, Module.CastFinishAt(c.CastInfo!), Shape, c.CastInfo!.Rotation + 180.Degrees(), KnockbackKind));
-    // landing up to 2y into Blastpipe is fine (there are 2s to walk out), so nobody has to hug the back wall to stay clear
     public override PointTest DestinationUnsafe(int slot, Actor actor) => pos => pos.InRect(Arena.Center - new WDir(0, 15), new WDir(0, 8), 10);
 
-    // the pull always goes towards the front of the car; a crate only counts as cover 0.75y inside its edges,
-    // so the AI stands in the middle of its shadow instead of rubbing the other crate's wall (crate corners are rounded too)
     private const float CrateMargin = 0.75f;
     private readonly CarGeometry? _car = module.FindComponent<CarGeometry>();
 
@@ -568,7 +560,6 @@ class DerailmentSiege(BossModule module) : Components.GenericTowers(module)
 {
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
-        // damage is split: with all 8 in nobody took over 40k, with 5 in two died to the last hit (137-161k), so everyone stacks
         if ((AID)spell.Action.ID == AID.DerailmentSiegeFinal)
             Towers.Add(new(caster.Position, 5, minSoakers: Raid.WithoutSlot().Count(), maxSoakers: 8, activation: Module.CastFinishAt(spell)));
     }
@@ -627,7 +618,6 @@ class T07DoomtrainStates : StateMachineBuilder
 {
     public T07DoomtrainStates(BossModule module) : base(module)
     {
-        // the tankbuster icons land 0.1s before the boss starts casting, so the bait has to be watching all fight
         DeathPhase(0, SinglePhase)
             .ActivateOnEnter<CarGeometry>()
             .ActivateOnEnter<LightningBurst>();
@@ -709,7 +699,6 @@ class T07DoomtrainStates : StateMachineBuilder
         ComponentCondition<AetherSurge>(id + 0x30, 7.5f, a => a.NumCasts >= 8, "Cones 2", 2);
         ComponentCondition<AetherialRay>(id + 0x31, 1.6f, a => a.NumCasts >= 2, "Tank cone 2")
             .SetHint(StateMachine.StateHint.Tankbuster);
-        // third set starts 4.5-7.2s after the second resolves; a fast kill never sees it, a slow one sees a fourth start
         ComponentCondition<AetherSurge>(id + 0x40, 10.5f, a => a.NumCasts >= 12 || OrbDead(), "Cones 3", 4);
         ComponentCondition<AetherialRay>(id + 0x41, 1.6f, a => a.NumCasts >= 3 || OrbDead(), "Tank cone 3", 3)
             .SetHint(StateMachine.StateHint.Tankbuster);
@@ -749,7 +738,6 @@ class T07DoomtrainStates : StateMachineBuilder
     private void Car5(uint id, float delay)
     {
         Hails(id, delay, 14.1f, 14.1f);
-        // the whole sequence repeats until the boss dies; a slow kill saw the start of a third round, the enrage is unseen
         Car5Loop(id + 0x10, 4.3f, 2);
         Car5Loop(id + 0x10000, 4.3f, 4);
         Car5Loop(id + 0x20000, 4.3f, 6);
@@ -798,7 +786,6 @@ class T07DoomtrainStates : StateMachineBuilder
         ComponentCondition<HeadOnEmission>(id + 1, 6.7f, h => h.NumCasts >= count, "Ground / platforms");
     }
 
-    // the short move (2 spots) and the medium move (3 spots) come in either order: short first is 14.1 + 14.1, medium first is 17.2 + ~11
     private void Hails(uint id, float delay, float first, float second)
     {
         Cast(id, AID.ArcaneRevelation, delay, 1.7f)

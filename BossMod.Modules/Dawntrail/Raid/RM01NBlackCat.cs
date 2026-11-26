@@ -134,7 +134,6 @@ class Floor(BossModule module) : Components.GenericAOEs(module, AID.MouserAOE)
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        // grid lines only between two standing cells, holes are outlined by the bounds
         for (var i = 0; i < 16; ++i)
         {
             if (DestroyedCells[i])
@@ -196,7 +195,6 @@ class Floor(BossModule module) : Components.GenericAOEs(module, AID.MouserAOE)
             UpdateBounds();
     }
 
-    // broken tiles drop the player, so they are cut out of the arena instead of drawn as aoes
     private void UpdateBounds()
     {
         if (DestroyedCells.None())
@@ -411,7 +409,6 @@ class ElevateAndEviscerate(BossModule module) : Components.Knockback(module, ign
 
     private readonly Floor? _floor = module.FindComponent<Floor>();
 
-    // the target is stunned on landing and the impact breaks a cracked tile
     public override PointTest DestinationUnsafe(int slot, Actor actor)
     {
         var res = base.DestinationUnsafe(slot, actor);
@@ -420,7 +417,6 @@ class ElevateAndEviscerate(BossModule module) : Components.Knockback(module, ign
         return res;
     }
 
-    // landing tile for the target: red if cracked or broken (the impact drops them), green if whole
     public override void DrawArenaBackground(int pcSlot, Actor pc)
     {
         if (_floor == null || Caster == null || pc != Target)

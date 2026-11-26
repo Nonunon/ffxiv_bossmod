@@ -35,7 +35,6 @@ class D113BatraalStates : StateMachineBuilder
 [ModuleInfo(Contributors = "Kagekazu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 13, NameID = 1396)]
 public class D113Batraal(ModuleInit init) : BossModule(init, new(80.5f, -175.5f), CaveBounds)
 {
-    // cave floor traced from the navmesh (grown back 0.5y to the walls), closed off at the entrance corridor in the southwest
     private static readonly ArenaBoundsCustom CaveBounds = new(30, new([new RelPolygonWithHoles([
         new(-6.36f, -28.31f), new(-3.82f, -29.08f), new(-2.72f, -27.7f), new(-1.5f, -27.5f), new(-0.23f, -27.71f), new(0.59f, -28.54f), new(1.84f, -28.29f), new(2.62f, -29.08f),
         new(5.96f, -27.86f), new(6.26f, -25.15f), new(5, -22.86f), new(5, -21.12f), new(6, -19.38f), new(6, -13.91f), new(3.28f, -12.82f), new(2.75f, -12.3f),
