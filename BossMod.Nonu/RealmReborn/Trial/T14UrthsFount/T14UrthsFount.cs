@@ -134,16 +134,25 @@ class T14UrthsFountStates : StateMachineBuilder
 {
     public T14UrthsFountStates(BossModule module) : base(module)
     {
-        // the opener's order varies between pulls (crossing 80% also fires an extra valknut); crossing 60% fires valknut as soon
-        // as his current cast ends (0-2.2s), then hall of lead and einherjar, and from there it's a fixed 200s loop (5 pushes, step
-        // for step); shin-zantetsuken takes his next action slot once he's below 15% (150.1s, 200.8s in synced kills) or past 6:00
-        // (360.8s, 365.6s, 364.1s)
-        Mechanics(SimplePhase(0, id => SimpleState(id, 360, "Shin-Zantetsuken (or 60% hp)"), "P1: until 60%"))
-            .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || Module.PrimaryActor.HPRatio < 0.6f && Module.PrimaryActor.CastInfo == null || (Module.PrimaryActor.CastInfo?.IsSpell(AID.Einherjar) ?? false) || (Module.PrimaryActor.CastInfo?.IsSpell(AID.ShinZantetsuken) ?? false);
-        Mechanics(SimplePhase(1, Phase2, "P2: until 15% hp or 6:00"))
-            .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || (Module.PrimaryActor.CastInfo?.IsSpell(AID.ShinZantetsuken) ?? false);
-        Mechanics(DeathPhase(2, Enrage));
+        // crossing 95%, 80% and 60% each fires a valknut as soon as his current cast ends (0-2.2s), then a new fixed loop starts from
+        // its top, faster each time: 12 actions ~6.4s apart, 14 actions ~5.4s apart, then hall of lead, einherjar and a 200s loop
+        // ~4.3s apart (orders match in every pull, loops 2 and 3 step for step in 2 and 5 pushes, loop 1 seen in full once);
+        // shin-zantetsuken takes his next action slot once he's below 15% (150.1s, 200.8s in synced kills) or past 6:00
+        // (360.8s, 365.6s, 364.1s); one hit through two thresholds gets a single valknut and the later loop (100% to 68% in one
+        // hit went straight to the 80% loop), so skipped phases just end at once
+        Mechanics(SimplePhase(0, id => ValknutCast(id, 5.0f), "Pull"))
+            .Raw.Update = () => Ended() || BelowAndIdle(0.95f);
+        Mechanics(SimplePhase(1, Phase1A, "P1: until 80%"))
+            .Raw.Update = () => Ended() || BelowAndIdle(0.8f);
+        Mechanics(SimplePhase(2, Phase1B, "P1: until 60%"))
+            .Raw.Update = () => Ended() || BelowAndIdle(0.6f) || (Module.PrimaryActor.CastInfo?.IsSpell(AID.Einherjar) ?? false);
+        Mechanics(SimplePhase(3, Phase2, "P2: until 15% hp or 6:00"))
+            .Raw.Update = Ended;
+        Mechanics(DeathPhase(4, Enrage));
     }
+
+    private bool Ended() => Module.PrimaryActor.IsDeadOrDestroyed || (Module.PrimaryActor.CastInfo?.IsSpell(AID.ShinZantetsuken) ?? false);
+    private bool BelowAndIdle(float ratio) => Module.PrimaryActor.HPRatio < ratio && Module.PrimaryActor.CastInfo == null;
 
     private static Phase Mechanics(Phase phase) => phase
         .ActivateOnEnter<Valknut>()
@@ -154,6 +163,52 @@ class T14UrthsFountStates : StateMachineBuilder
         .ActivateOnEnter<Sanngetall>()
         .ActivateOnEnter<Einherjar>()
         .ActivateOnEnter<ShinZantetsuken>();
+
+    private void Phase1A(uint id)
+    {
+        ValknutCast(id, 1.0f);
+        for (var i = 0u; i < 4; ++i)
+            Phase1ALoop(id + 0x100000 + i * 0x200000);
+        SimpleState(id + 0xFF0000, 100, "???");
+    }
+
+    // ~95s, only one full loop logged (run 2), the rest of the pulls match it as far as they got
+    private void Phase1ALoop(uint id)
+    {
+        HallOfLeadHit(id, 6.4f);
+        SanngetallCast(id + 0x10000, 6.2f);
+        HallOfStoneCast(id + 0x20000, 6.6f);
+        HallOfSorrowHit(id + 0x30000, 6.4f);
+        ValknutCast(id + 0x40000, 6.1f);
+        SanngetallCast(id + 0x50000, 6.5f);
+        GagnrathThenValknut(id + 0x60000, 6.6f, 6.1f, 3.4f, 2.7f);
+        SanngetallCast(id + 0x70000, 6.5f);
+        HallOfSorrowHit(id + 0x80000, 6.6f);
+        ValknutCast(id + 0x90000, 6.1f);
+    }
+
+    private void Phase1B(uint id)
+    {
+        ValknutCast(id, 1.0f);
+        for (var i = 0u; i < 4; ++i)
+            Phase1BLoop(id + 0x100000 + i * 0x200000);
+        SimpleState(id + 0xFF0000, 100, "???");
+    }
+
+    // ~101s, two full loops in two pulls within 0.1s per step
+    private void Phase1BLoop(uint id)
+    {
+        SanngetallCast(id, 5.5f);
+        GagnrathThenValknut(id + 0x10000, 5.7f, 5.1f, 4.4f, 0.7f);
+        HallOfStoneCast(id + 0x20000, 5.5f);
+        SanngetallCast(id + 0x30000, 5.5f);
+        GagnrathThenValknut(id + 0x40000, 5.7f, 5.1f, 4.4f, 0.7f);
+        HallOfLeadHit(id + 0x50000, 5.4f);
+        SanngetallCast(id + 0x60000, 5.2f);
+        HallOfStoneCast(id + 0x70000, 5.7f);
+        HallOfSorrowHit(id + 0x80000, 5.5f);
+        ValknutCast(id + 0x90000, 5.1f);
+    }
 
     private void Phase2(uint id)
     {
@@ -225,6 +280,27 @@ class T14UrthsFountStates : StateMachineBuilder
         ComponentCondition<HallOfLead>(id, delay, comp => comp.NumCasts > 0, "Slow circles")
             .ActivateOnEnter<HallOfLead>()
             .DeactivateOnExit<HallOfLead>();
+    }
+
+    private void HallOfSorrowHit(uint id, float delay)
+    {
+        ComponentCondition<HallOfSorrow>(id, delay, comp => comp.NumCasts > 0, "Raidwide")
+            .ActivateOnEnter<HallOfSorrow>()
+            .DeactivateOnExit<HallOfSorrow>()
+            .SetHint(StateMachine.StateHint.Raidwide);
+    }
+
+    // before 60% the lines (9.5s after the animation) land before valknut starts
+    private void GagnrathThenValknut(uint id, float delay, float sorrowDelay, float linesDelay, float valknutDelay)
+    {
+        ComponentCondition<GungnirVisual>(id, delay, comp => comp.NumCasts > 0, "Gagnrath soon")
+            .ActivateOnEnter<GungnirVisual>()
+            .DeactivateOnExit<GungnirVisual>();
+        HallOfSorrowHit(id + 0x10, sorrowDelay);
+        ComponentCondition<GagnrathLines>(id + 0x20, linesDelay, comp => comp.NumCasts > 0, "Lines")
+            .ActivateOnEnter<GagnrathLines>()
+            .DeactivateOnExit<GagnrathLines>();
+        ValknutCast(id + 0x30, valknutDelay);
     }
 
     // gungnir icon 0.1s before the animation, raidwide 4.1s after it, the spears land 0.8s later
