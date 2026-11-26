@@ -36,6 +36,8 @@ public enum SID : uint
     Paralysis = 17,
     Poison = 18,
     Frostbite = 285,
+    Static = 326, // Boss->Boss, extra=0x0, after static charge, replaced by gelid
+    Gelid = 327, // Boss->Boss, extra=0x0, after gelid charge, replaced by static
 }
 
 public enum IconID : uint
@@ -51,8 +53,8 @@ class TheDragonsVoice(BossModule module) : Components.StandardAOEs(module, AID.T
 class TheRamsKeeper(BossModule module) : Components.GroupedAOEs(module, [AID.TheRamsKeeper, AID.TheRamsKeeperCharged], new AOEShapeCircle(6));
 class IcePatch(BossModule module) : Components.Voidzone(module, 6, (uint)OID.IcePatch); // TODO: patch size not measured, drawn as the keeper's 6y
 
-// a charge makes the next breath of that kind instant, 6-15s later; until it fires, his front is drawn (the tank he's
-// facing is left alone, it's their hit to take)
+// a charge puts an element buff on him (gelid 327, static 326; they replace each other and never fall off) and makes the next
+// breath of that kind instant, 6-15s later; until it fires his front is drawn for everyone, as a warning only for a tank he faces
 class ChargedBreath(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly AOEShapeCone Shape = new(9.7f, 60.Degrees());
@@ -60,8 +62,11 @@ class ChargedBreath(BossModule module) : Components.GenericAOEs(module)
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
-        if (_kind.Length > 0 && actor.InstanceID != Module.PrimaryActor.TargetID)
-            yield return new(Shape, Module.PrimaryActor.Position, Module.PrimaryActor.Rotation);
+        if (_kind.Length > 0)
+        {
+            var tankingIt = actor.InstanceID == Module.PrimaryActor.TargetID && actor.Role == Role.Tank;
+            yield return new(Shape, Module.PrimaryActor.Position, Module.PrimaryActor.Rotation, Risky: !tankingIt);
+        }
     }
 
     public override void AddGlobalHints(GlobalHints hints)
@@ -70,21 +75,20 @@ class ChargedBreath(BossModule module) : Components.GenericAOEs(module)
             hints.Add($"{_kind} charged: instant frontal soon");
     }
 
+    public override void OnStatusGain(Actor actor, in ActorStatus status)
+    {
+        if (actor != Module.PrimaryActor)
+            return;
+        if ((SID)status.ID == SID.Gelid)
+            _kind = "Ram's Breath";
+        else if ((SID)status.ID == SID.Static)
+            _kind = "Dragon's Breath";
+    }
+
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        switch ((AID)spell.Action.ID)
-        {
-            case AID.GelidCharge:
-                _kind = "Ram's Breath";
-                break;
-            case AID.StaticCharge:
-                _kind = "Dragon's Breath";
-                break;
-            case AID.TheRamsBreathInstant:
-            case AID.TheDragonsBreathInstant:
-                _kind = "";
-                break;
-        }
+        if ((AID)spell.Action.ID is AID.TheRamsBreathInstant or AID.TheDragonsBreathInstant)
+            _kind = "";
     }
 }
 
