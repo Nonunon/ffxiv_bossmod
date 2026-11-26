@@ -103,20 +103,136 @@ class Sanngetall(BossModule module) : Components.SingleTargetCast(module, AID.Sa
 class Einherjar(BossModule module) : Components.RaidwideCast(module, AID.Einherjar);
 class ShinZantetsuken(BossModule module) : Components.CastHint(module, AID.ShinZantetsuken, "Enrage!", true);
 
+// counters for the state machine, active one state at a time
+class HallOfSorrow(BossModule module) : Components.CastCounter(module, AID.HallOfSorrow);
+class HallOfLead(BossModule module) : Components.CastCounter(module, AID.HallOfLeadVisual);
+class GungnirVisual(BossModule module) : Components.CastCounter(module, AID.GungnirVisual);
+class GungnirDrops(BossModule module) : Components.CastCounter(module, AID.Gungnir);
+class GagnrathLines(BossModule module) : Components.CastCounter(module, AID.Gagnrath);
+
 class T14UrthsFountStates : StateMachineBuilder
 {
     public T14UrthsFountStates(BossModule module) : base(module)
     {
-        // shin-zantetsuken replaces his first action after 6:00 (cast at 360.8s and 365.6s), and lands 30s later
-        TrivialPhase(0, 390)
-            .ActivateOnEnter<Valknut>()
-            .ActivateOnEnter<HallOfStone>()
-            .ActivateOnEnter<Gagnrath>()
-            .ActivateOnEnter<Gungnir>()
-            .ActivateOnEnter<GungnirSpear>()
-            .ActivateOnEnter<Sanngetall>()
-            .ActivateOnEnter<Einherjar>()
-            .ActivateOnEnter<ShinZantetsuken>();
+        // the opener's order varies between pulls; below 51-55% hp his next action is einherjar, and from there it's a fixed 200s
+        // loop (2 kills, step for step); shin-zantetsuken replaces his first action after 6:00 either way (360.8s, 365.6s, 364.1s)
+        Mechanics(SimplePhase(0, id => SimpleState(id, 360, "Shin-Zantetsuken (or 55% hp)"), "P1: until 55%"))
+            .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || (Module.PrimaryActor.CastInfo?.IsSpell(AID.Einherjar) ?? false) || (Module.PrimaryActor.CastInfo?.IsSpell(AID.ShinZantetsuken) ?? false);
+        Mechanics(SimplePhase(1, Phase2, "P2: until enrage"))
+            .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || (Module.PrimaryActor.CastInfo?.IsSpell(AID.ShinZantetsuken) ?? false);
+        Mechanics(DeathPhase(2, Enrage));
+    }
+
+    private static Phase Mechanics(Phase phase) => phase
+        .ActivateOnEnter<Valknut>()
+        .ActivateOnEnter<HallOfStone>()
+        .ActivateOnEnter<Gagnrath>()
+        .ActivateOnEnter<Gungnir>()
+        .ActivateOnEnter<GungnirSpear>()
+        .ActivateOnEnter<Sanngetall>()
+        .ActivateOnEnter<Einherjar>()
+        .ActivateOnEnter<ShinZantetsuken>();
+
+    private void Phase2(uint id)
+    {
+        Phase2Loop(id, 0);
+        Phase2Loop(id + 0x200000, 4.1f);
+        SimpleState(id + 0xFF0000, 100, "???");
+    }
+
+    private void Phase2Loop(uint id, float delay)
+    {
+        EinherjarCast(id, delay);
+        SanngetallCast(id + 0x10000, 4.5f);
+        GungnirDrop(id + 0x20000, 4.7f);
+        ValknutCast(id + 0x30000, 3.4f);
+        HallOfStoneCast(id + 0x40000, 4.4f);
+        SanngetallCast(id + 0x50000, 4.5f);
+        GagnrathValknut(id + 0x60000, 4.7f);
+        HallOfStoneCast(id + 0x70000, 4.4f);
+        EinherjarCast(id + 0x80000, 4.4f);
+        SanngetallCast(id + 0x90000, 4.6f);
+        GagnrathValknut(id + 0xA0000, 4.8f);
+        HallOfLeadHit(id + 0xB0000, 4.4f);
+        HallOfStoneCast(id + 0xC0000, 4.1f);
+        SanngetallCast(id + 0xD0000, 4.5f);
+        GungnirDrop(id + 0xE0000, 4.7f);
+        ValknutCast(id + 0xF0000, 3.4f);
+        EinherjarCast(id + 0x100000, 4.5f);
+        SanngetallCast(id + 0x110000, 4.5f);
+        GagnrathValknut(id + 0x120000, 4.8f);
+        HallOfStoneCast(id + 0x130000, 4.4f);
+        HallOfStoneCast(id + 0x140000, 4.5f);
+        SanngetallCast(id + 0x150000, 4.5f);
+        GagnrathValknut(id + 0x160000, 4.6f);
+        HallOfLeadHit(id + 0x170000, 4.4f);
+    }
+
+    private void Enrage(uint id)
+    {
+        Cast(id, AID.ShinZantetsuken, 0, 29.7f, "Enrage");
+        SimpleState(id + 0x10000, 100, "???");
+    }
+
+    private void EinherjarCast(uint id, float delay)
+    {
+        Cast(id, AID.Einherjar, delay, 2.2f, "Raidwide + bleed")
+            .SetHint(StateMachine.StateHint.Raidwide);
+    }
+
+    private void SanngetallCast(uint id, float delay)
+    {
+        Cast(id, AID.SanngetallVisual, delay, 2.7f, "Tankbuster")
+            .SetHint(StateMachine.StateHint.Tankbuster);
+    }
+
+    private void ValknutCast(uint id, float delay)
+    {
+        Cast(id, AID.Valknut, delay, 2.7f, "Out");
+    }
+
+    private void HallOfStoneCast(uint id, float delay)
+    {
+        Cast(id, AID.HallOfStoneVisual, delay, 2.7f, "Puddles");
+    }
+
+    private void HallOfLeadHit(uint id, float delay)
+    {
+        ComponentCondition<HallOfLead>(id, delay, comp => comp.NumCasts > 0, "Slow circles")
+            .ActivateOnEnter<HallOfLead>()
+            .DeactivateOnExit<HallOfLead>();
+    }
+
+    // gungnir icon 0.1s before the animation, raidwide 4.1s after it, the spears land 0.8s later
+    private void GungnirDrop(uint id, float delay)
+    {
+        ComponentCondition<GungnirVisual>(id, delay, comp => comp.NumCasts > 0, "Gungnir targets")
+            .ActivateOnEnter<GungnirVisual>()
+            .DeactivateOnExit<GungnirVisual>();
+        ComponentCondition<HallOfSorrow>(id + 0x10, 4.1f, comp => comp.NumCasts > 0, "Raidwide")
+            .ActivateOnEnter<HallOfSorrow>()
+            .DeactivateOnExit<HallOfSorrow>()
+            .SetHint(StateMachine.StateHint.Raidwide);
+        ComponentCondition<GungnirDrops>(id + 0x20, 0.8f, comp => comp.NumCasts > 0, "Spreads")
+            .ActivateOnEnter<GungnirDrops>()
+            .DeactivateOnExit<GungnirDrops>();
+    }
+
+    // animation, raidwide 4.1s later, valknut 4.2s after that with the first lines hitting 1.2s into its cast
+    private void GagnrathValknut(uint id, float delay)
+    {
+        ComponentCondition<GungnirVisual>(id, delay, comp => comp.NumCasts > 0, "Gagnrath soon")
+            .ActivateOnEnter<GungnirVisual>()
+            .DeactivateOnExit<GungnirVisual>();
+        ComponentCondition<HallOfSorrow>(id + 0x10, 4.1f, comp => comp.NumCasts > 0, "Raidwide")
+            .ActivateOnEnter<HallOfSorrow>()
+            .DeactivateOnExit<HallOfSorrow>()
+            .SetHint(StateMachine.StateHint.Raidwide);
+        CastStart(id + 0x20, AID.Valknut, 4.2f)
+            .ActivateOnEnter<GagnrathLines>();
+        ComponentCondition<GagnrathLines>(id + 0x30, 1.2f, comp => comp.NumCasts > 0, "Lines")
+            .DeactivateOnExit<GagnrathLines>();
+        CastEnd(id + 0x40, 1.5f, "Out");
     }
 }
 
