@@ -134,11 +134,12 @@ class ThinIce(BossModule module) : Components.Knockback(module, ignoreImmunes: t
 class HeavenlyStrike(BossModule module) : Components.Knockback(module, AID.HeavenlyStrike)
 {
     private DateTime _next;
+    private DateTime _showFrom;
     private readonly FrozenEdge? _edge = module.FindComponent<FrozenEdge>();
 
     public override IEnumerable<Source> Sources(int slot, Actor actor)
     {
-        if (_next != default && _edge is { Active: true })
+        if (_next != default && WorldState.CurrentTime >= _showFrom && _edge is { Active: true })
             yield return new(Module.PrimaryActor.Position, 5, _next);
     }
 
@@ -148,10 +149,13 @@ class HeavenlyStrike(BossModule module) : Components.Knockback(module, AID.Heave
         {
             case AID.Icebrand:
                 _next = WorldState.FutureTime(7.1f);
+                _showFrom = default;
                 break;
             case AID.HeavenlyStrike:
                 ++NumCasts;
+                // a repeat came 29.4s later once, so hide it until shortly before that
                 _next = WorldState.FutureTime(30.2f);
+                _showFrom = WorldState.FutureTime(24);
                 break;
             case AID.Melt:
                 _next = default;
@@ -160,8 +164,8 @@ class HeavenlyStrike(BossModule module) : Components.Knockback(module, AID.Heave
     }
 }
 
-// the first set is five circles at once, the second is nine in a row 0.5s apart; showing all nine covers the whole arena,
-// so only the ones landing within a second of the next one are shown
+// the first set is five circles at once, the second is nine in a row 0.5s apart (eight around at 15y, center last);
+// all nine together cover the whole arena, so at most eight are shown, which leaves the center open until the ring starts landing
 class IcicleImpact(BossModule module) : Components.GenericAOEs(module, AID.IcicleImpact)
 {
     private static readonly AOEShapeCircle _shape = new(10);
@@ -169,8 +173,7 @@ class IcicleImpact(BossModule module) : Components.GenericAOEs(module, AID.Icicl
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
-        var first = _aoes.Count > 0 ? _aoes[0].Activation : default;
-        return _aoes.TakeWhile(a => a.Activation <= first.AddSeconds(1));
+        return _aoes.Take(8);
     }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
