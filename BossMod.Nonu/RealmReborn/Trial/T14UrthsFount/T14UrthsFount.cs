@@ -40,19 +40,37 @@ public enum IconID : uint
 
 class Valknut(BossModule module) : Components.StandardAOEs(module, AID.Valknut, new AOEShapeCircle(10.2f));
 class HallOfStone(BossModule module) : Components.StandardAOEs(module, AID.HallOfStone, 6);
-// the spears teleport to the edge already facing their dash (sides, diagonals, parallel rows) and glow (action timeline 0x8D)
-// 3s before the cast, 5.5s before the hit
+// odin's gungnir animation comes 4.0s before the spears glow and 9.5s before the first hit (13 of 13), unless a gungnir icon came
+// with it (0.1s before), then it's the drop instead; the spears teleport to the edge already facing their dash (sides, diagonals,
+// parallel rows) and glow (action timeline 0x8D) 3s before the cast, 5.5s before the hit
 class Gagnrath(BossModule module) : Components.GenericAOEs(module, AID.Gagnrath)
 {
     private static readonly AOEShapeRect Shape = new(40, 4);
     private readonly List<(Actor Spear, DateTime Activation)> _spears = [];
+    private DateTime _lastIcon;
+    private DateTime _soon;
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _spears.Select(s => new AOEInstance(Shape, s.Spear.Position, s.Spear.Rotation, s.Activation));
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_spears.Count == 0 && WorldState.CurrentTime < _soon)
+            hints.Add("Gagnrath soon!");
+    }
+
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (iconID == (uint)IconID.Gungnir)
+            _lastIcon = WorldState.CurrentTime;
+    }
 
     public override void OnActorPlayActionTimelineEvent(Actor actor, ushort id)
     {
         if ((OID)actor.OID == OID.GagnrathSpear && id == 0x8D)
+        {
             _spears.Add((actor, WorldState.FutureTime(5.5f)));
+            _soon = default;
+        }
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -61,6 +79,10 @@ class Gagnrath(BossModule module) : Components.GenericAOEs(module, AID.Gagnrath)
         {
             ++NumCasts;
             _spears.RemoveAll(s => s.Spear == caster);
+        }
+        else if ((AID)spell.Action.ID == AID.GungnirVisual && (WorldState.CurrentTime - _lastIcon).TotalSeconds > 1.5f)
+        {
+            _soon = WorldState.FutureTime(4.5f);
         }
     }
 }
