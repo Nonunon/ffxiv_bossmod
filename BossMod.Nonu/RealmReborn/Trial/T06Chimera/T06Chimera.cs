@@ -3,21 +3,156 @@ namespace BossMod.RealmReborn.Trial.T06Chimera;
 public enum OID : uint
 {
     Boss = 0x6A3, // R3.700, x1
+    CacophonyIce = 0x6A4, // R1.000, orb after a gelid charge, chases its icon target, explodes ~7s after spawning
+    CacophonyThunder = 0x8AE, // R2.000, orb after a static charge, explodes ~6s after spawning
+    IcePatch = 0x1E8D9C, // R0.500, EventObj type, left by ram's keeper ~1s after it lands, lasts ~63s
+    StaticCloud = 0x1E8D9D, // R0.500, EventObj type, appears ~1.5s before each static charge
 }
 
 public enum AID : uint
 {
     AutoAttack = 870, // Boss->player, no cast, single-target
-    GelidCharge = 1284, // Boss->self, no cast, single-target
+    TheRamsBreath = 1102, // Boss->self, 2.0s cast, range 6+R 120-degree cone, heavy
+    TheDragonsBreath = 1103, // Boss->self, 2.0s cast, range 6+R 120-degree cone, paralysis
+    TheRamsVoice = 1104, // Boss->self, 3.0s cast, range 6+R circle, frostbite
+    TheRamsKeeper = 1106, // Boss->location, 3.0s cast, range 6 circle, leaves an ice patch
+    Cacophony = 1107, // Boss->self, no cast, single-target, summons the ice orb
+    ChaoticChorus = 1108, // CacophonyIce/CacophonyThunder->self, no cast, range 6 circle
+    TheScorpionsSting = 1282, // Boss->self, 2.0s cast, range 6+R 90-degree cone, behind him, poison
+    StaticCharge = 1283, // Boss->self, no cast, single-target, next dragon's breath is instant
+    GelidCharge = 1284, // Boss->self, no cast, single-target, next ram's breath is instant
+    TheRamsVoiceCharged = 1285, // Boss->self, 2.5s cast, sheet says range 50+R circle, every hit so far within 9.8
+    TheRamsBreathInstant = 1336, // Boss->self, no cast, range 6+R 120-degree cone, 6-15s after a gelid charge
+    TheDragonsBreathInstant = 1337, // Boss->self, no cast, range 6+R 120-degree cone, 10-13s after a static charge
+    TheDragonsVoice = 1338, // Boss->self, 2.0s cast, range 7-30 donut, paralysis outside melee
+    TheRamsKeeperCharged = 1339, // Boss->location, 2.5s cast, range 6 circle, leaves an ice patch
+    CacophonyThunder = 1340, // Boss->self, no cast, single-target, summons the thunder orb
+    TheLionsBreath = 1342, // Boss->self, no cast, range 6+R cone, small frontal auto-cleave
+}
+
+public enum SID : uint
+{
+    Heavy = 14,
+    Paralysis = 17,
+    Poison = 18,
+    Frostbite = 285,
+}
+
+public enum IconID : uint
+{
+    Cacophony = 1, // player
+}
+
+class TheRamsBreath(BossModule module) : Components.StandardAOEs(module, AID.TheRamsBreath, new AOEShapeCone(9.7f, 60.Degrees()));
+class TheDragonsBreath(BossModule module) : Components.StandardAOEs(module, AID.TheDragonsBreath, new AOEShapeCone(9.7f, 60.Degrees()));
+class TheScorpionsSting(BossModule module) : Components.StandardAOEs(module, AID.TheScorpionsSting, new AOEShapeCone(9.7f, 45.Degrees(), 180.Degrees()));
+class TheRamsVoice(BossModule module) : Components.GroupedAOEs(module, [AID.TheRamsVoice, AID.TheRamsVoiceCharged], new AOEShapeCircle(9.7f)); // TODO: confirm the charged one isn't bigger
+class TheDragonsVoice(BossModule module) : Components.StandardAOEs(module, AID.TheDragonsVoice, new AOEShapeDonut(7, 30));
+class TheRamsKeeper(BossModule module) : Components.GroupedAOEs(module, [AID.TheRamsKeeper, AID.TheRamsKeeperCharged], new AOEShapeCircle(6));
+class IcePatch(BossModule module) : Components.Voidzone(module, 6, (uint)OID.IcePatch); // TODO: patch size not measured, drawn as the keeper's 6y
+
+// a charge makes the next breath of that kind instant, 6-15s later; until it fires, his front is drawn (the tank he's
+// facing is left alone, it's their hit to take)
+class ChargedBreath(BossModule module) : Components.GenericAOEs(module)
+{
+    private static readonly AOEShapeCone Shape = new(9.7f, 60.Degrees());
+    private string _kind = "";
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (_kind.Length > 0 && actor.InstanceID != Module.PrimaryActor.TargetID)
+            yield return new(Shape, Module.PrimaryActor.Position, Module.PrimaryActor.Rotation);
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_kind.Length > 0)
+            hints.Add($"{_kind} charged: instant frontal soon");
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.GelidCharge:
+                _kind = "Ram's Breath";
+                break;
+            case AID.StaticCharge:
+                _kind = "Dragon's Breath";
+                break;
+            case AID.TheRamsBreathInstant:
+            case AID.TheDragonsBreathInstant:
+                _kind = "";
+                break;
+        }
+    }
+}
+
+// the orb spawns right after the icon, chases its target and explodes 5.5-7s later (from D093 Chimera in Cutter's Cry)
+class Cacophony(BossModule module) : Components.GenericAOEs(module, AID.ChaoticChorus)
+{
+    private static readonly AOEShapeCircle Shape = new(6);
+    private readonly List<(Actor Orb, DateTime Activation)> _orbs = [];
+    private BitMask _targets;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _orbs.Select(o => new AOEInstance(Shape, o.Orb.Position, default, o.Activation));
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (_targets[slot] && _orbs.Count > 0)
+            hints.Add("Kite the orb!");
+        else
+            base.AddHints(slot, actor, hints);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (_targets[slot])
+            foreach (var o in _orbs)
+                hints.AddForbiddenZone(ShapeDistance.Circle(o.Orb.Position, 10));
+    }
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID is OID.CacophonyIce or OID.CacophonyThunder)
+            _orbs.Add((actor, WorldState.FutureTime((OID)actor.OID == OID.CacophonyIce ? 7 : 6)));
+    }
+
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (iconID == (uint)IconID.Cacophony)
+            _targets.Set(Raid.FindSlot(actor.InstanceID));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            _orbs.RemoveAll(o => o.Orb == caster);
+            if (_orbs.Count == 0)
+                _targets.Reset();
+        }
+    }
 }
 
 class T06ChimeraStates : StateMachineBuilder
 {
     public T06ChimeraStates(BossModule module) : base(module)
     {
-        TrivialPhase();
+        TrivialPhase()
+            .ActivateOnEnter<TheRamsBreath>()
+            .ActivateOnEnter<TheDragonsBreath>()
+            .ActivateOnEnter<TheScorpionsSting>()
+            .ActivateOnEnter<TheRamsVoice>()
+            .ActivateOnEnter<TheDragonsVoice>()
+            .ActivateOnEnter<TheRamsKeeper>()
+            .ActivateOnEnter<IcePatch>()
+            .ActivateOnEnter<ChargedBreath>()
+            .ActivateOnEnter<Cacophony>();
     }
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 74, NameID = 2162, Incomplete = true)]
-public class T06Chimera(ModuleInit init) : BossModule(init, new(547.4f, -748.1f), new ArenaBoundsCircle(20)); // TODO: placeholder on his spawn point, no real log yet
+public class T06Chimera(ModuleInit init) : BossModule(init, new(541.2f, -745.8f), new ArenaBoundsCircle(21)); // TODO: arena from where one solo player stood (39x34y), not traced
