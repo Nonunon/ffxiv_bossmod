@@ -252,5 +252,5 @@ class T12ShivaHStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 79, NameID = 2994, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 79, NameID = 2994)]
 public class T12ShivaH(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(22));

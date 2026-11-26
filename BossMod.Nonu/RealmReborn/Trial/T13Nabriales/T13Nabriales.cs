@@ -240,5 +240,5 @@ class T13NabrialesStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 84, NameID = 3287, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 84, NameID = 3287)]
 public class T13Nabriales(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(27));
