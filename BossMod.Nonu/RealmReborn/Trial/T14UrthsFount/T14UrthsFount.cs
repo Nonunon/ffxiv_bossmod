@@ -50,7 +50,19 @@ class Gagnrath(BossModule module) : Components.GenericAOEs(module, AID.Gagnrath)
     private DateTime _lastIcon;
     private DateTime _soon;
 
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _spears.Select(s => new AOEInstance(Shape, s.Spear.Position, s.Spear.Rotation, s.Activation));
+    // after the push a second wave glows 2s behind the first and fills its gaps (or crosses it), so together they cover the arena:
+    // the first wave is drawn bright and is the only one the AI avoids, the second is normal colour until the first has hit
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (_spears.Count == 0)
+            yield break;
+        var first = _spears.Min(s => s.Activation).AddSeconds(1);
+        foreach (var s in _spears)
+        {
+            var imminent = s.Activation < first;
+            yield return new AOEInstance(Shape, s.Spear.Position, s.Spear.Rotation, s.Activation, imminent ? ArenaColor.Danger : 0, imminent);
+        }
+    }
 
     public override void AddGlobalHints(GlobalHints hints)
     {
