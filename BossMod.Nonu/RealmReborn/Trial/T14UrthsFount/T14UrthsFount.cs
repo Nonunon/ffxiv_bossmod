@@ -358,5 +358,5 @@ class T14UrthsFountStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 82, NameID = 887, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 82, NameID = 887)]
 public class T14UrthsFount(ModuleInit init) : BossModule(init, new(623, 79.24f), new ArenaBoundsCircle(20));
