@@ -35,11 +35,16 @@ class Corrupture(BossModule module) : Components.RaidwideCast(module, AID.Corrup
 
 class Quagmire1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon139, AID.Quagmire1, 6, 5.2f);
 
+class MuddyDorpokkurAdds(BossModule module) : Components.Adds(module, (uint)OID.MuddyDorpokkur);
+class MudSlimeAdds(BossModule module) : Components.Adds(module, (uint)OID.MudSlime);
+
 class D143TokkapchiStates : StateMachineBuilder
 {
     public D143TokkapchiStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<MuddyDorpokkurAdds>()
+            .ActivateOnEnter<MudSlimeAdds>()
             .ActivateOnEnter<Quagmire1Spread>()
             .ActivateOnEnter<MuddyPuddles>()
             .ActivateOnEnter<Mudsling>()
