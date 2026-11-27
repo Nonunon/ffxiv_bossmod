@@ -41,6 +41,8 @@ class PhotonSpaser(BossModule module) : Components.StandardAOEs(module, AID.Phot
 class ResinBomb1(BossModule module) : Components.StandardAOEs(module, AID.ResinBomb1, 5);
 class SelfDetonate(BossModule module) : Components.RaidwideCast(module, AID.SelfDetonate);
 
+// TODO: Icon30 -> HydrothermalMissile1 (cast type 1, range 0): 4/4 marks, 6.1s later, 1 hit, 1 marked at once
+
 class A1NOppressorStates : StateMachineBuilder
 {
     public A1NOppressorStates(BossModule module) : base(module)
