@@ -32,6 +32,8 @@ class Plaincracker(BossModule module) : Components.StandardAOEs(module, AID.Plai
 class EarthenHeart(BossModule module) : Components.StandardAOEs(module, AID.EarthenHeart, 6);
 class SelfDestruct(BossModule module) : Components.StandardAOEs(module, AID.SelfDestruct, 6.6f);
 
+// TODO: Icon1 -> Fire (cast type 1, range 0): 8/19 marks, 5.6s later, 1 hit, 1 marked at once
+
 class D182GogmagolemStates : StateMachineBuilder
 {
     public D182GogmagolemStates(BossModule module) : base(module)

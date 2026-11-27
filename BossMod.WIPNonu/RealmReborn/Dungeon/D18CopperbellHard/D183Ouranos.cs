@@ -35,6 +35,8 @@ class ImpactRoar(BossModule module) : Components.RaidwideCast(module, AID.Impact
 class MercurialStrike(BossModule module) : Components.StandardAOEs(module, AID.MercurialStrike, 9.42f);
 class PowerAttack(BossModule module) : Components.StandardAOEs(module, AID.PowerAttack, 8);
 
+// TODO: Icon1 (19 marks) not followed by a known action on the marked player
+
 class D183OuranosStates : StateMachineBuilder
 {
     public D183OuranosStates(BossModule module) : base(module)
