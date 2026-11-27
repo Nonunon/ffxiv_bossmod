@@ -95,11 +95,14 @@ class CommunionSpread(BossModule module) : Components.UniformStackSpread(module,
     }
 }
 
+class PunishingHeat(BossModule module) : Components.SpreadFromCastTargets(module, AID.PunishingHeat, 5);
+
 class A12NAlexanderPrimeStates : StateMachineBuilder
 {
     public A12NAlexanderPrimeStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<PunishingHeat>()
             .ActivateOnEnter<CommunionSpread>()
             .ActivateOnEnter<BlazingScourge1Spread>()
             .ActivateOnEnter<PlaintOfSolidarityStack>()
