@@ -28,11 +28,14 @@ class TheLionsBreath(BossModule module) : Components.StandardAOEs(module, AID.Th
 class Swinge(BossModule module) : Components.StandardAOEs(module, AID.Swinge, new AOEShapeCone(45.3f, 45.Degrees()));
 class Agony(BossModule module) : Components.StandardAOEs(module, AID.Agony, 15);
 
+class VigilHeirAdds(BossModule module) : Components.Adds(module, (uint)OID.VigilHeir);
+
 class D251GorynichStates : StateMachineBuilder
 {
     public D251GorynichStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<VigilHeirAdds>()
             .ActivateOnEnter<Rake>()
             .ActivateOnEnter<TheLionsBreath>()
             .ActivateOnEnter<Swinge>()

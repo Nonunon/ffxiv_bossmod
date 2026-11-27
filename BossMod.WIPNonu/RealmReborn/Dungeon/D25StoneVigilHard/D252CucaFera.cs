@@ -37,11 +37,16 @@ class HardStomp(BossModule module) : Components.RaidwideCast(module, AID.HardSto
 class ElectricVelitation(BossModule module) : Components.StandardAOEs(module, AID.ElectricVelitation, 5);
 class TailChase(BossModule module) : Components.StandardAOEs(module, AID.TailChase, 4);
 
+class PaleoaevisAdds(BossModule module) : Components.Adds(module, (uint)OID.Paleoaevis);
+class SordesAdds(BossModule module) : Components.Adds(module, (uint)OID.Sordes);
+
 class D252CucaFeraStates : StateMachineBuilder
 {
     public D252CucaFeraStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<PaleoaevisAdds>()
+            .ActivateOnEnter<SordesAdds>()
             .ActivateOnEnter<HardStomp>()
             .ActivateOnEnter<ElectricVelitation>()
             .ActivateOnEnter<TailChase>();
