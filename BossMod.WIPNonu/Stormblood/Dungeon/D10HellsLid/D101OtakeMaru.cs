@@ -31,6 +31,8 @@ class TenTonzeSlash(BossModule module) : Components.StandardAOEs(module, AID.Ten
 class Disrobe1(BossModule module) : Components.StandardAOEs(module, AID.Disrobe1, 4);
 class VolcanicDebris(BossModule module) : Components.StandardAOEs(module, AID.VolcanicDebris, 6);
 
+// TODO: Icon1 (1 marks) not followed by a known action on the marked player
+
 class D101OtakeMaruStates : StateMachineBuilder
 {
     public D101OtakeMaruStates(BossModule module) : base(module)

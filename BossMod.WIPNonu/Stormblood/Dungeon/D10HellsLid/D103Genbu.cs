@@ -30,11 +30,14 @@ public enum IconID : uint
 class HellOfWater(BossModule module) : Components.StandardAOEs(module, AID.HellOfWater, new AOEShapeCross(50, 3.5f));
 class HellOfWaves(BossModule module) : Components.RaidwideCast(module, AID.HellOfWaves);
 
+class HellOfWaste1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon43, AID.HellOfWaste1, 8, 3.1f);
+
 class D103GenbuStates : StateMachineBuilder
 {
     public D103GenbuStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<HellOfWaste1Spread>()
             .ActivateOnEnter<HellOfWater>()
             .ActivateOnEnter<HellOfWaves>();
     }
