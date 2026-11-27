@@ -38,13 +38,15 @@ class GlitterboxSpread(BossModule module) : Components.SpreadFromCastTargets(mod
 class SparklingIntensifies(BossModule module) : Components.RaidwideCast(module, AID.SparklingIntensifies);
 class TormentingTwinkle(BossModule module) : Components.BaitAwayCast(module, AID.TormentingTwinkle, new AOEShapeCircle(5f), true);
 
-// TODO: BaskingBeam (BMR GenericAOEs) not ported
+// the cast location is the beam's start, 21y behind the collar (BMR predicts from the collar spawn, 7.7s ahead; this waits for the 3s cast)
+class BaskingBeam(BossModule module) : Components.StandardAOEs(module, AID.BaskingBeam, new AOEShapeRect(42, 2.5f));
 
 class GreatGimmeCatStates : StateMachineBuilder
 {
     public GreatGimmeCatStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<BaskingBeam>()
             .ActivateOnEnter<TormentingTwinkle>()
             .ActivateOnEnter<PreeningPrism>()
             .ActivateOnEnter<GlitterboxAOE>()

@@ -50,7 +50,8 @@ public enum AID : uint
     Telega = 9630 // BonusAdds->self, no cast, single-target, bonus adds disappear
 }
 
-// TODO: UpliftSequence (BMR GroupedAOEs) not ported
+// 4 casters per wave, all starting together and landing 5/7/9/11s later (12 or 16 in all): show the next two waves
+class UpliftSequence(BossModule module) : Components.GroupedAOEs(module, [AID.UpliftSequence1, AID.UpliftSequence2, AID.UpliftSequence3, AID.UpliftSequence4], new AOEShapeCircle(6), 8, true);
 class Uplift(BossModule module) : Components.BaitAwayCast(module, AID.Uplift, new AOEShapeCircle(5f), true);
 class Earthshake(BossModule module) : Components.StandardAOEs(module, AID.Earthshake, 6f);
 class Canyon(BossModule module) : Components.RaidwideCast(module, AID.Canyon);
@@ -93,6 +94,7 @@ class FastitocalonStates : StateMachineBuilder
     public FastitocalonStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<UpliftSequence>()
             .ActivateOnEnter<Uplift>()
             .ActivateOnEnter<Tremblor>()
             .ActivateOnEnter<Earthshake>()
