@@ -35,11 +35,15 @@ class GreaterPalm2(BossModule module) : Components.StandardAOEs(module, AID.Grea
 class GreaterPalm3(BossModule module) : Components.StandardAOEs(module, AID.GreaterPalm3, new AOEShapeRect(40.5f, 10));
 class Tributary1(BossModule module) : Components.StandardAOEs(module, AID.Tributary1, new AOEShapeCone(40.5f, 15.Degrees()));
 
+class MountainFallsSpread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon135, AID.MountainFalls, 8, 5.1f);
+// TODO: Icon1 (2 marks) not followed by a known action on the marked player
+
 class D122DaidarabotchiStates : StateMachineBuilder
 {
     public D122DaidarabotchiStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<MountainFallsSpread>()
             .ActivateOnEnter<GreaterPalm2>()
             .ActivateOnEnter<GreaterPalm3>()
             .ActivateOnEnter<Tributary1>();
