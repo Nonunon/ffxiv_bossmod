@@ -47,6 +47,8 @@ class Stockpile(BossModule module) : Components.RaidwideCast(module, AID.Stockpi
 class Scrapline(BossModule module) : Components.StandardAOEs(module, AID.Scrapline, new AOEShapeCone(38.4f, 135.Degrees()));
 class PanzerVor(BossModule module) : Components.RaidwideCast(module, AID.PanzerVor);
 
+// TODO: Icon23 -> Kaltstrahl (cast type 3, range 6): 2/24 marks, 3.0s later, 2.5 hit, 4 marked at once
+
 class A9NRefurbisherStates : StateMachineBuilder
 {
     public A9NRefurbisherStates(BossModule module) : base(module)
