@@ -82,9 +82,17 @@ class T05SephirotStates : StateMachineBuilder
             .ActivateOnEnter<Yesod>()
             .ActivateOnEnter<Malkuth>()
             .ActivateOnEnter<Revelation>()
-            .ActivateOnEnter<Ascension>();
+            .ActivateOnEnter<Ascension>()
+            .Raw.Update = () => module.Enemies(OID.SephirotP3).Any(e => e.IsDeadOrDestroyed);
     }
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 134, NameID = 4776, Incomplete = true)]
-public class T05Sephirot(ModuleInit init) : BossModule(init, new(-0.0f, 3.0f), new ArenaBoundsCircle(15)); // TODO: arena from where players stood, not traced
+public class T05Sephirot(ModuleInit init) : BossModule(init, new(-0.0f, 3.0f), new ArenaBoundsCircle(15)) // TODO: arena from where players stood, not traced
+{
+    protected override void DrawEnemies(int pcSlot, Actor pc)
+    {
+        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.SephirotP3), ArenaColor.Enemy);
+    }
+}
