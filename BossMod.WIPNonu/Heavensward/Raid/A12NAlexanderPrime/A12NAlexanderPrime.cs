@@ -97,11 +97,20 @@ class CommunionSpread(BossModule module) : Components.UniformStackSpread(module,
 
 class PunishingHeat(BossModule module) : Components.SpreadFromCastTargets(module, AID.PunishingHeat, 5);
 
+class ArrhidaeussLannerAdds(BossModule module) : Components.Adds(module, (uint)OID.ArrhidaeussLanner);
+class TheGeneralsMightAdds(BossModule module) : Components.Adds(module, (uint)OID.TheGeneralsMight);
+class TheGeneralsWingAdds(BossModule module) : Components.Adds(module, (uint)OID.TheGeneralsWing);
+class ArrhidaeussLanner1Adds(BossModule module) : Components.Adds(module, (uint)OID.ArrhidaeussLanner1);
+
 class A12NAlexanderPrimeStates : StateMachineBuilder
 {
     public A12NAlexanderPrimeStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<ArrhidaeussLannerAdds>()
+            .ActivateOnEnter<TheGeneralsMightAdds>()
+            .ActivateOnEnter<TheGeneralsWingAdds>()
+            .ActivateOnEnter<ArrhidaeussLanner1Adds>()
             .ActivateOnEnter<PunishingHeat>()
             .ActivateOnEnter<CommunionSpread>()
             .ActivateOnEnter<BlazingScourge1Spread>()
