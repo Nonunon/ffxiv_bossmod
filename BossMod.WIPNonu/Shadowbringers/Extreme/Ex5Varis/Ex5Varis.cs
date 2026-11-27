@@ -77,6 +77,8 @@ class VentusEst1(BossModule module) : Components.StandardAOEs(module, AID.Ventus
 class Altius(BossModule module) : Components.RaidwideCast(module, AID.Altius);
 class AssaultCannon(BossModule module) : Components.StandardAOEs(module, AID.AssaultCannon, new AOEShapeRect(75, 1));
 
+// TODO: Icon161 -> FestinaLente (cast type 2, range 6): 7/18 marks, 5.2s later, 1 hit, 2 marked at once
+
 class Ex5VarisStates : StateMachineBuilder
 {
     public Ex5VarisStates(BossModule module) : base(module)
