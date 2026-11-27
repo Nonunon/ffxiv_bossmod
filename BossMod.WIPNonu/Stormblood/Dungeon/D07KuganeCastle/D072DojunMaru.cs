@@ -33,6 +33,8 @@ class JujiShuriken(BossModule module) : Components.StandardAOEs(module, AID.Juji
 class TatamiGaeshi1(BossModule module) : Components.StandardAOEs(module, AID.TatamiGaeshi1, new AOEShapeRect(42.5f, 5));
 class JujiShuriken1(BossModule module) : Components.StandardAOEs(module, AID.JujiShuriken1, new AOEShapeRect(62, 1.5f));
 
+// TODO: Icon95 -> ClockworkRaiton1 (cast type 2, range 8): 2/2 marks, 5.8s later, 1.5 hit, 2 marked at once
+
 class D072DojunMaruStates : StateMachineBuilder
 {
     public D072DojunMaruStates(BossModule module) : base(module)

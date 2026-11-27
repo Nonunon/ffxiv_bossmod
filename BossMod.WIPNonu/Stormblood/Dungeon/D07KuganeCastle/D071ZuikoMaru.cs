@@ -31,11 +31,15 @@ class Clearout(BossModule module) : Components.StandardAOEs(module, AID.Clearout
 class KenkiRelease(BossModule module) : Components.RaidwideCast(module, AID.KenkiRelease);
 class Harakiri(BossModule module) : Components.StandardAOEs(module, AID.Harakiri, 20);
 
+class HelmCrackStack(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Icon62, AID.HelmCrack, 6, 5.1f);
+// TODO: Icon94 never seen on a player in our logs
+
 class D071ZuikoMaruStates : StateMachineBuilder
 {
     public D071ZuikoMaruStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<HelmCrackStack>()
             .ActivateOnEnter<Clearout>()
             .ActivateOnEnter<KenkiRelease>()
             .ActivateOnEnter<Harakiri>();
