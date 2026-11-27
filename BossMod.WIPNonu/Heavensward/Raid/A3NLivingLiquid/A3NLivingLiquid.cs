@@ -66,11 +66,16 @@ class Sluice1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint
 // TODO: Icon48 -> Magnetism (cast type 6, range 80): 3/7 marks, 7.3s later, 2 hit, 1 marked at once
 // TODO: Icon49 -> Sluice1 (cast type 2, range 5): 3/7 marks, 1.0s later, 1 hit, 1 marked at once
 
+class LiquidLimbAdds(BossModule module) : Components.Adds(module, (uint)OID.LiquidLimb);
+class GearLubricantAdds(BossModule module) : Components.Adds(module, (uint)OID.GearLubricant);
+
 class A3NLivingLiquidStates : StateMachineBuilder
 {
     public A3NLivingLiquidStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<LiquidLimbAdds>()
+            .ActivateOnEnter<GearLubricantAdds>()
             .ActivateOnEnter<Sluice1Spread>()
             .ActivateOnEnter<Sluice2>()
             .ActivateOnEnter<Cascade>()
