@@ -43,11 +43,16 @@ class SelfDetonate(BossModule module) : Components.RaidwideCast(module, AID.Self
 
 // TODO: Icon30 -> HydrothermalMissile1 (cast type 1, range 0): 4/4 marks, 6.1s later, 1 hit, 1 marked at once
 
+class Oppressor05Adds(BossModule module) : Components.Adds(module, (uint)OID.Oppressor05);
+class AlarumAdds(BossModule module) : Components.Adds(module, (uint)OID.Alarum);
+
 class A1NOppressorStates : StateMachineBuilder
 {
     public A1NOppressorStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<Oppressor05Adds>()
+            .ActivateOnEnter<AlarumAdds>()
             .ActivateOnEnter<PhotonSpaser>()
             .ActivateOnEnter<ResinBomb1>()
             .ActivateOnEnter<SelfDetonate>();
