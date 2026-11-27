@@ -55,11 +55,17 @@ class SteamRoller(BossModule module) : Components.StandardAOEs(module, AID.Steam
 class GobrushRushgob(BossModule module) : Components.SingleTargetCast(module, AID.GobrushRushgob);
 class IlluminatiHandCannon(BossModule module) : Components.StandardAOEs(module, AID.IlluminatiHandCannon, new AOEShapeRect(51.75f, 3));
 
+class CriticalWrath1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon25, AID.CriticalWrath1, 4, 5.1f);
+class BombTossStack(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Icon62, AID.BombToss, 6, 5.2f);
+// TODO: Icon23 -> GobslashSlicetops1 (cast type 1, range 0): 4/4 marks, 6.6s later, 1 hit, 1 marked at once
+
 class A10NLamebrixStates : StateMachineBuilder
 {
     public A10NLamebrixStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<CriticalWrath1Spread>()
+            .ActivateOnEnter<BombTossStack>()
             .ActivateOnEnter<SteamRoller>()
             .ActivateOnEnter<GobrushRushgob>()
             .ActivateOnEnter<IlluminatiHandCannon>();
