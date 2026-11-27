@@ -42,11 +42,14 @@ class FlareStar1(BossModule module) : Components.RaidwideCast(module, AID.FlareS
 
 // TODO: Icon87 -> AllaganFlare1 (cast type 2, range 80): 1/2 marks, 5.1s later, 4 hit, 1 marked at once
 
+class AllaganFlare1(BossModule module) : Components.RaidwideCast(module, AID.AllaganFlare1);
+
 class D113UltimaBeastStates : StateMachineBuilder
 {
     public D113UltimaBeastStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<AllaganFlare1>()
             .ActivateOnEnter<DeathSpin>()
             .ActivateOnEnter<DeathSpin1>()
             .ActivateOnEnter<AetherBend>()
