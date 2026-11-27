@@ -27,6 +27,8 @@ public enum TetherID : uint
 
 class HallOfSorrow(BossModule module) : Components.StandardAOEs(module, AID.HallOfSorrow, 8);
 
+// TODO: Icon15 -> Yggr (cast type 1, range 0): 1/2 marks, 8.5s later, 1 hit, 1 marked at once
+
 class D311AnchagStates : StateMachineBuilder
 {
     public D311AnchagStates(BossModule module) : base(module)
