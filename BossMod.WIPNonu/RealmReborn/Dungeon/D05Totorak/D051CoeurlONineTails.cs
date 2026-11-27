@@ -13,14 +13,14 @@ public enum AID : uint
 
 public enum SID : uint
 {
-    Poison = 2089, // Boss->player, extra=0x0
+    Poison = 2089, // Boss->player, extra=0x0, 15s, from Acid Mist
 }
 
 class D051CoeurlONineTailsStates : StateMachineBuilder
 {
     public D051CoeurlONineTailsStates(BossModule module) : base(module)
     {
-        // TODO: Acid Mist is an instant 7.6y circle every ~6.3s; decide whether ranged should be kept out of it
+        // Acid Mist (instant 7.6y circle every ~6.3s) deals no damage, only Poison; melee can't avoid it and ranged stay out anyway
         TrivialPhase();
     }
 }
