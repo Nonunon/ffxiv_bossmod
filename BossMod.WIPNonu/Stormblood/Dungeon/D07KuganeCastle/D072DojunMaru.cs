@@ -35,11 +35,14 @@ class JujiShuriken1(BossModule module) : Components.StandardAOEs(module, AID.Juj
 
 // TODO: Icon95 -> ClockworkRaiton1 (cast type 2, range 8): 2/2 marks, 5.8s later, 1.5 hit, 2 marked at once
 
+class EliteOnmitsuAdds(BossModule module) : Components.Adds(module, (uint)OID.EliteOnmitsu);
+
 class D072DojunMaruStates : StateMachineBuilder
 {
     public D072DojunMaruStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<EliteOnmitsuAdds>()
             .ActivateOnEnter<JujiShuriken>()
             .ActivateOnEnter<TatamiGaeshi1>()
             .ActivateOnEnter<JujiShuriken1>();

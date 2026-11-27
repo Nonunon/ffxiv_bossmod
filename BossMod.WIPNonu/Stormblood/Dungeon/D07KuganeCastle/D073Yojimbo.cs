@@ -36,11 +36,14 @@ class ZeniMasshigura2(BossModule module) : Components.ChargeAOEs(module, AID.Zen
 class Fragility(BossModule module) : Components.StandardAOEs(module, AID.Fragility, 8);
 class Dragonfire(BossModule module) : Components.StandardAOEs(module, AID.Dragonfire, new AOEShapeRect(41.5f, 2));
 
+class DragonsHeadAdds(BossModule module) : Components.Adds(module, (uint)OID.DragonsHead);
+
 class D073YojimboStates : StateMachineBuilder
 {
     public D073YojimboStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<DragonsHeadAdds>()
             .ActivateOnEnter<IaiGiri>()
             .ActivateOnEnter<MettaGiri>()
             .ActivateOnEnter<ZeniMasshigura>()

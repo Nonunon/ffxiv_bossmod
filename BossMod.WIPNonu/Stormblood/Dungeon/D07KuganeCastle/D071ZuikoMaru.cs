@@ -34,11 +34,14 @@ class Harakiri(BossModule module) : Components.StandardAOEs(module, AID.Harakiri
 class HelmCrackStack(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Icon62, AID.HelmCrack, 6, 5.1f);
 // TODO: Icon94 never seen on a player in our logs
 
+class HarakiriKoshoAdds(BossModule module) : Components.Adds(module, (uint)OID.HarakiriKosho);
+
 class D071ZuikoMaruStates : StateMachineBuilder
 {
     public D071ZuikoMaruStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<HarakiriKoshoAdds>()
             .ActivateOnEnter<HelmCrackStack>()
             .ActivateOnEnter<Clearout>()
             .ActivateOnEnter<KenkiRelease>()
