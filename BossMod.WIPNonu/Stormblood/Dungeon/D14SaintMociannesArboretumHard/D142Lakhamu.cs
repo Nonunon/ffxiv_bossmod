@@ -39,6 +39,8 @@ class Landslip1(BossModule module) : Components.StandardAOEs(module, AID.Landsli
 class Rockslide(BossModule module) : Components.StandardAOEs(module, AID.Rockslide, new AOEShapeRect(45, 5));
 class Landslip2(BossModule module) : Components.StandardAOEs(module, AID.Landslip2, new AOEShapeRect(45, 6.5f));
 
+// TODO: Icon40 -> EarthShaker1 (cast type 3, range 75): 3/4 marks, 4.1s later, 1 hit, 2 marked at once
+
 class D142LakhamuStates : StateMachineBuilder
 {
     public D142LakhamuStates(BossModule module) : base(module)

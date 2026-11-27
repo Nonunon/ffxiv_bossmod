@@ -33,11 +33,14 @@ class Mudsling(BossModule module) : Components.SingleTargetCast(module, AID.Muds
 class RoyalFlush(BossModule module) : Components.StandardAOEs(module, AID.RoyalFlush, 8);
 class Corrupture(BossModule module) : Components.RaidwideCast(module, AID.Corrupture);
 
+class Quagmire1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon139, AID.Quagmire1, 6, 5.2f);
+
 class D143TokkapchiStates : StateMachineBuilder
 {
     public D143TokkapchiStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<Quagmire1Spread>()
             .ActivateOnEnter<MuddyPuddles>()
             .ActivateOnEnter<Mudsling>()
             .ActivateOnEnter<RoyalFlush>()

@@ -39,11 +39,17 @@ class OdiousAir(BossModule module) : Components.StandardAOEs(module, AID.OdiousA
 class SludgeBomb1(BossModule module) : Components.StandardAOEs(module, AID.SludgeBomb1, 6);
 class OdiousAtmosphere(BossModule module) : Components.StandardAOEs(module, AID.OdiousAtmosphere, new AOEShapeCone(46, 90.Degrees()));
 
+class FaultWarrenStack(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Icon62, AID.FaultWarren, 6, 5.1f);
+class Taproot1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon141, AID.Taproot1, 7, 5.3f);
+// TODO: Icon1 (1 marks) not followed by a known action on the marked player
+
 class D141NullchuStates : StateMachineBuilder
 {
     public D141NullchuStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<FaultWarrenStack>()
+            .ActivateOnEnter<Taproot1Spread>()
             .ActivateOnEnter<VineWhip>()
             .ActivateOnEnter<OdiousAir>()
             .ActivateOnEnter<SludgeBomb1>()
