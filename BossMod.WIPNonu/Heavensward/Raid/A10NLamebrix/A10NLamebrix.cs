@@ -59,11 +59,14 @@ class CriticalWrath1Spread(BossModule module) : Components.SpreadFromIcon(module
 class BombTossStack(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Icon62, AID.BombToss, 6, 5.2f);
 // TODO: Icon23 -> GobslashSlicetops1 (cast type 1, range 0): 4/4 marks, 6.6s later, 1 hit, 1 marked at once
 
+class GobpressRVIAdds(BossModule module) : Components.Adds(module, (uint)OID.GobpressRVI);
+
 class A10NLamebrixStates : StateMachineBuilder
 {
     public A10NLamebrixStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<GobpressRVIAdds>()
             .ActivateOnEnter<CriticalWrath1Spread>()
             .ActivateOnEnter<BombTossStack>()
             .ActivateOnEnter<SteamRoller>()
