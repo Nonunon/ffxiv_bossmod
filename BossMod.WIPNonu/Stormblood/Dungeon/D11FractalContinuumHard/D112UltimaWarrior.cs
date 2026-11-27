@@ -36,6 +36,9 @@ class CitadelBuster(BossModule module) : Components.StandardAOEs(module, AID.Cit
 class Aetheroplasm(BossModule module) : Components.SingleTargetCast(module, AID.Aetheroplasm);
 class CeruleumVent(BossModule module) : Components.RaidwideCast(module, AID.CeruleumVent);
 
+// TODO: Icon77 -> CitadelBuster (cast type 4, range 40): 1/2 marks, 4.3s later, 1 hit, 1 marked at once
+// TODO: Icon78 -> DischordantCleansing1 (cast type 1, range 0): 2/2 marks, 5.1s later, 1 hit, 1 marked at once
+
 class D112UltimaWarriorStates : StateMachineBuilder
 {
     public D112UltimaWarriorStates(BossModule module) : base(module)

@@ -40,6 +40,8 @@ class DemiUltima(BossModule module) : Components.RaidwideCast(module, AID.DemiUl
 class DemiUltima1(BossModule module) : Components.RaidwideCast(module, AID.DemiUltima1);
 class FlareStar1(BossModule module) : Components.RaidwideCast(module, AID.FlareStar1);
 
+// TODO: Icon87 -> AllaganFlare1 (cast type 2, range 80): 1/2 marks, 5.1s later, 4 hit, 1 marked at once
+
 class D113UltimaBeastStates : StateMachineBuilder
 {
     public D113UltimaBeastStates(BossModule module) : base(module)
