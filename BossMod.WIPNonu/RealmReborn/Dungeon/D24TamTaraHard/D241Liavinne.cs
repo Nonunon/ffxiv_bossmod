@@ -27,11 +27,14 @@ class Tantrum(BossModule module) : Components.RaidwideCast(module, AID.Tantrum);
 
 // TODO: Icon189 -> SpontaneousCombustion (cast type 5, range 60): 1/2 marks, 1.1s later, 4 hit, 1 marked at once
 
+class BestManAdds(BossModule module) : Components.Adds(module, (uint)OID.BestMan);
+
 class D241LiavinneStates : StateMachineBuilder
 {
     public D241LiavinneStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<BestManAdds>()
             .ActivateOnEnter<Tantrum>();
     }
 }

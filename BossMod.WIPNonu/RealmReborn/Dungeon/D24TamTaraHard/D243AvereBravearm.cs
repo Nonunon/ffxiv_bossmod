@@ -22,11 +22,14 @@ public enum AID : uint
 class Desolation(BossModule module) : Components.StandardAOEs(module, AID.Desolation, new AOEShapeRect(57.3f, 3));
 class TerrorEye(BossModule module) : Components.StandardAOEs(module, AID.TerrorEye, 6);
 
+class GroomToBeAdds(BossModule module) : Components.Adds(module, (uint)OID.GroomToBe);
+
 class D243AvereBravearmStates : StateMachineBuilder
 {
     public D243AvereBravearmStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<GroomToBeAdds>()
             .ActivateOnEnter<Desolation>()
             .ActivateOnEnter<TerrorEye>();
     }
