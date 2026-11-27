@@ -28,10 +28,25 @@ public enum IconID : uint
     DigestiveFluid = 14, // player
 }
 
-// TODO: DigestiveFluid (BMR VoidzoneAtCastTarget) not ported
+class DigestiveFluid(BossModule module) : Components.VoidzoneAtCastTarget(module, 5, AID.Digest, OID.WaterVoidzone, 0.7f, a => a.EventState == 7);
 class BindVoidzone(BossModule module) : Components.Voidzone(module, 3, (uint)OID.BindVoidzone, a => a.EventState == 7);
 
-// TODO: DigestiveFluidBait (BMR GenericBaitAway) not ported
+class DigestiveFluidBait(BossModule module) : Components.GenericBaitAway(module, centerAtTarget: true)
+{
+    private static readonly AOEShapeCircle circle = new(5f);
+
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (iconID == (uint)IconID.DigestiveFluid)
+            CurrentBaits.Add(new(Module.PrimaryActor, actor, circle, WorldState.FutureTime(7.2f)));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action.ID == (uint)AID.Digest)
+            CurrentBaits.RemoveAll(b => b.Target.InstanceID == spell.MainTargetID);
+    }
+}
 
 class BindBait(BossModule module) : Components.GenericBaitAway(module, centerAtTarget: true)
 {
@@ -55,6 +70,8 @@ class D021AmikiriStates : StateMachineBuilder
     public D021AmikiriStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<DigestiveFluid>()
+            .ActivateOnEnter<DigestiveFluidBait>()
             .ActivateOnEnter<BindVoidzone>()
             .ActivateOnEnter<BindBait>();
     }
