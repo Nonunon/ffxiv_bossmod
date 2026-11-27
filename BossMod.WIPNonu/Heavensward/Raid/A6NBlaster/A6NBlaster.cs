@@ -94,4 +94,4 @@ class A6NBlasterStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 137, NameID = 4699, Incomplete = true)]
-public class A6NBlaster(ModuleInit init) : BossModule(init, new(0, -230), new ArenaBoundsRect(22, 112)); // TODO: four platforms along z (about -320, -260, -200, -140), one per boss; this box only spans them. The module ends when the first Blaster dies, so Brawler, Swindler and Vortexer need their own handling
+public class A6NBlaster(ModuleInit init) : BossModule(init, new(3.5f, -126.4f), new ArenaBoundsCircle(19)); // TODO: arena from where players stood, not traced; Brawler, Swindler and Vortexer have their own modules
