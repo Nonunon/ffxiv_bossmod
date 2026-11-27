@@ -1,0 +1,75 @@
+namespace BossMod.Heavensward.Dungeon.D09SaintMociannesArboretum.D093Belladonna;
+
+public enum OID : uint
+{
+    Boss = 0x1434, // R5.0
+    BloatedBulb = 0x1435, // R0.75
+    LilyOfTheSaint = 0x1436, // R1.0)
+    Helper = 0x1B2
+}
+
+public enum AID : uint
+{
+    AutoAttack = 872, // Boss->player, no cast, single-target
+
+    Deracinator = 5219, // Boss->player, no cast, single-target
+    AtropineSpore = 5215, // Boss->self, 4.0s cast, range 9-40 donut
+    SoulVacuum = 5221, // Boss->self, 4.0s cast, range 40 circle
+    MildewSpawn = 5379, // Boss->self, no cast, single-target
+    Mildew = 5222, // BloatedBulb->self, no cast, range 6 circle
+    FrondFatale = 5216, // Boss->self, 4.0s cast, range 40 circle, gaze
+    FrondFataleFail = 5220, // Helper->player, no cast, single-target, gaze fail, no idea why it is an extra AID
+    PetalShower = 5217, // Boss->self, no cast, single-target
+    Petal = 5218, // Helper->player, no cast, range 8 circle
+    Decay = 5223 // LilyOfTheSaint->self, 12.0s cast, range 40 circle
+}
+
+public enum IconID : uint
+{
+    Spreadmarker = 43 // player->self
+}
+
+class AtropineSpore(BossModule module) : Components.StandardAOEs(module, AID.AtropineSpore, new AOEShapeDonut(9f, 40f));
+class SoulVacuum(BossModule module) : Components.RaidwideCast(module, AID.SoulVacuum);
+class FrondFatale(BossModule module) : Components.CastGaze(module, AID.FrondFatale);
+class Petal(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Spreadmarker, AID.Petal, 8f, 3.1f);
+
+// TODO: Deracinator (BMR SingleTargetInstant) not ported
+
+// TODO: Mildew (BMR GenericAOEs) not ported
+
+class D093BelladonnaStates : StateMachineBuilder
+{
+    public D093BelladonnaStates(BossModule module) : base(module)
+    {
+        TrivialPhase()
+            .ActivateOnEnter<AtropineSpore>()
+            .ActivateOnEnter<SoulVacuum>()
+            .ActivateOnEnter<FrondFatale>()
+            .ActivateOnEnter<Petal>();
+    }
+}
+
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 41, NameID = 4658, Incomplete = true)]
+public class D093Belladonna(ModuleInit init) : BossModule(init, new(-16.441f, -11.753f), new ArenaBoundsRect(20f, 1.25f)) // TODO: first shape of BMR's BuildArena; its cut-outs and unions not ported
+{
+    protected override void DrawEnemies(int pcSlot, Actor pc)
+    {
+        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        Arena.Actors(Enemies((uint)OID.LilyOfTheSaint), ArenaColor.Enemy);
+    }
+
+    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var count = hints.PotentialTargets.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            var e = hints.PotentialTargets[i];
+            e.Priority = e.Actor.OID switch
+            {
+                (uint)OID.LilyOfTheSaint => 1,
+                _ => 0
+            };
+        }
+    }
+}
