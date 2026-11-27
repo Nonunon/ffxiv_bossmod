@@ -32,6 +32,8 @@ class Water(BossModule module) : Components.SingleTargetCast(module, AID.Water);
 class Turbine(BossModule module) : Components.RaidwideCast(module, AID.Turbine);
 class Aero(BossModule module) : Components.SingleTargetCast(module, AID.Aero);
 
+// TODO: Icon1 -> Ability74Degrees (cast type 1, range 0): 3/3 marks, 4.4s later, 1 hit, 1 marked at once
+
 class D073WaukkeonStates : StateMachineBuilder
 {
     public D073WaukkeonStates(BossModule module) : base(module)

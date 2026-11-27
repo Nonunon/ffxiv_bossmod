@@ -32,11 +32,14 @@ class TotemChant(BossModule module) : Components.StandardAOEs(module, AID.TotemC
 class VanuStripe(BossModule module) : Components.StandardAOEs(module, AID.VanuStripe, new AOEShapeCone(10.6f, 45.Degrees()));
 class Morrowcloud(BossModule module) : Components.SingleTargetCast(module, AID.Morrowcloud);
 
+class SacredTotem1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon23, AID.SacredTotem1, 1, 5.1f);
+
 class D072CanuVanuStates : StateMachineBuilder
 {
     public D072CanuVanuStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<SacredTotem1Spread>()
             .ActivateOnEnter<TotemChant>()
             .ActivateOnEnter<VanuStripe>()
             .ActivateOnEnter<Morrowcloud>();
