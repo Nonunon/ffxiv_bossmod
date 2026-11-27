@@ -135,6 +135,7 @@ class Duel3SartauvoirStates : StateMachineBuilder
     public Duel3SartauvoirStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<TimeEruption>()
             .ActivateOnEnter<Flashover>()
             .ActivateOnEnter<FlamingRain>()
             .ActivateOnEnter<ThermalGust>()
@@ -149,7 +150,7 @@ class Pyrolatry(BossModule module) : Components.RaidwideCast(module, AID.Pyrolat
 class Flashover(BossModule module) : Components.StandardAOEs(module, AID.Flashover, 19f);
 class FlamingRain(BossModule module) : Components.StandardAOEs(module, AID.FlamingRain, 6f);
 class PillarOfFlame(BossModule module) : Components.StandardAOEs(module, AID.PillarOfFlame, 8f);
-// TODO: TimeEruption (BMR GroupedAOEs) not ported
+class TimeEruption(BossModule module) : Components.GroupedAOEs(module, [AID.TimeEruption1, AID.TimeEruption2], new AOEShapeRect(20f, 10f), 2);
 class ThermalGust(BossModule module) : Components.StandardAOEs(module, AID.ThermalGust, new AOEShapeRect(44f, 5f));
 // TODO: SearingWind (BMR Voidzone) not ported
 
