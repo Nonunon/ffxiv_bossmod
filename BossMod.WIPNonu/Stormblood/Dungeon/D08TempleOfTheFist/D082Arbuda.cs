@@ -38,6 +38,9 @@ public enum IconID : uint
 class FourfoldShear(BossModule module) : Components.SingleTargetCast(module, AID.FourfoldShear);
 class Tapas1(BossModule module) : Components.StandardAOEs(module, AID.Tapas1, 5);
 
+// TODO: Icon88 -> Hellseal1 (cast type 1, range 0): 1/2 marks, 6.4s later, 1 hit, 2 marked at once
+// TODO: Icon89 -> Hellseal1 (cast type 1, range 0): 1/2 marks, 6.4s later, 1 hit, 2 marked at once
+
 class D082ArbudaStates : StateMachineBuilder
 {
     public D082ArbudaStates(BossModule module) : base(module)

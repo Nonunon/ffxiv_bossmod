@@ -46,6 +46,9 @@ class SpiritWave(BossModule module) : Components.RaidwideCast(module, AID.Spirit
 class SilentRoar(BossModule module) : Components.StandardAOEs(module, AID.SilentRoar, new AOEShapeRect(62.5f, 6));
 class RhalgrsPiece(BossModule module) : Components.RaidwideCast(module, AID.RhalgrsPiece);
 
+// TODO: Icon16 -> TouchOfSlaughter (cast type 1, range 0): 2/2 marks, 4.0s later, 1 hit, 1 marked at once
+// TODO: Icon93 -> MightyBlow (cast type 1, range 0): 1/1 marks, 3.0s later, 1 hit, 1 marked at once
+
 class D083IvonCoeurlfistStates : StateMachineBuilder
 {
     public D083IvonCoeurlfistStates(BossModule module) : base(module)
