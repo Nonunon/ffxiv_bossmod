@@ -49,11 +49,20 @@ class PanzerVor(BossModule module) : Components.RaidwideCast(module, AID.PanzerV
 
 // TODO: Icon23 -> Kaltstrahl (cast type 3, range 6): 2/24 marks, 3.0s later, 2.5 hit, 4 marked at once
 
+class PanzerDollScrapAdds(BossModule module) : Components.Adds(module, (uint)OID.PanzerDollScrap);
+class GobtankScrapAdds(BossModule module) : Components.Adds(module, (uint)OID.GobtankScrap);
+class VangobScrapAdds(BossModule module) : Components.Adds(module, (uint)OID.VangobScrap);
+class FullMetalFaustAdds(BossModule module) : Components.Adds(module, (uint)OID.FullMetalFaust);
+
 class A9NRefurbisherStates : StateMachineBuilder
 {
     public A9NRefurbisherStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<PanzerDollScrapAdds>()
+            .ActivateOnEnter<GobtankScrapAdds>()
+            .ActivateOnEnter<VangobScrapAdds>()
+            .ActivateOnEnter<FullMetalFaustAdds>()
             .ActivateOnEnter<Stockpile>()
             .ActivateOnEnter<Scrapline>()
             .ActivateOnEnter<PanzerVor>();
