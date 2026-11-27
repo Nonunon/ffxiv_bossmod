@@ -22,11 +22,14 @@ public enum AID : uint
 class RadialBlaster(BossModule module) : Components.StandardAOEs(module, AID.RadialBlaster, 15.2f);
 class WideBlaster(BossModule module) : Components.StandardAOEs(module, AID.WideBlaster, new AOEShapeCone(30.2f, 60.Degrees()));
 
+class CoeurlSmritiAdds(BossModule module) : Components.Adds(module, (uint)OID.CoeurlSmriti);
+
 class D081CoeurlSrutiStates : StateMachineBuilder
 {
     public D081CoeurlSrutiStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<CoeurlSmritiAdds>()
             .ActivateOnEnter<RadialBlaster>()
             .ActivateOnEnter<WideBlaster>();
     }
