@@ -51,6 +51,8 @@ class TentacleKills(BossModule module) : BossComponent(module)
     }
 }
 
+// TODO: Icon7 -> Wallop (cast type 4, range 26): 1/4 marks, 7.1s later, 1 hit, 1 marked at once
+
 class D233KrakenStates : StateMachineBuilder
 {
     public D233KrakenStates(BossModule module) : base(module)
