@@ -62,6 +62,8 @@ public enum TetherID : uint
 
 class Glupgloop(BossModule module) : Components.StandardAOEs(module, AID.Glupgloop, 8);
 
+// TODO: Icon23 -> Glupgloop (cast type 2, range 8): 1/6 marks, 8.2s later, 1 hit, 1 marked at once
+
 class A5NRatfinxStates : StateMachineBuilder
 {
     public A5NRatfinxStates(BossModule module) : base(module)
