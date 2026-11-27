@@ -79,11 +79,16 @@ class AssaultCannon(BossModule module) : Components.StandardAOEs(module, AID.Ass
 
 // TODO: Icon161 -> FestinaLente (cast type 2, range 6): 7/18 marks, 5.2s later, 1 hit, 2 marked at once
 
+class BladesbloodAdds(BossModule module) : Components.Adds(module, (uint)OID.Bladesblood);
+class MagitekTurretIAdds(BossModule module) : Components.Adds(module, (uint)OID.MagitekTurretI);
+
 class Ex5VarisStates : StateMachineBuilder
 {
     public Ex5VarisStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<BladesbloodAdds>()
+            .ActivateOnEnter<MagitekTurretIAdds>()
             .ActivateOnEnter<TerminusEst1>()
             .ActivateOnEnter<IgnisEst>()
             .ActivateOnEnter<IgnisEst1>()
