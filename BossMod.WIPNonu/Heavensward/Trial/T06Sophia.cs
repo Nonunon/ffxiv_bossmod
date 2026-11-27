@@ -64,11 +64,18 @@ class Quasar2(BossModule module) : Components.StandardAOEs(module, AID.Quasar2, 
 // TODO: Icon77 -> DischordantDamnation1 (cast type 2, range 40): 2/2 marks, 5.2s later, 6 hit, 2 marked at once
 // TODO: Icon78 -> DischordantDamnation1 (cast type 2, range 40): 1/2 marks, 5.2s later, 6 hit, 2 marked at once
 
+class TheSecondDemiurgeAdds(BossModule module) : Components.Adds(module, (uint)OID.TheSecondDemiurge);
+class TheThirdDemiurgeAdds(BossModule module) : Components.Adds(module, (uint)OID.TheThirdDemiurge);
+class TheFirstDemiurgeAdds(BossModule module) : Components.Adds(module, (uint)OID.TheFirstDemiurge);
+
 class T06SophiaStates : StateMachineBuilder
 {
     public T06SophiaStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<TheSecondDemiurgeAdds>()
+            .ActivateOnEnter<TheThirdDemiurgeAdds>()
+            .ActivateOnEnter<TheFirstDemiurgeAdds>()
             .ActivateOnEnter<ThunderIII>()
             .ActivateOnEnter<AeroIII>()
             .ActivateOnEnter<ThunderII>()
