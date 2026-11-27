@@ -41,11 +41,14 @@ class Tapas1(BossModule module) : Components.StandardAOEs(module, AID.Tapas1, 5)
 // TODO: Icon88 -> Hellseal1 (cast type 1, range 0): 1/2 marks, 6.4s later, 1 hit, 2 marked at once
 // TODO: Icon89 -> Hellseal1 (cast type 1, range 0): 1/2 marks, 6.4s later, 1 hit, 2 marked at once
 
+class Shear(BossModule module) : Components.StandardAOEs(module, AID.Shear, new AOEShapeCone(30.5f, 22.5f.Degrees()));
+
 class D082ArbudaStates : StateMachineBuilder
 {
     public D082ArbudaStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<Shear>()
             .ActivateOnEnter<FourfoldShear>()
             .ActivateOnEnter<Tapas1>();
     }
