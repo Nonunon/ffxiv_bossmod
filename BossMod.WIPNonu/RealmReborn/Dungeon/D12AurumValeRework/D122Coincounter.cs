@@ -22,7 +22,7 @@ public enum SID : uint
     Paralysis = 3463 // Coincounter->player, extra=0x0
 }
 
-class TenHundredTonzeSwipe(BossModule module) : Components.GroupedAOEs(module, [AID.HundredTonzeSwipe, AID.HundredTonzeSwipe], new AOEShapeCone(10f, 60f.Degrees()));
+class TenHundredTonzeSwipe(BossModule module) : Components.GroupedAOEs(module, [AID.TenTonzeSwipe, AID.HundredTonzeSwipe], new AOEShapeCone(10f, 60f.Degrees()));
 
 class HundredTonzeSwing(BossModule module) : Components.StandardAOEs(module, AID.HundredTonzeSwing, 12f);
 
