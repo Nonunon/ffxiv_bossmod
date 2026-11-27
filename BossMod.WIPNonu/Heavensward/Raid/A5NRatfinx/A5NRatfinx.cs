@@ -64,11 +64,18 @@ class Glupgloop(BossModule module) : Components.StandardAOEs(module, AID.Glupglo
 
 // TODO: Icon23 -> Glupgloop (cast type 2, range 8): 1/6 marks, 8.2s later, 1 hit, 1 marked at once
 
+class SmartbombAdds(BossModule module) : Components.Adds(module, (uint)OID.Smartbomb);
+class GobbledygroperAdds(BossModule module) : Components.Adds(module, (uint)OID.Gobbledygroper);
+class GlassyEyedCobraAdds(BossModule module) : Components.Adds(module, (uint)OID.GlassyEyedCobra);
+
 class A5NRatfinxStates : StateMachineBuilder
 {
     public A5NRatfinxStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<SmartbombAdds>()
+            .ActivateOnEnter<GobbledygroperAdds>()
+            .ActivateOnEnter<GlassyEyedCobraAdds>()
             .ActivateOnEnter<Glupgloop>();
     }
 }
