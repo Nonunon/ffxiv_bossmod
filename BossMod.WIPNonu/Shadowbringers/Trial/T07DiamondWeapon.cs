@@ -108,11 +108,17 @@ class AuriArts6(BossModule module) : Components.StandardAOEs(module, AID.AuriArt
 class AuriArts7(BossModule module) : Components.ChargeAOEs(module, AID.AuriArts7, 5);
 class Ability24992(BossModule module) : Components.StandardAOEs(module, AID.Ability24992, new AOEShapeRect(50, 5));
 
+class HomingLaser1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon96, AID.HomingLaser1, 5, 5);
+// TODO: Icon87 -> PhotonBurst1 (cast type 2, range 60): 12/12 marks, 6.0s later, 8 hit, 2 marked at once
+// TODO: Icon197 -> AutoAttack1 (cast type 12, range 40): 2/6 marks, 0.1s later, 1 hit, 2 marked at once
+// TODO: Icon243 -> AuriDoomstead (cast type 2, range 5): 4/4 marks, 4.9s later, 1.5 hit, 1 marked at once
+
 class T07DiamondWeaponStates : StateMachineBuilder
 {
     public T07DiamondWeaponStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<HomingLaser1Spread>()
             .ActivateOnEnter<Ability24504>()
             .ActivateOnEnter<AetherialBullet>()
             .ActivateOnEnter<Outrage>()
