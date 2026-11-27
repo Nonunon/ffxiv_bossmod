@@ -34,11 +34,14 @@ class SelfDestruct(BossModule module) : Components.StandardAOEs(module, AID.Self
 
 // TODO: Icon1 -> Fire (cast type 1, range 0): 8/19 marks, 5.6s later, 1 hit, 1 marked at once
 
+class KindlingSpriteAdds(BossModule module) : Components.Adds(module, (uint)OID.KindlingSprite);
+
 class D182GogmagolemStates : StateMachineBuilder
 {
     public D182GogmagolemStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<KindlingSpriteAdds>()
             .ActivateOnEnter<Plaincracker>()
             .ActivateOnEnter<EarthenHeart>()
             .ActivateOnEnter<SelfDestruct>();

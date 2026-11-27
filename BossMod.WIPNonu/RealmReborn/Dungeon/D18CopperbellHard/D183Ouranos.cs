@@ -37,11 +37,14 @@ class PowerAttack(BossModule module) : Components.StandardAOEs(module, AID.Power
 
 // TODO: Icon1 (19 marks) not followed by a known action on the marked player
 
+class HecatoncheirRocksplitterAdds(BossModule module) : Components.Adds(module, (uint)OID.HecatoncheirRocksplitter);
+
 class D183OuranosStates : StateMachineBuilder
 {
     public D183OuranosStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<HecatoncheirRocksplitterAdds>()
             .ActivateOnEnter<ImpactRoar>()
             .ActivateOnEnter<MercurialStrike>()
             .ActivateOnEnter<PowerAttack>();
