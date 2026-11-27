@@ -83,13 +83,16 @@ class ArenaChange(BossModule module) : Components.GenericAOEs(module)
 
 // TODO: OrderForcedMarch (BMR StatusDrivenForcedMarch) not ported
 
-// TODO: Incinerate (BMR RaidwideCasts) not ported
+class Incinerate1(BossModule module) : Components.RaidwideCast(module, AID.Incinerate1);
+class Incinerate2(BossModule module) : Components.RaidwideCast(module, AID.Incinerate2);
 
 class CE32RiseOfTheRobotsStates : StateMachineBuilder
 {
     public CE32RiseOfTheRobotsStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<Incinerate1>()
+            .ActivateOnEnter<Incinerate2>()
             .ActivateOnEnter<ArenaChange>();
     }
 }
