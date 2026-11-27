@@ -23,9 +23,17 @@ class T07ZurvanStates : StateMachineBuilder
     public T07ZurvanStates(BossModule module) : base(module)
     {
         TrivialPhase()
-            .ActivateOnEnter<FlareStar1>();
+            .ActivateOnEnter<FlareStar1>()
+            .Raw.Update = () => module.Enemies(OID.ZurvanP2).Any(e => e.IsDeadOrDestroyed);
     }
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 223, NameID = 5567, Incomplete = true)]
-public class T07Zurvan(ModuleInit init) : BossModule(init, new(1.9f, 8.0f), new ArenaBoundsCircle(20)); // TODO: one unsynced solo burn spent next to him, so the spot is his and the radius a guess
+public class T07Zurvan(ModuleInit init) : BossModule(init, new(1.9f, 8.0f), new ArenaBoundsCircle(20)) // TODO: one unsynced solo burn spent next to him, so the spot is his and the radius a guess
+{
+    protected override void DrawEnemies(int pcSlot, Actor pc)
+    {
+        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.ZurvanP2), ArenaColor.Enemy);
+    }
+}
