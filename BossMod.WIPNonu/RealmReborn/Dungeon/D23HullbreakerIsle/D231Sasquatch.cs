@@ -22,11 +22,14 @@ public enum IconID : uint
 
 // TODO: Icon1 (1 marks) not followed by a known action on the marked player
 
+class SmallfootSifakaAdds(BossModule module) : Components.Adds(module, (uint)OID.SmallfootSifaka);
+
 class D231SasquatchStates : StateMachineBuilder
 {
     public D231SasquatchStates(BossModule module) : base(module)
     {
-        TrivialPhase();
+        TrivialPhase()
+            .ActivateOnEnter<SmallfootSifakaAdds>();
     }
 }
 
