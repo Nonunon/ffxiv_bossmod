@@ -47,6 +47,8 @@ class LifelessWind(BossModule module) : Components.StandardAOEs(module, AID.Life
 class BrainDrain(BossModule module) : Components.RaidwideCast(module, AID.BrainDrain);
 class DarkBlizzardIII(BossModule module) : Components.StandardAOEs(module, AID.DarkBlizzardIII, 5);
 
+// TODO: Icon218 -> Skullsplinter (cast type 1, range 0): 3/9 marks, 5.1s later, 1 hit, 1 marked at once
+
 class D012SerYuhelmericStates : StateMachineBuilder
 {
     public D012SerYuhelmericStates(BossModule module) : base(module)

@@ -35,6 +35,9 @@ class AlpineDraft(BossModule module) : Components.StandardAOEs(module, AID.Alpin
 class WhirlingGaol1(BossModule module) : Components.StandardAOEs(module, AID.WhirlingGaol1, 8);
 class FallingRubble(BossModule module) : Components.StandardAOEs(module, AID.FallingRubble, 4.5f);
 
+// TODO: Icon218 -> GoldenTalons (cast type 1, range 0): 2/9 marks, 5.0s later, 1 hit, 1 marked at once
+// TODO: Icon499 never seen on a player in our logs
+
 class D013OpinicusStates : StateMachineBuilder
 {
     public D013OpinicusStates(BossModule module) : base(module)
