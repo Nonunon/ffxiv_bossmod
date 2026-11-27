@@ -142,9 +142,17 @@ class T05RubyWeaponStates : StateMachineBuilder
             .ActivateOnEnter<SpikeOfFlame5>()
             .ActivateOnEnter<Landing>()
             .ActivateOnEnter<Ravensflight9>()
-            .ActivateOnEnter<Ravensflight10>();
+            .ActivateOnEnter<Ravensflight10>()
+            .Raw.Update = () => module.Enemies(OID.RubyWeaponP2).Any(e => e.IsDeadOrDestroyed);
     }
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 717, NameID = 9250, Incomplete = true)]
-public class T05RubyWeapon(ModuleInit init) : BossModule(init, new(100.5f, 100.0f), new ArenaBoundsCircle(20)); // TODO: arena from where players stood, not traced
+public class T05RubyWeapon(ModuleInit init) : BossModule(init, new(100.5f, 100.0f), new ArenaBoundsCircle(20)) // TODO: arena from where players stood, not traced
+{
+    protected override void DrawEnemies(int pcSlot, Actor pc)
+    {
+        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.RubyWeaponP2), ArenaColor.Enemy);
+    }
+}
