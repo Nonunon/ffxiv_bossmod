@@ -61,6 +61,9 @@ class LightDew(BossModule module) : Components.StandardAOEs(module, AID.LightDew
 class Onrush(BossModule module) : Components.StandardAOEs(module, AID.Onrush, new AOEShapeRect(55, 8));
 class Quasar2(BossModule module) : Components.StandardAOEs(module, AID.Quasar2, 15);
 
+// TODO: Icon77 -> DischordantDamnation1 (cast type 2, range 40): 2/2 marks, 5.2s later, 6 hit, 2 marked at once
+// TODO: Icon78 -> DischordantDamnation1 (cast type 2, range 40): 1/2 marks, 5.2s later, 6 hit, 2 marked at once
+
 class T06SophiaStates : StateMachineBuilder
 {
     public T06SophiaStates(BossModule module) : base(module)
