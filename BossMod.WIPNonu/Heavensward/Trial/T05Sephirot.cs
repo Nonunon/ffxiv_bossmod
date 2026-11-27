@@ -65,14 +65,34 @@ class Ascension(BossModule module) : Components.StandardAOEs(module, AID.Ascensi
 
 class Ratzon1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon70, AID.Ratzon1, 5, 5.3f);
 class FiendishRageStack(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Icon72, AID.FiendishRage, 6, 5.1f);
-// TODO: Icon40 -> EarthShaker1 (cast type 3, range 60): 6/6 marks, 4.9s later, 5 hit, 2 marked at once
 // TODO: Icon62 never seen on a player in our logs
+
+class EarthShaker(BossModule module) : Components.GenericBaitAway(module, AID.EarthShaker1)
+{
+    private static readonly AOEShapeCone _shape = new(60.5f, 15.Degrees());
+
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (iconID == (uint)IconID.Icon40 && Module.Enemies(OID.SephirotP3).FirstOrDefault() is var source && source != null)
+            CurrentBaits.Add(new(source, actor, _shape, WorldState.FutureTime(4.9f)));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            CurrentBaits.Clear();
+        }
+    }
+}
 
 class T05SephirotStates : StateMachineBuilder
 {
     public T05SephirotStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<EarthShaker>()
             .ActivateOnEnter<Ratzon1Spread>()
             .ActivateOnEnter<FiendishRageStack>()
             .ActivateOnEnter<Ability5579>()
