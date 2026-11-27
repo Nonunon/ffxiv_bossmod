@@ -4,13 +4,17 @@ public enum OID : uint
 {
     Boss = 0xACC, // R3.000, x1
     MumuepoTheBeholden = 0xAA4, // R0.500, x1
+    ThalsScepter1 = 0x1E92BE, // R0.500, EventObj type, four spots on the platform edge, one manifests per Standstill
+    ThalsScepter2 = 0x1E92DA, // R0.500, EventObj type
+    ThalsScepter3 = 0x1E92DB, // R0.500, EventObj type
+    ThalsScepter4 = 0x1E92DC, // R0.500, EventObj type
 }
 
 public enum AID : uint
 {
     AutoAttack = 870, // Boss->player, no cast, single-target
     Fire = 966, // MumuepoTheBeholden->player, 1.0s cast, single-target, his ordinary spell
-    Standstill = 2127, // MumuepoTheBeholden->self, 4.0s cast, gaze: roots whoever looks (status 434, tethered) before Thal's Fury
+    Standstill = 2127, // MumuepoTheBeholden->self, 4.0s cast, gaze: binds whoever looks (Absolute Bind 434, tethered) before Thal's Fury
     ThalsFury = 2128, // MumuepoTheBeholden->location, 12.0s cast, range 18 circle
     Fireball = 2130, // Boss->location, 2.5s cast, range 6 circle
     HeatBreath = 2131, // Boss->self, 2.0s cast, range 60+R 90-degree cone
@@ -21,11 +25,66 @@ public enum AID : uint
 
 public enum TetherID : uint
 {
-    Tether1 = 1, // player->1B2
+    AbsoluteBind = 1, // player->1B2, whoever Standstill caught
+}
+
+// Standstill binds whoever looks (Absolute Bind, tethered), then Mumuepo casts Thal's Fury (11.7s, 18y) on the bound players' spot
+// and Thal's Scepter manifests at the platform edge. A free player touches it (interact, 1s) to lift the bind so the bound can
+// run. In Nonu's run (2026-11-27) the white mage touched it 5.4s and 6.5s into the cast; the first time the freed machinist
+// stayed put and took 58% of their HP, the second time nobody was hit.
+class ThalsScepter(BossModule module) : BossComponent(module)
+{
+    private static readonly OID[] _scepters = [OID.ThalsScepter1, OID.ThalsScepter2, OID.ThalsScepter3, OID.ThalsScepter4];
+    private BitMask _bound;
+
+    private Actor? Scepter => _scepters.SelectMany(o => Module.Enemies(o)).FirstOrDefault(s => s.IsTargetable);
+    public bool ShouldTouch(int slot, Actor actor) => _bound.Any() && !_bound[slot] && !actor.IsDead && Scepter != null;
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.AbsoluteBind && Raid.TryFindSlot(source, out var slot))
+            _bound.Set(slot);
+    }
+
+    public override void OnUntethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.AbsoluteBind && Raid.TryFindSlot(source, out var slot))
+            _bound.Clear(slot);
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (_bound[slot])
+            hints.Add("Bound: run out of Thal's Fury once freed");
+        else if (ShouldTouch(slot, actor))
+            hints.Add("Touch Thal's Scepter to free the bound!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (ShouldTouch(slot, actor) && Scepter is var scepter && scepter != null)
+        {
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(scepter.Position, 2, 5));
+            hints.InteractWithTarget = scepter;
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (ShouldTouch(pcSlot, pc) && Scepter is var scepter && scepter != null)
+            Arena.AddCircle(scepter.Position, 1, ArenaColor.Safe);
+    }
 }
 
 class Standstill(BossModule module) : Components.CastGaze(module, AID.Standstill);
-class ThalsFury(BossModule module) : Components.StandardAOEs(module, AID.ThalsFury, 18);
+
+// hidden from whoever is on the way to the scepter (it can stand inside the circle, 8.7y from the centre in the first cycle), so
+// the AI walks in, touches it and then sees the circle again with about 6s to leave
+class ThalsFury(BossModule module) : Components.StandardAOEs(module, AID.ThalsFury, 18)
+{
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+        => Module.FindComponent<ThalsScepter>()?.ShouldTouch(slot, actor) == true ? [] : base.ActiveAOEs(slot, actor);
+}
 class Fireball(BossModule module) : Components.StandardAOEs(module, AID.Fireball, 6);
 class HeatBreath(BossModule module) : Components.StandardAOEs(module, AID.HeatBreath, new AOEShapeCone(63, 45.Degrees()));
 class TailSmash(BossModule module) : Components.StandardAOEs(module, AID.TailSmash, new AOEShapeCone(15, 45.Degrees()));
@@ -36,6 +95,7 @@ class D213NarasimhaStates : StateMachineBuilder
     {
         TrivialPhase()
             .ActivateOnEnter<Standstill>()
+            .ActivateOnEnter<ThalsScepter>()
             .ActivateOnEnter<ThalsFury>()
             .ActivateOnEnter<Fireball>()
             .ActivateOnEnter<HeatBreath>()
