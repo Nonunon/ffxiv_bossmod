@@ -88,11 +88,16 @@ class LaserDiffusionSpread(BossModule module) : Components.UniformStackSpread(mo
     }
 }
 
+class PanzerDollAdds(BossModule module) : Components.Adds(module, (uint)OID.PanzerDoll);
+class JagdDollAdds(BossModule module) : Components.Adds(module, (uint)OID.JagdDoll);
+
 class A4NManipulatorStates : StateMachineBuilder
 {
     public A4NManipulatorStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<PanzerDollAdds>()
+            .ActivateOnEnter<JagdDollAdds>()
             .ActivateOnEnter<LaserDiffusionSpread>()
             .ActivateOnEnter<JudgmentNisi>()
             .ActivateOnEnter<JudgmentNisi1>()
