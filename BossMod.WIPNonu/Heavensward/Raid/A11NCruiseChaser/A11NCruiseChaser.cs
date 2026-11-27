@@ -72,11 +72,16 @@ class SuperHawkBlasterSpread(BossModule module) : Components.SpreadFromIcon(modu
 // TODO: Icon30 -> SuperHawkBlaster (cast type 2, range 10): 2/2 marks, 5.1s later, 1.5 hit, 1 marked at once
 // TODO: Icon41 -> BlasstyCharge (cast type 4, range 50): 2/2 marks, 4.5s later, 1 hit, 1 marked at once
 
+class EDDAdds(BossModule module) : Components.Adds(module, (uint)OID.EDD);
+class LapisLazuliAdds(BossModule module) : Components.Adds(module, (uint)OID.LapisLazuli);
+
 class A11NCruiseChaserStates : StateMachineBuilder
 {
     public A11NCruiseChaserStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<EDDAdds>()
+            .ActivateOnEnter<LapisLazuliAdds>()
             .ActivateOnEnter<GA100Stack>()
             .ActivateOnEnter<SuperHawkBlasterSpread>()
             .ActivateOnEnter<EternalDarkness>()
