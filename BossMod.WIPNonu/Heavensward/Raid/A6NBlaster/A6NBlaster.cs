@@ -70,11 +70,20 @@ class UltraFlash(BossModule module) : Components.RaidwideCast(module, AID.UltraF
 class EarthMissile(BossModule module) : Components.StandardAOEs(module, AID.EarthMissile, 5);
 class SuperCyclone(BossModule module) : Components.RaidwideCast(module, AID.SuperCyclone);
 
+class MirageSpread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon8, AID.Mirage, 5, 5.1f);
+class IceMissileSpread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon67, AID.IceMissile, 6, 5.3f);
+// TODO: Icon37 -> HeightError (cast type 1, range 0): 1/24 marks, 5.1s later, 1 hit, 8 marked at once
+// TODO: Icon64 -> Enumeration (cast type 6, range 5): 1/1 marks, 5.1s later, 1 hit, 1 marked at once
+// TODO: Icon66 -> Enumeration (cast type 6, range 5): 1/1 marks, 5.1s later, 1 hit, 1 marked at once
+// TODO: Icon68 (2 marks) not followed by a known action on the marked player
+
 class A6NBlasterStates : StateMachineBuilder
 {
     public A6NBlasterStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<MirageSpread>()
+            .ActivateOnEnter<IceMissileSpread>()
             .ActivateOnEnter<Minefield>()
             .ActivateOnEnter<Supercharge>()
             .ActivateOnEnter<BioArithmeticks>()
