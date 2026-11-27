@@ -113,11 +113,18 @@ class Landing(BossModule module) : Components.RaidwideCast(module, AID.Landing);
 class Ravensflight9(BossModule module) : Components.StandardAOEs(module, AID.Ravensflight9, new AOEShapeRect(40, 10));
 class Ravensflight10(BossModule module) : Components.StandardAOEs(module, AID.Ravensflight10, new AOEShapeRect(20, 10));
 
+class HighPoweredHomingLasers1Stack(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Icon62, AID.HighPoweredHomingLasers1, 6, 5.4f);
+class HomingLasers1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon139, AID.HomingLasers1, 6, 5);
+class MeteorStreamSpread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon224, AID.MeteorStream, 4, 4.1f);
+
 class T05RubyWeaponStates : StateMachineBuilder
 {
     public T05RubyWeaponStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<HighPoweredHomingLasers1Stack>()
+            .ActivateOnEnter<HomingLasers1Spread>()
+            .ActivateOnEnter<MeteorStreamSpread>()
             .ActivateOnEnter<Ravensclaw>()
             .ActivateOnEnter<SpikeOfFlame>()
             .ActivateOnEnter<SpikeOfFlame1>()
