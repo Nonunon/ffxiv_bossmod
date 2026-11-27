@@ -97,6 +97,7 @@ class A34ScathachStates : StateMachineBuilder
     public A34ScathachStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<Nox>()
             .ActivateOnEnter<ThirtyThorns4>()
             .ActivateOnEnter<ThirtySouls>()
             .ActivateOnEnter<ThirtyArrows2>()
@@ -130,7 +131,8 @@ class Shadesmite3(BossModule module) : Components.StandardAOEs(module, AID.Shade
 class Pitfall(BossModule module) : Components.RaidwideCast(module, AID.Pitfall);
 class FullSwing(BossModule module) : Components.RaidwideCast(module, AID.FullSwing);
 
-// TODO: Nox (BMR StandardChasingAOEs) not ported
+// one chase in the 2026-11-01 log: 1 cast + 5 steps of 4.5y about 1.0s apart (BMR had 5.5y and 5 casts)
+class Nox(BossModule module) : Components.StandardChasingAOEs(module, new AOEShapeCircle(10f), AID.NoxAOEFirst, AID.NoxAOERest, 4.5f, 1.0f, 6);
 
 abstract class MarrowDrain(BossModule module, Enum aid) : Components.StandardAOEs(module, aid, new AOEShapeCone(10.44f, 60.Degrees()));
 class MarrowDrain1(BossModule module) : MarrowDrain(module, AID.MarrowDrain1);
