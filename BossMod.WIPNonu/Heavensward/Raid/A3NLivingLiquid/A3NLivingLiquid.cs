@@ -62,11 +62,16 @@ class Sluice2(BossModule module) : Components.StandardAOEs(module, AID.Sluice2, 
 class Cascade(BossModule module) : Components.RaidwideCast(module, AID.Cascade);
 class WashAway(BossModule module) : Components.RaidwideCast(module, AID.WashAway);
 
+class Sluice1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon26, AID.Sluice1, 5, 6.1f);
+// TODO: Icon48 -> Magnetism (cast type 6, range 80): 3/7 marks, 7.3s later, 2 hit, 1 marked at once
+// TODO: Icon49 -> Sluice1 (cast type 2, range 5): 3/7 marks, 1.0s later, 1 hit, 1 marked at once
+
 class A3NLivingLiquidStates : StateMachineBuilder
 {
     public A3NLivingLiquidStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<Sluice1Spread>()
             .ActivateOnEnter<Sluice2>()
             .ActivateOnEnter<Cascade>()
             .ActivateOnEnter<WashAway>();
