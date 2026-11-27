@@ -46,9 +46,19 @@ public enum IconID : uint
     Cacophony = 1, // player
 }
 
-class TheRamsBreath(BossModule module) : Components.StandardAOEs(module, AID.TheRamsBreath, new AOEShapeCone(9.7f, 60.Degrees()));
-class TheDragonsBreath(BossModule module) : Components.StandardAOEs(module, AID.TheDragonsBreath, new AOEShapeCone(9.7f, 60.Degrees()));
-class TheScorpionsSting(BossModule module) : Components.StandardAOEs(module, AID.TheScorpionsSting, new AOEShapeCone(9.7f, 45.Degrees(), 180.Degrees()));
+// each head aims its own way: the casts already carry it in their rotation (dragon's breath starts at his facing +45, ram's at
+// -45, the sting at +180), but the charged instants come from his facing, so those need the head's offset (Nonu saw them drawn
+// straight ahead; dragon's misses 15-17 degrees right of his facing and ram's 17-21 left agree)
+static class Breaths
+{
+    public static readonly AOEShapeCone Cast = new(9.7f, 60.Degrees());
+    public static readonly AOEShapeCone RamInstant = new(9.7f, 60.Degrees(), -45.Degrees());
+    public static readonly AOEShapeCone DragonInstant = new(9.7f, 60.Degrees(), 45.Degrees());
+}
+
+class TheRamsBreath(BossModule module) : Components.StandardAOEs(module, AID.TheRamsBreath, Breaths.Cast);
+class TheDragonsBreath(BossModule module) : Components.StandardAOEs(module, AID.TheDragonsBreath, Breaths.Cast);
+class TheScorpionsSting(BossModule module) : Components.StandardAOEs(module, AID.TheScorpionsSting, new AOEShapeCone(9.7f, 45.Degrees())); // the cast already points behind him
 class TheRamsVoice(BossModule module) : Components.GroupedAOEs(module, [AID.TheRamsVoice, AID.TheRamsVoiceCharged], new AOEShapeCircle(9.7f)); // TODO: confirm the charged one isn't bigger
 class TheDragonsVoice(BossModule module) : Components.GroupedAOEs(module, [AID.TheDragonsVoice, AID.TheDragonsVoiceCharged], new AOEShapeDonut(7, 30));
 class TheRamsKeeper(BossModule module) : Components.GroupedAOEs(module, [AID.TheRamsKeeper, AID.TheRamsKeeperCharged], new AOEShapeCircle(6));
@@ -58,15 +68,15 @@ class IcePatch(BossModule module) : Components.Voidzone(module, 6, (uint)OID.Ice
 // breath of that kind instant, 6-15s later; until it fires his front is drawn for everyone, as a warning only for a tank he faces
 class ChargedBreath(BossModule module) : Components.GenericAOEs(module)
 {
-    private static readonly AOEShapeCone Shape = new(9.7f, 60.Degrees());
     private string _kind = "";
+    private AOEShapeCone? _shape;
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
-        if (_kind.Length > 0)
+        if (_shape != null)
         {
             var tankingIt = actor.InstanceID == Module.PrimaryActor.TargetID && actor.Role == Role.Tank;
-            yield return new(Shape, Module.PrimaryActor.Position, Module.PrimaryActor.Rotation, Risky: !tankingIt);
+            yield return new(_shape, Module.PrimaryActor.Position, Module.PrimaryActor.Rotation, Risky: !tankingIt);
         }
     }
 
@@ -81,15 +91,15 @@ class ChargedBreath(BossModule module) : Components.GenericAOEs(module)
         if (actor != Module.PrimaryActor)
             return;
         if ((SID)status.ID == SID.Gelid)
-            _kind = "Ram's Breath";
+            (_kind, _shape) = ("Ram's Breath", Breaths.RamInstant);
         else if ((SID)status.ID == SID.Static)
-            _kind = "Dragon's Breath";
+            (_kind, _shape) = ("Dragon's Breath", Breaths.DragonInstant);
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         if ((AID)spell.Action.ID is AID.TheRamsBreathInstant or AID.TheDragonsBreathInstant)
-            _kind = "";
+            (_kind, _shape) = ("", null);
     }
 }
 
