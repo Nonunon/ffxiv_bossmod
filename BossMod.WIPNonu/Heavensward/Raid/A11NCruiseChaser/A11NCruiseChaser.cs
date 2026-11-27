@@ -67,11 +67,18 @@ class LeftLaserSword(BossModule module) : Components.StandardAOEs(module, AID.Le
 class SpinCrusher(BossModule module) : Components.StandardAOEs(module, AID.SpinCrusher, new AOEShapeCone(10, 60.Degrees()));
 class SelfDetonate1(BossModule module) : Components.RaidwideCast(module, AID.SelfDetonate1);
 
+class GA100Stack(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Icon87, AID.GA100, 50, 5.5f);
+class SuperHawkBlasterSpread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon90, AID.SuperHawkBlaster, 10, 5.1f);
+// TODO: Icon30 -> SuperHawkBlaster (cast type 2, range 10): 2/2 marks, 5.1s later, 1.5 hit, 1 marked at once
+// TODO: Icon41 -> BlasstyCharge (cast type 4, range 50): 2/2 marks, 4.5s later, 1 hit, 1 marked at once
+
 class A11NCruiseChaserStates : StateMachineBuilder
 {
     public A11NCruiseChaserStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<GA100Stack>()
+            .ActivateOnEnter<SuperHawkBlasterSpread>()
             .ActivateOnEnter<EternalDarkness>()
             .ActivateOnEnter<SelfDetonate>()
             .ActivateOnEnter<Plummet>()
