@@ -37,11 +37,24 @@ public enum AID : uint
 class Heavydoom(BossModule module) : Components.SingleTargetCast(module, AID.Heavydoom);
 class Blitzstrahl(BossModule module) : Components.StandardAOEs(module, AID.Blitzstrahl, 4);
 
+class GordianHardhelmAdds(BossModule module) : Components.Adds(module, (uint)OID.GordianHardhelm);
+class GordianHardmindAdds(BossModule module) : Components.Adds(module, (uint)OID.GordianHardmind);
+class GordianSoldierAdds(BossModule module) : Components.Adds(module, (uint)OID.GordianSoldier);
+class BoomtypeMagitekGobwalkerGVIIAdds(BossModule module) : Components.Adds(module, (uint)OID.BoomtypeMagitekGobwalkerGVII);
+class JagdDollAdds(BossModule module) : Components.Adds(module, (uint)OID.JagdDoll);
+class BombAdds(BossModule module) : Components.Adds(module, (uint)OID.Bomb);
+
 class A2NGobwidowStates : StateMachineBuilder
 {
     public A2NGobwidowStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<GordianHardhelmAdds>()
+            .ActivateOnEnter<GordianHardmindAdds>()
+            .ActivateOnEnter<GordianSoldierAdds>()
+            .ActivateOnEnter<BoomtypeMagitekGobwalkerGVIIAdds>()
+            .ActivateOnEnter<JagdDollAdds>()
+            .ActivateOnEnter<BombAdds>()
             .ActivateOnEnter<Heavydoom>()
             .ActivateOnEnter<Blitzstrahl>();
     }
