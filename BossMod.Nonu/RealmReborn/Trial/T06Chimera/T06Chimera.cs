@@ -15,6 +15,7 @@ public enum AID : uint
     TheRamsBreath = 1102, // Boss->self, 2.0s cast, range 6+R 120-degree cone, heavy
     TheDragonsBreath = 1103, // Boss->self, 2.0s cast, range 6+R 120-degree cone, paralysis
     TheRamsVoice = 1104, // Boss->self, 3.0s cast, range 6+R circle, frostbite
+    TheDragonsVoice = 1105, // Boss->self, 4.5s cast, range 7-30 donut, paralysis outside melee
     TheRamsKeeper = 1106, // Boss->location, 3.0s cast, range 6 circle, leaves an ice patch
     Cacophony = 1107, // Boss->self, no cast, single-target, summons the ice orb
     ChaoticChorus = 1108, // CacophonyIce/CacophonyThunder->self, no cast, range 6 circle
@@ -24,7 +25,7 @@ public enum AID : uint
     TheRamsVoiceCharged = 1285, // Boss->self, 2.5s cast, sheet says range 50+R circle, every hit so far within 9.8
     TheRamsBreathInstant = 1336, // Boss->self, no cast, range 6+R 120-degree cone, 6-15s after a gelid charge
     TheDragonsBreathInstant = 1337, // Boss->self, no cast, range 6+R 120-degree cone, 10-13s after a static charge
-    TheDragonsVoice = 1338, // Boss->self, 2.0s cast, range 7-30 donut, paralysis outside melee
+    TheDragonsVoiceCharged = 1338, // Boss->self, 2.0s cast, range 7-30 donut, the quick one
     TheRamsKeeperCharged = 1339, // Boss->location, 2.5s cast, range 6 circle, leaves an ice patch
     CacophonyThunder = 1340, // Boss->self, no cast, single-target, summons the thunder orb
     TheLionsBreath = 1342, // Boss->self, no cast, range 6+R cone, small frontal auto-cleave
@@ -49,7 +50,7 @@ class TheRamsBreath(BossModule module) : Components.StandardAOEs(module, AID.The
 class TheDragonsBreath(BossModule module) : Components.StandardAOEs(module, AID.TheDragonsBreath, new AOEShapeCone(9.7f, 60.Degrees()));
 class TheScorpionsSting(BossModule module) : Components.StandardAOEs(module, AID.TheScorpionsSting, new AOEShapeCone(9.7f, 45.Degrees(), 180.Degrees()));
 class TheRamsVoice(BossModule module) : Components.GroupedAOEs(module, [AID.TheRamsVoice, AID.TheRamsVoiceCharged], new AOEShapeCircle(9.7f)); // TODO: confirm the charged one isn't bigger
-class TheDragonsVoice(BossModule module) : Components.StandardAOEs(module, AID.TheDragonsVoice, new AOEShapeDonut(7, 30));
+class TheDragonsVoice(BossModule module) : Components.GroupedAOEs(module, [AID.TheDragonsVoice, AID.TheDragonsVoiceCharged], new AOEShapeDonut(7, 30));
 class TheRamsKeeper(BossModule module) : Components.GroupedAOEs(module, [AID.TheRamsKeeper, AID.TheRamsKeeperCharged], new AOEShapeCircle(6));
 class IcePatch(BossModule module) : Components.Voidzone(module, 6, (uint)OID.IcePatch); // TODO: patch size not measured, drawn as the keeper's 6y
 
