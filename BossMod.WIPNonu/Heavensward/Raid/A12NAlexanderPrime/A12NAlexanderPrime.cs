@@ -62,11 +62,17 @@ class MegaHoly(BossModule module) : Components.RaidwideCast(module, AID.MegaHoly
 class GravitationalAnomaly1(BossModule module) : Components.StandardAOEs(module, AID.GravitationalAnomaly1, 8);
 class AlmostHoly(BossModule module) : Components.RaidwideCast(module, AID.AlmostHoly);
 
+class BlazingScourge1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon30, AID.BlazingScourge1, 4, 5.3f);
+class PlaintOfSolidarityStack(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Icon62, AID.PlaintOfSolidarity, 4, 9.1f);
+// TODO: Icon16 -> PlaintOfSolidarity (cast type 2, range 4): 6/32 marks, 9.1s later, 5 hit, 4 marked at once
+
 class A12NAlexanderPrimeStates : StateMachineBuilder
 {
     public A12NAlexanderPrimeStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<BlazingScourge1Spread>()
+            .ActivateOnEnter<PlaintOfSolidarityStack>()
             .ActivateOnEnter<MegaHoly>()
             .ActivateOnEnter<GravitationalAnomaly1>()
             .ActivateOnEnter<AlmostHoly>();
