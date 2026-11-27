@@ -46,4 +46,16 @@ class D081PhantomRayStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 35, NameID = 3428, Incomplete = true)]
-public class D081PhantomRay(ModuleInit init) : BossModule(init, new(121.858f, 45.368f), new ArenaBoundsCircle(19.5f)); // TODO: first shape of BMR's BuildArena; its cut-outs and unions not ported
+// BMR's shape: a 24-gon (as a circle) with the two door walls cut off
+public class D081PhantomRay(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
+{
+    private static readonly WPos ArenaCenter = new(121.858f, 45.368f);
+    private static readonly ArenaBoundsCustom ArenaShape = BuildArena();
+
+    private static ArenaBoundsCustom BuildArena()
+    {
+        var keep = new PolygonClipper().UnionAll(new PolygonClipper.Operand(CurveApprox.Circle(19.5f, 0.05f).Select(d => d + (new WPos(121.858f, 45.368f) - ArenaCenter))));
+        var cuts = new PolygonClipper().UnionAll(new PolygonClipper.Operand(CurveApprox.Rect(new WPos(139.011f, 35.299f) - ArenaCenter, -60.946f.Degrees().ToDirection(), 20.0f, 1.25f)), new PolygonClipper.Operand(CurveApprox.Rect(new WPos(104.832f, 55.061f) - ArenaCenter, -58.455f.Degrees().ToDirection(), 20.0f, 1.25f)));
+        return new(19.5f, new PolygonClipper().Difference(new(keep), new(cuts)));
+    }
+}

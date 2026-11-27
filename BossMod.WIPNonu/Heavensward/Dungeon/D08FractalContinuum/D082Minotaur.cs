@@ -134,8 +134,19 @@ class D082MinotaurStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 35, NameID = 3429, Incomplete = true)]
-public class D082Minotaur(ModuleInit init) : BossModule(init, new(-160.6f, 91.3f), new ArenaBoundsCircle(19.5f)) // TODO: BMR's 24-gon with two door walls cut out, as a plain circle
+// BMR's shape: a 24-gon (as a circle) with the two door walls cut off
+public class D082Minotaur(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
+    private static readonly WPos ArenaCenter = new(-160.632f, 91.323f);
+    private static readonly ArenaBoundsCustom ArenaShape = BuildArena();
+
+    private static ArenaBoundsCustom BuildArena()
+    {
+        var keep = new PolygonClipper().UnionAll(new PolygonClipper.Operand(CurveApprox.Circle(19.5f, 0.05f).Select(d => d + (new WPos(-160.632f, 91.323f) - ArenaCenter))));
+        var cuts = new PolygonClipper().UnionAll(new PolygonClipper.Operand(CurveApprox.Rect(new WPos(-180.138f, 96.181f) - ArenaCenter, -74.089f.Degrees().ToDirection(), 20.0f, 1.25f)), new PolygonClipper.Operand(CurveApprox.Rect(new WPos(-141.271f, 85.777f) - ArenaCenter, -74.205f.Degrees().ToDirection(), 20.0f, 1.25f)));
+        return new(19.5f, new PolygonClipper().Difference(new(keep), new(cuts)));
+    }
+
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
         Arena.Actor(PrimaryActor, ArenaColor.Enemy);
