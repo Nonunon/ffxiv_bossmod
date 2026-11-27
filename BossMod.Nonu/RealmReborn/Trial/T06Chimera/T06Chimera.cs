@@ -170,6 +170,22 @@ class T06ChimeraStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 74, NameID = 2162, Incomplete = true)]
-// open ground on a cape, traced from Nonu's lap along its edge (one corner-cut notch dropped) and capped at 35y around the
-// fight spot so the radar stays readable; the long tongue to the south-west runs on past 140y
-public class T06Chimera(ModuleInit init) : BossModule(init, new(541, -745.6f), new ArenaBoundsCustom(35, new([new RelPolygonWithHoles([new(0.00f, 23.13f), new(1.88f, 21.54f), new(3.82f, 21.67f), new(5.71f, 21.30f), new(6.97f, 19.15f), new(8.43f, 18.07f), new(9.91f, 17.17f), new(11.34f, 16.19f), new(12.73f, 15.18f), new(14.01f, 14.01f), new(15.33f, 12.86f), new(16.70f, 11.69f), new(18.18f, 10.49f), new(20.45f, 9.53f), new(22.21f, 8.08f), new(23.94f, 6.41f), new(17.92f, 0.00f), new(19.91f, -1.74f), new(22.45f, -3.96f), new(25.87f, -6.93f), new(30.83f, -11.22f), new(31.72f, -14.79f), new(30.31f, -17.50f), new(28.67f, -20.08f), new(26.81f, -22.50f), new(24.75f, -24.75f), new(15.39f, -18.34f), new(12.79f, -18.27f), new(11.16f, -19.33f), new(9.89f, -21.21f), new(9.26f, -25.45f), new(7.23f, -26.98f), new(4.22f, -23.92f), new(1.92f, -21.92f), new(0.00f, -20.65f), new(-1.76f, -20.08f), new(-3.69f, -20.90f), new(-5.75f, -21.47f), new(-7.78f, -21.37f), new(-10.00f, -21.43f), new(-12.34f, -21.38f), new(-15.06f, -21.51f), new(-18.27f, -21.78f), new(-21.08f, -21.08f), new(-23.32f, -19.57f), new(-25.14f, -17.60f), new(-27.34f, -15.78f), new(-29.76f, -13.88f), new(-32.33f, -11.77f), new(-33.81f, -9.06f), new(-34.47f, -6.08f), new(-34.87f, -3.05f), new(-35.00f, -0.00f), new(-34.87f, 3.05f), new(-34.47f, 6.08f), new(-33.81f, 9.06f), new(-32.89f, 11.97f), new(-31.72f, 14.79f), new(-30.31f, 17.50f), new(-28.67f, 20.08f), new(-26.81f, 22.50f), new(-24.75f, 24.75f), new(-22.50f, 26.81f), new(-20.08f, 28.67f), new(-17.50f, 30.31f), new(-14.79f, 31.72f), new(-11.97f, 32.89f), new(-9.06f, 33.81f), new(-5.28f, 29.96f), new(-2.10f, 24.02f)])])));
+// open ground on a cape (Nonu's edge lap, a corner run and the fight runs): the outline is the farthest floor anyone reached
+// along each 5-degree ray from the fight spot, capped at 45y (the tongue to the south-west runs past 140y); the climbable rock
+// either side of the north-east crevice (7y above the floor) is cut out, the crevice itself stays in
+public class T06Chimera(ModuleInit init) : BossModule(init, new(541, -745.6f), CapeBounds)
+{
+    private static readonly WDir[] Outline = [new(0.00f, 34.93f), new(2.01f, 23.01f), new(3.91f, 22.18f), new(5.83f, 21.76f), new(7.51f, 20.65f), new(8.51f, 18.24f), new(10.03f, 17.37f), new(11.78f, 16.82f), new(13.20f, 15.73f), new(14.20f, 14.20f), new(15.57f, 13.06f), new(17.03f, 11.92f), new(19.61f, 11.32f), new(21.79f, 10.16f), new(23.48f, 8.55f), new(24.45f, 6.55f), new(39.61f, 6.98f), new(40.06f, 3.51f), new(39.75f, 0.00f), new(38.65f, -3.38f), new(38.40f, -6.77f), new(41.58f, -11.14f), new(41.21f, -15.00f), new(39.78f, -18.55f), new(38.01f, -21.94f), new(34.07f, -23.86f), new(30.56f, -25.65f), new(26.43f, -26.43f), new(22.59f, -26.93f), new(14.82f, -21.16f), new(13.06f, -22.63f), new(11.18f, -23.97f), new(9.05f, -24.85f), new(6.55f, -24.43f), new(4.39f, -24.90f), new(2.09f, -23.93f), new(0.00f, -20.60f), new(-1.87f, -21.43f), new(-3.86f, -21.87f), new(-5.80f, -21.65f), new(-8.08f, -22.21f), new(-10.33f, -22.16f), new(-12.88f, -22.31f), new(-15.99f, -22.84f), new(-19.05f, -22.70f), new(-21.48f, -21.48f), new(-23.50f, -19.72f), new(-25.88f, -18.12f), new(-28.32f, -16.35f), new(-31.02f, -14.47f), new(-34.11f, -12.41f), new(-37.46f, -10.04f), new(-41.62f, -7.34f), new(-44.83f, -3.92f), new(-45.00f, -0.00f), new(-44.83f, 3.92f), new(-44.32f, 7.81f), new(-43.47f, 11.65f), new(-42.29f, 15.39f), new(-40.78f, 19.02f), new(-38.97f, 22.50f), new(-36.86f, 25.81f), new(-34.47f, 28.93f), new(-31.82f, 31.82f), new(-28.93f, 34.47f), new(-25.81f, 36.86f), new(-22.50f, 38.97f), new(-19.02f, 40.78f), new(-15.39f, 42.29f), new(-11.65f, 43.47f), new(-7.81f, 44.32f), new(-3.92f, 44.83f)];
+    private static readonly WDir[] RockWest = [new(0.08f, -20.16f), new(6.85f, -27.20f), new(7.10f, -27.09f), new(8.10f, -26.36f), new(8.89f, -25.59f), new(9.50f, -24.87f)];
+    private static readonly WDir[] RockEast = [new(13.11f, -21.61f), new(20.40f, -20.84f), new(20.30f, -20.73f), new(19.29f, -20.13f), new(18.65f, -19.71f), new(18.30f, -19.54f), new(17.93f, -19.47f), new(16.51f, -19.82f), new(14.70f, -20.86f), new(13.51f, -21.40f)];
+
+    public static readonly ArenaBoundsCustom CapeBounds = BuildBounds();
+
+    private static ArenaBoundsCustom BuildBounds()
+    {
+        var rocks = new PolygonClipper.Operand();
+        rocks.AddContour(RockWest);
+        rocks.AddContour(RockEast);
+        return new(45, new PolygonClipper().Difference(new(Outline), rocks));
+    }
+}
