@@ -38,12 +38,14 @@ class FallingRubble(BossModule module) : Components.StandardAOEs(module, AID.Fal
 // TODO: Icon218 -> GoldenTalons (cast type 1, range 0): 2/9 marks, 5.0s later, 1 hit, 1 marked at once
 // TODO: Icon499 never seen on a player in our logs
 
+class Freefall(BossModule module) : Components.SpreadFromCastTargets(module, AID.Freefall, 8);
+
 class D013OpinicusStates : StateMachineBuilder
 {
     public D013OpinicusStates(BossModule module) : base(module)
     {
-        // TODO: Freefall (8y on a player, hit up to 3) may be a stack
         TrivialPhase()
+            .ActivateOnEnter<Freefall>()
             .ActivateOnEnter<GoldenTalons>()
             .ActivateOnEnter<AlpineDraft>()
             .ActivateOnEnter<WhirlingGaol1>()
