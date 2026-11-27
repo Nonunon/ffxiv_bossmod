@@ -34,11 +34,16 @@ class Aero(BossModule module) : Components.SingleTargetCast(module, AID.Aero);
 
 // TODO: Icon1 -> Ability74Degrees (cast type 1, range 0): 3/3 marks, 4.4s later, 1 hit, 1 marked at once
 
+class DivineMistAdds(BossModule module) : Components.Adds(module, (uint)OID.DivineMist);
+class DivineGaleAdds(BossModule module) : Components.Adds(module, (uint)OID.DivineGale);
+
 class D073WaukkeonStates : StateMachineBuilder
 {
     public D073WaukkeonStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<DivineMistAdds>()
+            .ActivateOnEnter<DivineGaleAdds>()
             .ActivateOnEnter<Water>()
             .ActivateOnEnter<Turbine>()
             .ActivateOnEnter<Aero>();
