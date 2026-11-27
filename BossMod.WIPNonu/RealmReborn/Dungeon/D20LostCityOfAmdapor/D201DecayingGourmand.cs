@@ -33,11 +33,14 @@ public enum TetherID : uint
 class Beatdown(BossModule module) : Components.StandardAOEs(module, AID.Beatdown, new AOEShapeRect(5.85f, 1.5f));
 class HexEye(BossModule module) : Components.StandardAOEs(module, AID.HexEye, 4.8f);
 
+class HecteyesAdds(BossModule module) : Components.Adds(module, (uint)OID.Hecteyes);
+
 class D201DecayingGourmandStates : StateMachineBuilder
 {
     public D201DecayingGourmandStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<HecteyesAdds>()
             .ActivateOnEnter<Beatdown>()
             .ActivateOnEnter<HexEye>();
     }
