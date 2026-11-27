@@ -38,7 +38,7 @@ public enum AID : uint
     Telega = 9630 // BonusAdds->self, no cast, single-target, bonus adds disappear
 }
 
-// TODO: PhantomLight (BMR BaitAwayCast) not ported
+class PhantomLight(BossModule module) : Components.BaitAwayCast(module, AID.PhantomLight, new AOEShapeRect(60f, 4f), endsOnCastEvent: true);
 class FastBoulder(BossModule module) : Components.StandardAOEs(module, AID.FastBoulder, 3f);
 class ChillingDraft(BossModule module) : Components.StandardAOEs(module, AID.ChillingDraft, new AOEShapeCone(40f, 22.5f.Degrees()));
 class AcrocaticsColdSpot(BossModule module) : Components.GroupedAOEs(module, [AID.Acrocatics, AID.ColdSpot], new AOEShapeCircle(6f));
@@ -55,6 +55,7 @@ class VaultBatStates : StateMachineBuilder
     public VaultBatStates(VaultBat module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<PhantomLight>()
             .ActivateOnEnter<FastBoulder>()
             .ActivateOnEnter<ChillingDraft>()
             .ActivateOnEnter<AcrocaticsColdSpot>()

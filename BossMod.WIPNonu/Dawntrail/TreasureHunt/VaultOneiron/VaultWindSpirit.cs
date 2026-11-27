@@ -42,7 +42,7 @@ class Leafcutter(BossModule module) : Components.StandardAOEs(module, AID.Leafcu
 class Entangle(BossModule module) : Components.StandardAOEs(module, AID.Entangle, 4f);
 class StumpGust(BossModule module) : Components.GroupedAOEs(module, [AID.Stump, AID.Gust], new AOEShapeCircle(6f));
 class Whipwind(BossModule module) : Components.StandardAOEs(module, AID.Whipwind, new AOEShapeRect(60f, 20f));
-// TODO: ChangelessWinds (BMR BaitAwayCast) not ported
+class ChangelessWinds(BossModule module) : Components.BaitAwayCast(module, AID.ChangelessWinds, new AOEShapeRect(40f, 4f), endsOnCastEvent: true);
 class WhirlingGaol(BossModule module) : Components.RaidwideCast(module, AID.WhirlingGaol);
 
 class MandragoraAOEs(BossModule module) : Components.GroupedAOEs(module, [AID.PluckAndPrune, AID.TearyTwirl,
@@ -55,6 +55,7 @@ class VaultWindSpiritStates : StateMachineBuilder
     public VaultWindSpiritStates(VaultWindSpirit module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<ChangelessWinds>()
             .ActivateOnEnter<Leafcutter>()
             .ActivateOnEnter<Entangle>()
             .ActivateOnEnter<StumpGust>()

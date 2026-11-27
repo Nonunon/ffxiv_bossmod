@@ -51,9 +51,10 @@ public enum AID : uint
     Telega = 9630 // BonusAdds->self, no cast, single-target, bonus adds disappear
 }
 
-// TODO: Hypnotize (BMR CastGazes) not ported
+class Hypnotize1(BossModule module) : Components.CastGaze(module, AID.Hypnotize1);
+class Hypnotize2(BossModule module) : Components.CastGaze(module, AID.Hypnotize2);
 class LightningStorm(BossModule module) : Components.SpreadFromCastTargets(module, AID.LightningStorm, 6f);
-// TODO: LightningCrossing (BMR GroupedAOEs) not ported
+class LightningCrossing(BossModule module) : Components.GroupedAOEs(module, [AID.LightningCrossing1, AID.LightningCrossing2], new AOEShapeCone(40f, 22.5f.Degrees()), 4);
 class Mandrastorm(BossModule module) : Components.RaidwideCast(module, AID.Mandrastorm);
 class LightningBolt(BossModule module) : Components.StandardAOEs(module, AID.LightningBolt, 6f);
 class Ram(BossModule module) : Components.SingleTargetCast(module, AID.Ram);
@@ -120,6 +121,9 @@ class PaeoniaStates : StateMachineBuilder
     public PaeoniaStates(Paeonia module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<LightningCrossing>()
+            .ActivateOnEnter<Hypnotize1>()
+            .ActivateOnEnter<Hypnotize2>()
             .ActivateOnEnter<LightningStorm>()
             .ActivateOnEnter<Mandrastorm>()
             .ActivateOnEnter<Ram>()

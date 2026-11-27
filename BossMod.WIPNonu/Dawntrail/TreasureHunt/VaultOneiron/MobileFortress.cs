@@ -52,7 +52,7 @@ public enum AID : uint
 
 class AntiPersonnelMissile(BossModule module) : Components.StandardAOEs(module, AID.AntiPersonnelMissile, 6f);
 class SurfaceMissile(BossModule module) : Components.RaidwideCast(module, AID.SurfaceMissile);
-// TODO: Elimination (BMR BaitAwayCast) not ported
+class Elimination(BossModule module) : Components.BaitAwayCast(module, AID.Elimination, new AOEShapeRect(46f, 5f), endsOnCastEvent: true);
 class GuidedMissile(BossModule module) : Components.SpreadFromCastTargets(module, AID.GuidedMissile, 6f);
 
 // TODO: CarpetBomb (BMR GroupedAOEs) not ported
@@ -71,6 +71,7 @@ class MobileFortressStates : StateMachineBuilder
     public MobileFortressStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<Elimination>()
             .ActivateOnEnter<SurfaceMissile>()
             .ActivateOnEnter<AntiPersonnelMissile>()
             .ActivateOnEnter<GuidedMissile>()

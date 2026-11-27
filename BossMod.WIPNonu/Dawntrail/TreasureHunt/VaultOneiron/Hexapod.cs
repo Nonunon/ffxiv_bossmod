@@ -70,7 +70,7 @@ class ShockCircle(BossModule module) : Components.StandardAOEs(module, AID.Shock
 class DiffusionRay(BossModule module) : Components.StandardAOEs(module, AID.DiffusionRay, new AOEShapeCone(30f, 60f.Degrees()));
 class Electroblast(BossModule module) : Components.RaidwideCast(module, AID.Electroblast);
 class ElectricExcess(BossModule module) : Components.StandardAOEs(module, AID.ElectricExcess, 5f);
-// TODO: AntiHeroArtillery (BMR BaitAwayCast) not ported
+class AntiHeroArtillery(BossModule module) : Components.BaitAwayCast(module, AID.AntiHeroArtillery, new AOEShapeCircle(5f), true);
 
 class AccelerationBomb(BossModule module) : Components.StayMove(module, 2.5f)
 {
@@ -107,6 +107,7 @@ class HexapodStates : StateMachineBuilder
     public HexapodStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<AntiHeroArtillery>()
             .ActivateOnEnter<ShockCircle>()
             .ActivateOnEnter<ShockRect>()
             .ActivateOnEnter<DiffusionRay>()

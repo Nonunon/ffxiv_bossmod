@@ -52,11 +52,11 @@ public enum AID : uint
     Telega = 9630 // BonusAdds->self, no cast, single-target, bonus adds disappear
 }
 
-// TODO: Electray (BMR GroupedAOEs) not ported
+class Electray(BossModule module) : Components.GroupedAOEs(module, [AID.Electray1, AID.Electray2], new AOEShapeRect(20f, 5f), 4);
 class TidalThunder(BossModule module) : Components.StandardAOEs(module, AID.TidalThunder, new AOEShapeCone(30f, 15f.Degrees()));
 class Electrowave(BossModule module) : Components.RaidwideCast(module, AID.Electrowave);
 class ElectricVortex(BossModule module) : Components.SpreadFromCastTargets(module, AID.ElectricVortex, 5f);
-// TODO: HypercondensedThunder (BMR BaitAwayCast) not ported
+class HypercondensedThunder(BossModule module) : Components.BaitAwayCast(module, AID.HypercondensedThunder, new AOEShapeCircle(6f), true);
 
 // TODO: HighVoltageElectray (BMR GroupedAOEs) not ported
 
@@ -94,6 +94,8 @@ class SpiritOfThunderStates : StateMachineBuilder
     public SpiritOfThunderStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<HypercondensedThunder>()
+            .ActivateOnEnter<Electray>()
             .ActivateOnEnter<TidalThunder>()
             .ActivateOnEnter<PowerLine>()
             .ActivateOnEnter<Electrowave>()

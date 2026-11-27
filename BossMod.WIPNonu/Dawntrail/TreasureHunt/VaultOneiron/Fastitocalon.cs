@@ -51,7 +51,7 @@ public enum AID : uint
 }
 
 // TODO: UpliftSequence (BMR GroupedAOEs) not ported
-// TODO: Uplift (BMR BaitAwayCast) not ported
+class Uplift(BossModule module) : Components.BaitAwayCast(module, AID.Uplift, new AOEShapeCircle(5f), true);
 class Earthshake(BossModule module) : Components.StandardAOEs(module, AID.Earthshake, 6f);
 class Canyon(BossModule module) : Components.RaidwideCast(module, AID.Canyon);
 
@@ -93,6 +93,7 @@ class FastitocalonStates : StateMachineBuilder
     public FastitocalonStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<Uplift>()
             .ActivateOnEnter<Tremblor>()
             .ActivateOnEnter<Earthshake>()
             .ActivateOnEnter<Canyon>()

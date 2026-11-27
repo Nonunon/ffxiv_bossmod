@@ -53,8 +53,9 @@ public enum AID : uint
 }
 
 class VioletBolt(BossModule module) : Components.StandardAOEs(module, AID.VioletBolt, new AOEShapeCone(70f, 22.5f.Degrees()), 4);
-// TODO: CracklingHowlFulgurousHowl (BMR RaidwideCasts) not ported
-// TODO: Thundercrack (BMR BaitAwayCast) not ported
+class CracklingHowl(BossModule module) : Components.RaidwideCast(module, AID.CracklingHowl);
+class FulgurousHowl(BossModule module) : Components.RaidwideCast(module, AID.FulgurousHowl);
+class Thundercrack(BossModule module) : Components.BaitAwayCast(module, AID.Thundercrack, new AOEShapeCircle(5f), true);
 class LightningBolt(BossModule module) : Components.StandardAOEs(module, AID.LightningBolt, 6f);
 class ShockElectrify(BossModule module) : Components.GenericAOEs(module)
 {
@@ -96,6 +97,9 @@ class GwyddneuStates : StateMachineBuilder
     public GwyddneuStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<Thundercrack>()
+            .ActivateOnEnter<CracklingHowl>()
+            .ActivateOnEnter<FulgurousHowl>()
             .ActivateOnEnter<VioletBolt>()
             .ActivateOnEnter<LightningBolt>()
             .ActivateOnEnter<ShockElectrify>()

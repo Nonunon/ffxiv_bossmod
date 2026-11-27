@@ -32,11 +32,11 @@ public enum AID : uint
     Telega = 9630 // BonusAdds->self, no cast, single-target, bonus adds disappear
 }
 
-// TODO: PreeningPrism (BMR GroupedAOEs) not ported
+class PreeningPrism(BossModule module) : Components.GroupedAOEs(module, [AID.PreeningPrism1, AID.PreeningPrism2], new AOEShapeTriCone(20f, 45f.Degrees()), 4);
 class GlitterboxAOE(BossModule module) : Components.StandardAOEs(module, AID.GlitterboxAOE, 5f);
 class GlitterboxSpread(BossModule module) : Components.SpreadFromCastTargets(module, AID.GlitterboxSpread, 5f);
 class SparklingIntensifies(BossModule module) : Components.RaidwideCast(module, AID.SparklingIntensifies);
-// TODO: TormentingTwinkle (BMR BaitAwayCast) not ported
+class TormentingTwinkle(BossModule module) : Components.BaitAwayCast(module, AID.TormentingTwinkle, new AOEShapeCircle(5f), true);
 
 // TODO: BaskingBeam (BMR GenericAOEs) not ported
 
@@ -45,6 +45,8 @@ class GreatGimmeCatStates : StateMachineBuilder
     public GreatGimmeCatStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<TormentingTwinkle>()
+            .ActivateOnEnter<PreeningPrism>()
             .ActivateOnEnter<GlitterboxAOE>()
             .ActivateOnEnter<GlitterboxSpread>()
             .ActivateOnEnter<SparklingIntensifies>();

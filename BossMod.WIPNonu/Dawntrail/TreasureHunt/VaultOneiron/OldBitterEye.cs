@@ -43,7 +43,7 @@ public enum AID : uint
 
 class TenStoneSwing(BossModule module) : Components.StandardAOEs(module, AID.TenStoneSwing, 11f);
 class LumberingLeap(BossModule module) : Components.StandardAOEs(module, AID.LumberingLeap, 10f);
-// TODO: HundredStoneSmash (BMR BaitAwayCast) not ported
+class HundredStoneSmash(BossModule module) : Components.BaitAwayCast(module, AID.HundredStoneSmash, new AOEShapeRect(65f, 4f), endsOnCastEvent: true);
 class HundredStoneSwipe(BossModule module) : Components.StandardAOEs(module, AID.HundredStoneSwipe, new AOEShapeCone(40f, 30f.Degrees()));
 class HyperchargedGlower(BossModule module) : Components.StandardAOEs(module, AID.HyperchargedGlower, new AOEShapeRect(20f, 3.5f));
 class Glower(BossModule module) : Components.StandardAOEs(module, AID.Glower, new AOEShapeRect(19f, 3.5f));
@@ -64,6 +64,7 @@ class OldBitterEyeStates : StateMachineBuilder
     public OldBitterEyeStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<HundredStoneSmash>()
             .ActivateOnEnter<TenStoneSwing>()
             .ActivateOnEnter<LumberingLeap>()
             .ActivateOnEnter<HundredStoneSwipe>()

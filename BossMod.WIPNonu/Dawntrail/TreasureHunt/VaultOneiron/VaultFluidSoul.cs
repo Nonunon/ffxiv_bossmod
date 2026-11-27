@@ -40,7 +40,7 @@ public enum AID : uint
     Telega = 9630 // BonusAdds->self, no cast, single-target, bonus adds disappear
 }
 
-// TODO: FluidSwing (BMR BaitAwayCast) not ported
+class FluidSwing(BossModule module) : Components.BaitAwayCast(module, AID.FluidSwing, new AOEShapeCone(13f, 45f.Degrees()), endsOnCastEvent: true);
 class Batter(BossModule module) : Components.StandardAOEs(module, AID.Batter, 6f);
 class TwistedPool(BossModule module) : Components.StandardAOEs(module, AID.TwistedPool, new AOEShapeDonut(6f, 40f));
 class BrineBomb(BossModule module) : Components.StandardAOEs(module, AID.BrineBomb, 5f);
@@ -58,6 +58,7 @@ class VaultFluidSoulStates : StateMachineBuilder
     public VaultFluidSoulStates(VaultFluidSoul module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<FluidSwing>()
             .ActivateOnEnter<Batter>()
             .ActivateOnEnter<TwistedPool>()
             .ActivateOnEnter<BrineBomb>()
