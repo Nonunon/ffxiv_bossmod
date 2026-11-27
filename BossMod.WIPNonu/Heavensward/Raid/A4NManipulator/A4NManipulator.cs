@@ -55,6 +55,10 @@ class JudgmentNisi1(BossModule module) : Components.SingleTargetCast(module, AID
 class SeedOfTheSky(BossModule module) : Components.StandardAOEs(module, AID.SeedOfTheSky, 5);
 class MortalRevolution1(BossModule module) : Components.StandardAOEs(module, AID.MortalRevolution1, 10);
 
+// TODO: Icon31 (7 marks) not followed by a known action on the marked player
+// TODO: Icon36 -> PerpetualRay1 (cast type 1, range 0): 1/7 marks, 0.9s later, 1 hit, 1 marked at once
+// TODO: Icon37 -> LaserDiffusion (cast type 2, range 4): 1/7 marks, 2.7s later, 1 hit, 1 marked at once
+
 class A4NManipulatorStates : StateMachineBuilder
 {
     public A4NManipulatorStates(BossModule module) : base(module)
