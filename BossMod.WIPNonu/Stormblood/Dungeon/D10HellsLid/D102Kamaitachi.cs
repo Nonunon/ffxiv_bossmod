@@ -39,11 +39,14 @@ class RollingWinds(BossModule module) : Components.StandardAOEs(module, AID.Roll
 class ReapersGale(BossModule module) : Components.RaidwideCast(module, AID.ReapersGale);
 class ReapersGale1(BossModule module) : Components.RaidwideCast(module, AID.ReapersGale1);
 
+class TsumujiKazeAdds(BossModule module) : Components.Adds(module, (uint)OID.TsumujiKaze);
+
 class D102KamaitachiStates : StateMachineBuilder
 {
     public D102KamaitachiStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<TsumujiKazeAdds>()
             .ActivateOnEnter<Aero>()
             .ActivateOnEnter<ThePatientBlade>()
             .ActivateOnEnter<CirclingWinds>()

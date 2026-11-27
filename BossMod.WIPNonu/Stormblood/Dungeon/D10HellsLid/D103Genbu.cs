@@ -32,11 +32,14 @@ class HellOfWaves(BossModule module) : Components.RaidwideCast(module, AID.HellO
 
 class HellOfWaste1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon43, AID.HellOfWaste1, 8, 3.1f);
 
+class ChelonianGateAdds(BossModule module) : Components.Adds(module, (uint)OID.ChelonianGate);
+
 class D103GenbuStates : StateMachineBuilder
 {
     public D103GenbuStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<ChelonianGateAdds>()
             .ActivateOnEnter<HellOfWaste1Spread>()
             .ActivateOnEnter<HellOfWater>()
             .ActivateOnEnter<HellOfWaves>();
