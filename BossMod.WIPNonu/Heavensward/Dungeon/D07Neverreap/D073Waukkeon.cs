@@ -1,0 +1,47 @@
+namespace BossMod.Heavensward.Dungeon.D07Neverreap.D073Waukkeon;
+
+public enum OID : uint
+{
+    Boss = 0xF83, // R4.375, x1
+    Helper = 0x19A, // R0.500, x38
+    DivineWind = 0xF84, // R1.000, x8
+    DivineMist = 0xF85, // R0.800, x3
+    DivineGale = 0x10DB, // R0.800, x6
+}
+
+public enum AID : uint
+{
+    AutoAttack = 872, // Boss->player, no cast, single-target
+    Water = 971, // DivineMist->player, 1.0s cast, single-target
+    StrongWind = 4113, // Helper->self, no cast, range 4 ???
+    DeepDepression = 4114, // Boss->self, no cast, single-target
+    VacuumWave = 4115, // Helper->self, no cast, range 5 circle
+    Turbine = 4116, // Boss->self, 5.0s cast, range 40 circle
+    FinRays = 4117, // Boss->self, no cast, range 9+R ?-degree cone
+    Ability74Degrees = 4118, // Boss->player, no cast, single-target
+    Overflow = 4119, // Boss->self, no cast, range 40 circle
+    Aero = 5094, // DivineGale->player, 1.0s cast, single-target
+}
+
+public enum IconID : uint
+{
+    Icon1 = 1, // player
+}
+
+class Water(BossModule module) : Components.SingleTargetCast(module, AID.Water);
+class Turbine(BossModule module) : Components.RaidwideCast(module, AID.Turbine);
+class Aero(BossModule module) : Components.SingleTargetCast(module, AID.Aero);
+
+class D073WaukkeonStates : StateMachineBuilder
+{
+    public D073WaukkeonStates(BossModule module) : base(module)
+    {
+        TrivialPhase()
+            .ActivateOnEnter<Water>()
+            .ActivateOnEnter<Turbine>()
+            .ActivateOnEnter<Aero>();
+    }
+}
+
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 33, NameID = 3740, Incomplete = true)]
+public class D073Waukkeon(ModuleInit init) : BossModule(init, new(171.7f, -342.9f), new ArenaBoundsCircle(18)); // TODO: arena from where players stood, not traced
