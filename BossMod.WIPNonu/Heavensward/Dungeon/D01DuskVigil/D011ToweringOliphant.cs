@@ -30,7 +30,7 @@ class Rout(BossModule module) : Components.ChargeAOEs(module, AID.Rout, 5);
 class Rear(BossModule module) : Components.StandardAOEs(module, AID.Rear, 14);
 class PrehistoricTrumpet(BossModule module) : Components.RaidwideCast(module, AID.PrehistoricTrumpet);
 
-// TODO: Icon1 -> RockOfAges (cast type 2, range 5): 6/6 marks, 3.7s later, 1 hit, 1 marked at once
+class RockOfAgesSpread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon1, AID.RockOfAges, 5, 3.7f);
 // TODO: Icon218 -> TrunkTawse (cast type 1, range 0): 1/9 marks, 5.1s later, 1 hit, 1 marked at once
 
 class D011ToweringOliphantStates : StateMachineBuilder
@@ -38,6 +38,7 @@ class D011ToweringOliphantStates : StateMachineBuilder
     public D011ToweringOliphantStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<RockOfAgesSpread>()
             .ActivateOnEnter<TrunkTawse>()
             .ActivateOnEnter<WoolyInspiration>()
             .ActivateOnEnter<Rout>()
