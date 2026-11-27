@@ -37,7 +37,53 @@ class VineProbe(BossModule module) : Components.SingleTargetDelayableCast(module
 
 class BadBreath(BossModule module) : Components.StandardAOEs(module, AID.BadBreath, new AOEShapeCone(15.85f, 60f.Degrees()));
 
-// TODO: MorbolFruit (BMR BossComponent) not ported
+// Eating a Morbol Fruit (interact) clears Burrs; BMR sends players with 3+ stacks. Untested: in both 2026-11 logs nobody ate
+// one, and stacks peaked at Gold Lung 2 and Burrs 4 without a death.
+class MorbolFruit(BossModule module) : BossComponent(module)
+{
+    private static readonly uint[] Fruits = [(uint)OID.MorbolFruit1, (uint)OID.MorbolFruit2, (uint)OID.MorbolFruit3, (uint)OID.MorbolFruit4, (uint)OID.MorbolFruit5, (uint)OID.MorbolFruit6];
+    private BitMask _stacked;
+
+    private Actor? Closest(Actor actor) => Fruits.SelectMany(Module.Enemies).Where(f => f.IsTargetable).MinBy(f => (f.Position - actor.Position).LengthSq());
+
+    public override void OnStatusGain(Actor actor, in ActorStatus status)
+    {
+        if (status.ID == (uint)SID.Burrs && Raid.FindSlot(actor.InstanceID) is var slot && slot >= 0)
+        {
+            if (status.Extra > 2)
+                _stacked.Set(slot);
+            else
+                _stacked.Clear(slot);
+        }
+    }
+
+    public override void OnStatusLose(Actor actor, in ActorStatus status)
+    {
+        if (status.ID == (uint)SID.Burrs && Raid.FindSlot(actor.InstanceID) is var slot && slot >= 0)
+            _stacked.Clear(slot);
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (_stacked[slot] && Closest(actor) != null)
+            hints.Add("Eat a Morbol Fruit to clear Burrs!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (_stacked[slot] && Closest(actor) is var fruit && fruit != null)
+        {
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(fruit.Position, 2, 5));
+            hints.InteractWithTarget = fruit;
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (_stacked[pcSlot] && Closest(pc) is var fruit && fruit != null)
+            Arena.AddCircle(fruit.Position, 1, ArenaColor.Safe);
+    }
+}
 
 class D123MisersMistressStates : StateMachineBuilder
 {
@@ -46,7 +92,8 @@ class D123MisersMistressStates : StateMachineBuilder
         TrivialPhase()
             .ActivateOnEnter<BurrBurrow>()
             .ActivateOnEnter<VineProbe>()
-            .ActivateOnEnter<BadBreath>();
+            .ActivateOnEnter<BadBreath>()
+            .ActivateOnEnter<MorbolFruit>();
     }
 }
 
