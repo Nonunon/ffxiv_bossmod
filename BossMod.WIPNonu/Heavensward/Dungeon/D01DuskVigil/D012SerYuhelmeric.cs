@@ -49,11 +49,16 @@ class DarkBlizzardIII(BossModule module) : Components.StandardAOEs(module, AID.D
 
 // TODO: Icon218 -> Skullsplinter (cast type 1, range 0): 3/9 marks, 5.1s later, 1 hit, 1 marked at once
 
+class FrozenKnightAdds(BossModule module) : Components.Adds(module, (uint)OID.FrozenKnight);
+class FrozenChirurgeon1Adds(BossModule module) : Components.Adds(module, (uint)OID.FrozenChirurgeon1);
+
 class D012SerYuhelmericStates : StateMachineBuilder
 {
     public D012SerYuhelmericStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<FrozenKnightAdds>()
+            .ActivateOnEnter<FrozenChirurgeon1Adds>()
             .ActivateOnEnter<Skullsplinter>()
             .ActivateOnEnter<Tumulus>()
             .ActivateOnEnter<DeathSpiral>()
