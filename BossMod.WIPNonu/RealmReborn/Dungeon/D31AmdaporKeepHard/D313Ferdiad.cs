@@ -34,11 +34,18 @@ class WildCard(BossModule module) : Components.StandardAOEs(module, AID.WildCard
 class JestersReap(BossModule module) : Components.StandardAOEs(module, AID.JestersReap, new AOEShapeCone(14.55f, 60.Degrees()));
 class AbyssalCharge(BossModule module) : Components.StandardAOEs(module, AID.AbyssalCharge, new AOEShapeRect(46, 2));
 
+class WickedJesterAdds(BossModule module) : Components.Adds(module, (uint)OID.WickedJester);
+class SuppurationAdds(BossModule module) : Components.Adds(module, (uint)OID.Suppuration);
+class TroubadourAdds(BossModule module) : Components.Adds(module, (uint)OID.Troubadour);
+
 class D313FerdiadStates : StateMachineBuilder
 {
     public D313FerdiadStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<WickedJesterAdds>()
+            .ActivateOnEnter<SuppurationAdds>()
+            .ActivateOnEnter<TroubadourAdds>()
             .ActivateOnEnter<Blackout>()
             .ActivateOnEnter<WildCard>()
             .ActivateOnEnter<JestersReap>()
