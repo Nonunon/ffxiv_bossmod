@@ -32,11 +32,14 @@ class BothEnds2(BossModule module) : Components.RaidwideCast(module, AID.BothEnd
 class SecondHeaven(BossModule module) : Components.RaidwideCast(module, AID.SecondHeaven);
 class EqualOfHeaven(BossModule module) : Components.StandardAOEs(module, AID.EqualOfHeaven, 4);
 
+class ServantOfTheSageAdds(BossModule module) : Components.Adds(module, (uint)OID.ServantOfTheSage);
+
 class D123QitianDashengStates : StateMachineBuilder
 {
     public D123QitianDashengStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<ServantOfTheSageAdds>()
             .ActivateOnEnter<TheShortEnd>()
             .ActivateOnEnter<BothEnds>()
             .ActivateOnEnter<MountHuaguo>()
