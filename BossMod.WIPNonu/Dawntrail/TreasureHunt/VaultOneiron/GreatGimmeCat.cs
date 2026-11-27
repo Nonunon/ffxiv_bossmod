@@ -38,8 +38,35 @@ class GlitterboxSpread(BossModule module) : Components.SpreadFromCastTargets(mod
 class SparklingIntensifies(BossModule module) : Components.RaidwideCast(module, AID.SparklingIntensifies);
 class TormentingTwinkle(BossModule module) : Components.BaitAwayCast(module, AID.TormentingTwinkle, new AOEShapeCircle(5f), true);
 
-// the cast location is the beam's start, 21y behind the collar (BMR predicts from the collar spawn, 7.7s ahead; this waits for the 3s cast)
-class BaskingBeam(BossModule module) : Components.StandardAOEs(module, AID.BaskingBeam, new AOEShapeRect(42, 2.5f));
+// Each cat collar spawns 7.7s before its beam; the beam starts 21y behind the collar (the cast location) and runs 42y forward.
+// Collars come in sets of 4, so only the next 4 are shown. The 3 hits in our logs stood 2.6-3.9y off the line (players moving).
+class BaskingBeam(BossModule module) : Components.GenericAOEs(module, AID.BaskingBeam)
+{
+    private static readonly AOEShapeRect _shape = new(42, 2.5f);
+    private readonly List<AOEInstance> _aoes = [];
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoes.Take(4);
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if (actor.OID == (uint)OID.CatCollar)
+        {
+            _aoes.Add(new(_shape, actor.Position - actor.Rotation.ToDirection() * 21, actor.Rotation, WorldState.FutureTime(7.7f)));
+            _aoes.SortBy(a => a.Activation);
+        }
+    }
+
+    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            var i = _aoes.FindIndex(a => a.Origin.AlmostEqual(spell.LocXZ, 1));
+            if (i >= 0)
+                _aoes.RemoveAt(i);
+        }
+    }
+}
 
 class GreatGimmeCatStates : StateMachineBuilder
 {
