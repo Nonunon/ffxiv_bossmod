@@ -66,11 +66,41 @@ class BlazingScourge1Spread(BossModule module) : Components.SpreadFromIcon(modul
 class PlaintOfSolidarityStack(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Icon62, AID.PlaintOfSolidarity, 4, 9.1f);
 // TODO: Icon16 -> PlaintOfSolidarity (cast type 2, range 4): 6/32 marks, 9.1s later, 5 hit, 4 marked at once
 
+class CommunionSpread(BossModule module) : Components.UniformStackSpread(module, 0, 4, alwaysShowSpreads: true)
+{
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.Tether54 && WorldState.Actors.Find(tether.Target) is var target && target != null)
+            AddSpread(target, WorldState.FutureTime(5.1f));
+    }
+
+    public override void OnUntethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.Tether54)
+        {
+            var id = tether.Target;
+            Spreads.RemoveAll(sp => sp.Target.InstanceID == id);
+        }
+    }
+
+    public override void Update()
+    {
+        Spreads.RemoveAll(sp => sp.Activation.AddSeconds(1) < WorldState.CurrentTime);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == AID.Communion)
+            Spreads.RemoveAll(sp => spell.Targets.Any(t => t.ID == sp.Target.InstanceID));
+    }
+}
+
 class A12NAlexanderPrimeStates : StateMachineBuilder
 {
     public A12NAlexanderPrimeStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<CommunionSpread>()
             .ActivateOnEnter<BlazingScourge1Spread>()
             .ActivateOnEnter<PlaintOfSolidarityStack>()
             .ActivateOnEnter<MegaHoly>()

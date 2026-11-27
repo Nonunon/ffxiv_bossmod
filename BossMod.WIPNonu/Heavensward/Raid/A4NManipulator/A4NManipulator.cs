@@ -59,11 +59,41 @@ class MortalRevolution1(BossModule module) : Components.StandardAOEs(module, AID
 // TODO: Icon36 -> PerpetualRay1 (cast type 1, range 0): 1/7 marks, 0.9s later, 1 hit, 1 marked at once
 // TODO: Icon37 -> LaserDiffusion (cast type 2, range 4): 1/7 marks, 2.7s later, 1 hit, 1 marked at once
 
+class LaserDiffusionSpread(BossModule module) : Components.UniformStackSpread(module, 0, 4, alwaysShowSpreads: true)
+{
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.Tether17 && WorldState.Actors.Find(tether.Target) is var target && target != null)
+            AddSpread(target, WorldState.FutureTime(5.3f));
+    }
+
+    public override void OnUntethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.Tether17)
+        {
+            var id = tether.Target;
+            Spreads.RemoveAll(sp => sp.Target.InstanceID == id);
+        }
+    }
+
+    public override void Update()
+    {
+        Spreads.RemoveAll(sp => sp.Activation.AddSeconds(1) < WorldState.CurrentTime);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == AID.LaserDiffusion)
+            Spreads.RemoveAll(sp => spell.Targets.Any(t => t.ID == sp.Target.InstanceID));
+    }
+}
+
 class A4NManipulatorStates : StateMachineBuilder
 {
     public A4NManipulatorStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<LaserDiffusionSpread>()
             .ActivateOnEnter<JudgmentNisi>()
             .ActivateOnEnter<JudgmentNisi1>()
             .ActivateOnEnter<SeedOfTheSky>()
