@@ -1,4 +1,4 @@
-namespace BossMod.RealmReborn.Trial.T12ShivaH;
+namespace BossMod.RealmReborn.Trial.T17ShivaH;
 
 public enum OID : uint
 {
@@ -233,9 +233,9 @@ class Icebrand(BossModule module) : Components.Cleave(module, AID.Icebrand, new 
     }
 }
 
-class T12ShivaHStates : StateMachineBuilder
+class T17ShivaHStates : StateMachineBuilder
 {
-    public T12ShivaHStates(BossModule module) : base(module)
+    public T17ShivaHStates(BossModule module) : base(module)
     {
         TrivialPhase()
             .ActivateOnEnter<Hailstorm>()
@@ -253,4 +253,4 @@ class T12ShivaHStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 79, NameID = 2994)]
-public class T12ShivaH(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(22));
+public class T17ShivaH(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(22));
