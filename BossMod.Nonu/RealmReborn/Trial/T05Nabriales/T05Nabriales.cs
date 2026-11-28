@@ -1,4 +1,4 @@
-namespace BossMod.RealmReborn.Trial.T13Nabriales;
+namespace BossMod.RealmReborn.Trial.T05Nabriales;
 
 public enum OID : uint
 {
@@ -220,9 +220,9 @@ class MeteorRoom(BossModule module) : BossComponent(module)
     }
 }
 
-class T13NabrialesStates : StateMachineBuilder
+class T05NabrialesStates : StateMachineBuilder
 {
-    public T13NabrialesStates(BossModule module) : base(module)
+    public T05NabrialesStates(BossModule module) : base(module)
     {
         // the boss despawns for the vortex and comes back (same instance) in the meteor room, so only death ends the fight
         SimplePhase(0, id => SimpleState(id, 10000, "Enrage"), "Fight")
@@ -241,4 +241,4 @@ class T13NabrialesStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 84, NameID = 3287)]
-public class T13Nabriales(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(27));
+public class T05Nabriales(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(27));
