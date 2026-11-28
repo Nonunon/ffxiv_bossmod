@@ -1,4 +1,4 @@
-namespace BossMod.RealmReborn.Trial.T14UrthsFount;
+namespace BossMod.RealmReborn.Trial.T18UrthsFount;
 
 public enum OID : uint
 {
@@ -130,9 +130,9 @@ class GungnirVisual(BossModule module) : Components.CastCounter(module, AID.Gung
 class GungnirDrops(BossModule module) : Components.CastCounter(module, AID.Gungnir);
 class GagnrathLines(BossModule module) : Components.CastCounter(module, AID.Gagnrath);
 
-class T14UrthsFountStates : StateMachineBuilder
+class T18UrthsFountStates : StateMachineBuilder
 {
-    public T14UrthsFountStates(BossModule module) : base(module)
+    public T18UrthsFountStates(BossModule module) : base(module)
     {
         // crossing 95%, 80% and 60% each fires a valknut as soon as his current cast ends (0-2.2s), then a new fixed loop starts from
         // its top, faster each time: 12 actions ~6.4s apart, 14 actions ~5.4s apart, then hall of lead, einherjar and a 200s loop
@@ -359,4 +359,4 @@ class T14UrthsFountStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 82, NameID = 887)]
-public class T14UrthsFount(ModuleInit init) : BossModule(init, new(623, 79.24f), new ArenaBoundsCircle(20));
+public class T18UrthsFount(ModuleInit init) : BossModule(init, new(623, 79.24f), new ArenaBoundsCircle(20));
