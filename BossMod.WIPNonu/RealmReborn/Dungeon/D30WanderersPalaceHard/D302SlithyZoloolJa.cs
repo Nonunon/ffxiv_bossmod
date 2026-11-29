@@ -50,7 +50,12 @@ class Totems(BossModule module) : Components.GenericAOEs(module)
         return oid;
     }
 
-    private bool IsFury(Actor totem) => _effect.TryGetValue(Colour(totem), out var e) && e == AID.GripOfFury;
+    // learned from any grip (a player's or the boss's); with three colours known and none of them Damage Up, the fourth is it
+    private bool IsFury(Actor totem)
+    {
+        var c = Colour(totem);
+        return c != 0 && (_effect.TryGetValue(c, out var e) ? e == AID.GripOfFury : _effect.Count == 3 && !_effect.ContainsValue(AID.GripOfFury));
+    }
     private IEnumerable<Actor> Live => _totems.Where(t => !t.IsDestroyed);
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Live.Where(t => !IsFury(t)).Select(t => new AOEInstance(_shape, t.Position));
@@ -65,7 +70,8 @@ class Totems(BossModule module) : Components.GenericAOEs(module)
     public override void AddGlobalHints(GlobalHints hints)
     {
         if (Live.Any(IsFury))
-            hints.Add("Green ring totem: Damage Up, free to take");    }
+            hints.Add("Green ring totem: Damage Up, free to take");
+    }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
