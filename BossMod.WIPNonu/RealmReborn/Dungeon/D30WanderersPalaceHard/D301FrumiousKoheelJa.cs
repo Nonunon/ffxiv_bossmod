@@ -41,6 +41,7 @@ class D301FrumiousKoheelJaStates : StateMachineBuilder
 public class D301FrumiousKoheelJa(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // vnavmesh floor (inflated 0.5y), the square room, closed at the north and south corridors
-    private static readonly WPos ArenaCenter = new(125, 108);
-    private static readonly ArenaBoundsCustom ArenaShape = new(29, new([new RelPolygonWithHoles([new(-5.61f, 19.75f), new(-19.75f, 19.75f), new(-19.75f, -19.75f), new(-9.7f, -19.75f), new(9.6f, -19.75f), new(19.75f, -19.75f), new(19.75f, 19.75f), new(9.19f, 19.75f), new(8.66f, 18.69f), new(7.66f, 18.53f), new(6.46f, 19.75f), new(5.61f, 19.75f)])]));
+    // outline hand-edited in Arena Workbench (2026-11-29), 9 points
+    private static readonly WPos ArenaCenter = new(125f, 108f);
+    private static readonly ArenaBoundsCustom ArenaShape = new(29, new([new RelPolygonWithHoles([new(-5.61f, 19.75f), new(-19.75f, 19.75f), new(-19.75f, -19.75f), new(-9.7f, -19.75f), new(9.6f, -19.75f), new(19.75f, -19.75f), new(19.75f, 19.75f), new(9.19f, 19.75f), new(5.61f, 19.75f)])]));
 }
