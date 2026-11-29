@@ -76,4 +76,9 @@ class D283VicegerentToTheWardenStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 26, NameID = 3075, Incomplete = true)]
-public class D283VicegerentToTheWarden(ModuleInit init) : BossModule(init, new(114.35f, 0.1f), new ArenaBoundsRect(20.45f, 19.9f)); // vnavmesh floor (inflated 0.5y), x 93.9-134.8, z -19.8-20, west side closed
+public class D283VicegerentToTheWarden(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
+{
+    // vnavmesh floor (inflated 0.5y), the square room (x 93.9-134.8, z -19.8-20), closed at the west side
+    private static readonly WPos ArenaCenter = new(114.35f, 0.1f);
+    private static readonly ArenaBoundsCustom ArenaShape = new(29, new([new RelPolygonWithHoles([new(-20.45f, -19.9f), new(20.45f, -19.9f), new(20.45f, 19.9f), new(-20.45f, 19.9f)])]));
+}
