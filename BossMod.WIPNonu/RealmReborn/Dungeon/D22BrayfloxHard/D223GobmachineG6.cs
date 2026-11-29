@@ -65,7 +65,10 @@ class FlameThrower(BossModule module) : Components.GenericAOEs(module, AID.Flame
     }
 }
 
-// bombs land 4.5s after Carpet Bomb and burst ~14.8s after landing; hitting them knocks them away, so they're drawn where they are
+// bombs land 4.5s after Carpet Bomb and burst ~14.8s after landing (12y). A hit knocks one away from the hitter and its blast
+// goes with it, so they're drawn where they are. The usual play (Nonu) is to push them out to the edge, not kill them (a killed
+// one doesn't burst, 21 of 36 in the 14:07 run, but that's slow at level): an AoE from the middle clears most. The AI stays in
+// the middle and hits only bombs still near it; ones already out at the edge are left alone.
 class Bombs(BossModule module) : Components.GenericAOEs(module, AID.Burst)
 {
     private static readonly AOEShapeCircle _shape = new(12);
@@ -95,17 +98,15 @@ class Bombs(BossModule module) : Components.GenericAOEs(module, AID.Burst)
 
     public override void AddGlobalHints(GlobalHints hints)
     {
-        if (_bombs.Count > 0)
-            hints.Add("Bombs: stay in the middle and hit them outward (AoEs move several)");
+        if (_bombs.Any(b => !b.bomb.IsDead && !b.bomb.IsDestroyed))
+            hints.Add("Bombs: from the middle, hit them out to the edge (an AoE moves several)");
     }
 
-    // a hit knocks a bomb away from whoever hit it, so from the middle every hit sends it outward: bombs still near the middle
-    // are worth hitting (nearest first), ones already out at the edge are left alone
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         base.AddAIHints(slot, actor, assignment, hints);
         foreach (var e in hints.PotentialTargets.Where(e => e.Actor.OID == (uint)OID.Bomb))
-            e.Priority = (e.Actor.Position - Arena.Center).LengthSq() < 13 * 13 ? 1 : AIHints.Enemy.PriorityPointless;
+            e.Priority = (e.Actor.Position - Arena.Center).LengthSq() < 13 * 13 ? 2 : AIHints.Enemy.PriorityPointless;
     }
 }
 
@@ -131,15 +132,15 @@ class GiantBomb(BossModule module) : Components.Adds(module, (uint)OID.GiantBomb
 }
 
 // While untargetable it runs around a ring 14.3-16y from the middle (R4, every Hit and Run victim stood 16-19.6y out): the
-// ring is drawn and players stay in the middle. After the Giant Bomb it also stops at the edge for ~4s and then dashes straight
-// across through the middle (N-S, E-W in the 2026-11-29 MCH run), so a stop at the edge draws its line across.
+// ring is drawn and players stay in the middle. After the Giant Bomb it also dashes straight through the middle three times: it
+// stops at the edge, plays 0C0E and sets off 3.2s later (2026-11-29 MCH runs, all six dashes), then runs the ring again. While a
+// dash is coming only its 34x9 line is drawn, so the middle off the line is the place to be.
 class Intermission(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly AOEShapeDonut _ring = new(10, 40);
     private static readonly AOEShapeRect _dash = new(34, 4.5f);
-    private bool _giantBomb; // the dashes only come after it (it also stops to throw bombs before that)
-    private WPos _stopPos;
-    private DateTime _stoppedSince;
+    private bool _giantBomb;
+    private (WPos from, Angle dir, DateTime at)? _nextDash;
 
     private bool Charging => !Module.PrimaryActor.IsTargetable && !Module.PrimaryActor.IsDead && Module.PrimaryActor.InCombat;
 
@@ -147,19 +148,23 @@ class Intermission(BossModule module) : Components.GenericAOEs(module)
     {
         if (!Charging)
             yield break;
-        yield return new(_ring, Arena.Center);
-        var boss = Module.PrimaryActor;
-        if (_giantBomb && _stoppedSince != default && _stoppedSince.AddSeconds(0.5f) <= WorldState.CurrentTime && (boss.Position - Arena.Center).LengthSq() > 144)
-            yield return new(_dash, boss.Position, Angle.FromDirection(Arena.Center - boss.Position), _stoppedSince.AddSeconds(4));
+        if (_nextDash is var (from, dir, at))
+            yield return new(_dash, from, dir, at);
+        else
+            yield return new(_ring, Arena.Center);
+    }
+
+    public override void OnActorPlayActionTimelineEvent(Actor actor, ushort id)
+    {
+        if (actor == Module.PrimaryActor && id == 0x0C0E && _giantBomb)
+            _nextDash = (actor.Position, Angle.FromDirection(Arena.Center - actor.Position), WorldState.FutureTime(3.2f));
     }
 
     public override void Update()
     {
-        var pos = Module.PrimaryActor.Position;
-        if (!Charging || _stoppedSince != default && (pos - _stopPos).LengthSq() > 1)
-            _stoppedSince = default;
-        if (_stoppedSince == default && Charging)
-            (_stoppedSince, _stopPos) = (WorldState.CurrentTime, pos);
+        // the dash takes ~1.5s to cross
+        if (_nextDash is var (_, _, at) && at.AddSeconds(1.5f) < WorldState.CurrentTime)
+            _nextDash = null;
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -171,7 +176,7 @@ class Intermission(BossModule module) : Components.GenericAOEs(module)
     public override void AddGlobalHints(GlobalHints hints)
     {
         if (Charging)
-            hints.Add("Gobmachine is charging around the edge: stay in the middle");
+            hints.Add(_nextDash != null ? "Gobmachine dashes through the middle: get off its line" : "Gobmachine is charging around the edge: stay in the middle");
     }
 }
 
