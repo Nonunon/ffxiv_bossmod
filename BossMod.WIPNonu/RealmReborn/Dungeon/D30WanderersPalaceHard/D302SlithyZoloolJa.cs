@@ -20,6 +20,11 @@ public enum AID : uint
     GripOfFerrum = 3225, // Totem->player, no cast, Heavy (14)
 }
 
+public enum SID : uint
+{
+    DamageUp = 61, // from Grip of Fury
+}
+
 class Firespit(BossModule module) : Components.SingleTargetCast(module, AID.Firespit);
 class Toad(BossModule module) : Components.CastHint(module, AID.Toad, "Toad on someone");
 class StandardRetrieval(BossModule module) : Components.CastHint(module, AID.StandardRetrieval, "Unclaimed totems go back to the boss");
@@ -65,6 +70,17 @@ class Totems(BossModule module) : Components.GenericAOEs(module)
         base.AddHints(slot, actor, hints);
         if (actor.Role == Role.Tank && Live.Any(t => IsFury(t) && t.Position.InCircle(Module.PrimaryActor.Position, Radius + 2)))
             hints.Add("Keep the boss off the Damage Up totem");
+    }
+
+    // Damage Up goes to a DPS in a party, to anyone when alone (Nonu); a player who already has it leaves the next one alone
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        var taker = actor.Role is Role.Melee or Role.Ranged || !Raid.WithoutSlot().Any(p => p.Role is Role.Melee or Role.Ranged);
+        if (!taker || actor.FindStatus(SID.DamageUp) != null)
+            return;
+        foreach (var t in Live.Where(IsFury))
+            hints.GoalZones.Add(AIHints.GoalProximity(t.Position, 30, 5));
     }
 
     public override void AddGlobalHints(GlobalHints hints)
