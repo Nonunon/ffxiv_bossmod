@@ -21,7 +21,7 @@ public enum AID : uint
     GliderRam = 1929, // IlluminatiGlider->self, no cast, range 2 circle
     CermetDrill = 1939, // Boss->self, no cast, range 6+R width 5 rect, at the tank
     DrillCannons = 1940, // Boss->self, 2.0s cast, range 30+R width 5 rect
-    Oversurge = 2177, // Boss->self, 5.0s cast, range 1+R circle, sets off puddles it touches
+    Oversurge = 2177, // Boss->self, 5.0s cast, range 1+R circle (doesn't set off the puddles)
 }
 
 public enum IconID : uint
@@ -36,14 +36,17 @@ class Gliders(BossModule module) : Components.Adds(module, (uint)OID.IlluminatiG
 
 // The Soldier keeps throwing ceruleum barrels; each leaves a puddle. Fire sets them off: in the 2026-11-29 run a Glider's Bomb
 // Toss landed 9.7y from one puddle and four puddles exploded 0.85s later (8y each), a chain whose neighbours were 12.6-15y
-// apart, including one only 4.6s old; puddles 22y+ away and one 0.7s old stayed. Oversurge (on the boss) should do the same,
-// so the tank keeps the boss off the puddles. Drawn: the chain an Oversurge or Bomb Toss cast would set off (reach 8y past the
-// blast, 16y between puddles, puddles older than 2s), from one explosion seen.
+// apart, including one only 4.6s old; puddles 22y+ away and one 0.7s old stayed. The second MCH run (2026-11-29 14:07) had five
+// more explosions and every one fits: a Bomb Toss landing within 14y (6y blast + 8y) of a puddle at least ~2s old, spreading to
+// puddles within 16y; tosses with nothing in reach set off nothing. Oversurge never set one off (Nonu, and the logs). Drawn: the
+// chain a Bomb Toss cast will set off; the other puddles get a faint 8y outline so people can keep off them (only the AI's
+// zones come from the chain, since the puddles themselves are harmless).
 class Ceruleum(BossModule module) : Components.GenericAOEs(module, AID.CeruleumExplosion)
 {
     private static readonly AOEShapeCircle _shape = new(8);
     private readonly List<(Actor puddle, DateTime spawn)> _puddles = [];
-    private readonly List<(Actor caster, float radius)> _igniters = [];
+    private readonly List<Actor> _igniters = [];
+    private const float Blast = 6;
 
     private IEnumerable<Actor> Ready => _puddles.Where(p => !p.puddle.IsDestroyed && p.spawn.AddSeconds(2) <= WorldState.CurrentTime).Select(p => p.puddle);
 
@@ -52,12 +55,12 @@ class Ceruleum(BossModule module) : Components.GenericAOEs(module, AID.CeruleumE
         var ready = Ready.ToList();
         var hit = new HashSet<Actor>();
         var activation = DateTime.MaxValue;
-        foreach (var (c, r) in _igniters)
+        foreach (var c in _igniters)
         {
             if (c.CastInfo == null)
                 continue;
             var at = c.CastInfo.LocXZ;
-            foreach (var p in ready.Where(p => p.Position.InCircle(at, r + 8)))
+            foreach (var p in ready.Where(p => p.Position.InCircle(at, Blast + 8)))
                 hit.Add(p);
             activation = activation < Module.CastFinishAt(c.CastInfo, 1) ? activation : Module.CastFinishAt(c.CastInfo, 1);
         }
@@ -79,16 +82,14 @@ class Ceruleum(BossModule module) : Components.GenericAOEs(module, AID.CeruleumE
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
-        if ((AID)spell.Action.ID == AID.Oversurge)
-            _igniters.Add((caster, 4.5f));
-        else if ((AID)spell.Action.ID == AID.BombToss)
-            _igniters.Add((caster, 6));
+        if ((AID)spell.Action.ID == AID.BombToss)
+            _igniters.Add(caster);
     }
 
     public override void OnCastFinished(Actor caster, ActorCastInfo spell)
     {
-        if ((AID)spell.Action.ID is AID.Oversurge or AID.BombToss)
-            _igniters.RemoveAll(i => i.caster == caster);
+        if ((AID)spell.Action.ID == AID.BombToss)
+            _igniters.Remove(caster);
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -100,11 +101,11 @@ class Ceruleum(BossModule module) : Components.GenericAOEs(module, AID.CeruleumE
         }
     }
 
-    public override void AddHints(int slot, Actor actor, TextHints hints)
+    public override void DrawArenaBackground(int pcSlot, Actor pc)
     {
-        base.AddHints(slot, actor, hints);
-        if (actor.Role == Role.Tank && Ready.Any(p => p.Position.InCircle(Module.PrimaryActor.Position, 8)))
-            hints.Add("Pull the boss off the ceruleum puddles", false);
+        base.DrawArenaBackground(pcSlot, pc);
+        foreach (var p in _puddles.Where(p => !p.puddle.IsDestroyed))
+            Arena.AddCircle(p.puddle.Position, 8, ArenaColor.Object);
     }
 }
 
