@@ -66,6 +66,7 @@ class D221IlluminatiCommanderStates : StateMachineBuilder
 public class D221IlluminatiCommander(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // vnavmesh floor (inflated 0.5y), the long room, closed at the north and south corridors
-    private static readonly WPos ArenaCenter = new(114, -25.3f);
-    private static readonly ArenaBoundsCustom ArenaShape = new(24, new([new RelPolygonWithHoles([new(-6.25f, 19.88f), new(-6.25f, 18.74f), new(-13.43f, 10.82f), new(-15.74f, 4.91f), new(-15.97f, 2.12f), new(-16.53f, 1.85f), new(-15.49f, -10.38f), new(-9.25f, -19.59f), new(-9.25f, -20.24f), new(4.25f, -20.4f), new(5.54f, -19.11f), new(9.13f, -16.54f), new(10.04f, -14.95f), new(10.94f, -14.95f), new(13.7f, -12.47f), new(14.47f, -9.37f), new(15.74f, -6.59f), new(16.5f, -0.98f), new(16.24f, 8.51f), new(14.42f, 10.33f), new(13.35f, 11.93f), new(11.75f, 12.83f), new(11.75f, 13.75f), new(8.69f, 17.06f), new(7.49f, 20.39f)])]));
+    // outline hand-edited in Arena Workbench (2026-11-29), 24 points
+    private static readonly WPos ArenaCenter = new(114f, -26f);
+    private static readonly ArenaBoundsCustom ArenaShape = new(23, new([new RelPolygonWithHoles([new(-6.25f, 19.44f), new(-13.43f, 11.52f), new(-15.74f, 5.61f), new(-15.97f, 2.82f), new(-16.53f, 2.55f), new(-15.49f, -9.68f), new(-9.25f, -18.89f), new(-9.25f, -19.54f), new(4.25f, -19.7f), new(5.54f, -18.41f), new(9.13f, -15.84f), new(10.04f, -14.25f), new(10.94f, -14.25f), new(13.7f, -11.77f), new(14.47f, -8.67f), new(15.74f, -5.89f), new(16.5f, -0.28f), new(16.24f, 9.21f), new(14.42f, 11.03f), new(13.35f, 12.63f), new(11.75f, 13.53f), new(11.75f, 14.45f), new(8.69f, 17.76f), new(7.98f, 19.73f)])]));
 }
