@@ -35,14 +35,26 @@ class DesertStorm(BossModule module) : Components.StandardAOEs(module, AID.Deser
 class SandSphere(BossModule module) : Components.Voidzone(module, 9, (uint)OID.SandSphere);
 // a whirlpool spawns under a player (one, then two at a time) and Six Fulms Under keeps stacking out to ~11y (gains at 10.8y, gone past 12y)
 class Whirlpool(BossModule module) : Components.Voidzone(module, 11, (uint)OID.Whirlpool);
-// the marked player gets a Sand Sphere where they stand: take it to the edge, away from the party
-class DustToDust(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.DustToDust, AID.DustToDust, 9, 2.5f);
+// the marked player gets a Sand Sphere near them: take it to the edge, away from the party. If the boss breaks first the hit never
+// comes (2026-11-29 MCH run), so the spread also drops 1.5s after it was due.
+class DustToDust(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.DustToDust, AID.DustToDust, 9, 2.5f)
+{
+    public override void Update()
+    {
+        Spreads.RemoveAll(s => s.Activation.AddSeconds(1.5f) < WorldState.CurrentTime);
+    }
+}
+
+// instant frontal at the tank, every ~11-13s from ~1.5s into each phase: hits stood within 13 degrees of its facing, players
+// 62 degrees off were never hit (both 2026-11-29 runs); drawn as 90 degrees
+class Sandblast(BossModule module) : Components.Cleave(module, AID.Sandblast, new AOEShapeCone(10, 45.Degrees()));
 class RuinsCrawler(BossModule module) : Components.Adds(module, (uint)OID.RuinsCrawler, 1);
 
 // One of the three parts holds the core (a red orb): killing it breaks the boss and brings Ruins Crawlers; three breaks, then the
 // body alone. Killing another part does nothing much (the Arm gave the boss Damage Down). The core isn't on any status; the boss
-// plays an animation as each phase starts, 0E65 the two times the Head had it and 0E66 the time the Tail did (2026-11-29 run).
-// The Arm's is a guess: anything else is taken as the Arm.
+// plays an animation as each phase starts: 0E64 Arm, 0E65 Head, 0E66 Tail (2026-11-29: Head x2 and Tail in the WAR run, Arm x2 and
+// Head in the MCH run, each time the part named broke the boss). Only the core part is attacked; the body and the others are
+// left alone until the last phase.
 class Core(BossModule module) : BossComponent(module)
 {
     private uint _coreOID;
@@ -52,9 +64,10 @@ class Core(BossModule module) : BossComponent(module)
         if (actor == Module.PrimaryActor)
             _coreOID = id switch
             {
+                0x0E64 => (uint)OID.ArmOfTheAdjudicator,
                 0x0E65 => (uint)OID.HeadOfTheAdjudicator,
                 0x0E66 => (uint)OID.TailOfTheAdjudicator,
-                _ => (uint)OID.ArmOfTheAdjudicator
+                _ => _coreOID
             };
     }
 
@@ -100,16 +113,15 @@ class D281DamagedAdjudicatorStates : StateMachineBuilder
             .ActivateOnEnter<SandSphere>()
             .ActivateOnEnter<Whirlpool>()
             .ActivateOnEnter<DustToDust>()
+            .ActivateOnEnter<Sandblast>()
             .Raw.Update = () => module.PrimaryActor.IsDestroyed;
     }
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 26, NameID = 3065, Incomplete = true)]
-public class D281DamagedAdjudicator(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
+public class D281DamagedAdjudicator(ModuleInit init) : BossModule(init, new(-44.6f, -0.5f), new ArenaBoundsCircle(19.8f))
 {
-    // vnavmesh floor (inflated 0.5y), the round room, closed at the northeast and east corridors
-    private static readonly WPos ArenaCenter = new(-44.8f, -0.6f);
-    private static readonly ArenaBoundsCustom ArenaShape = new(23, new([new RelPolygonWithHoles([new(19.48f, 4.13f), new(17.75f, 9.57f), new(15.43f, 12.94f), new(11.32f, 16.53f), new(4.93f, 19.34f), new(-0.98f, 19.85f), new(-6.11f, 18.83f), new(-9.95f, 17.03f), new(-12.52f, 15.23f), new(-15.1f, 12.66f), new(-18.43f, 6.77f), new(-19.45f, 0.63f), new(-19.19f, -4.01f), new(-16.63f, -10.41f), new(-12.79f, -15.02f), new(-9.44f, -17.34f), new(-5.09f, -19.13f), new(-0.48f, -19.9f), new(3.65f, -19.64f), new(6.39f, -18.65f), new(7.73f, -18.65f), new(10f, -19.33f), new(15.8f, -12.08f), new(17.23f, -10.42f), new(18.7f, -6.99f)])]));
+    // Nonu's Workbench outline (2026-11-29) is a circle to within 0.2y
 
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
