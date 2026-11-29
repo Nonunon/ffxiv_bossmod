@@ -24,24 +24,65 @@ class Firespit(BossModule module) : Components.SingleTargetCast(module, AID.Fire
 class Toad(BossModule module) : Components.CastHint(module, AID.Toad, "Toad on someone");
 class StandardRetrieval(BossModule module) : Components.CastHint(module, AID.StandardRetrieval, "Unclaimed totems go back to the boss");
 
-// Totems give Damage Up, Fire Resistance Down, Toad or Heavy to the first player within ~4y (hits at 0.1-4.0y in the 2026-11-29
-// run); the wiki says the colours change every run, so which is which isn't known ahead. Everyone keeps off them; Fire
-// Resistance Down stacks matter most (the boss keeps casting Fire at random players).
+// Totems give Damage Up, Fire Resistance Down, Toad or Heavy to the first player (or the boss) within ~4y (hits at 0.1-4.0y).
+// Each totem is a helper plus an EventObj 1E9640-1E9643 at the same spot (the colour). Which colour gives which effect changes
+// every run (WAR run: 40 Fire, 41 Ferrum, 42 Fury, 43 Fens; MCH run: 40 Fens, 41 Fire, 42 Ferrum, 43 Fury) but holds for the
+// whole run, 35 grips checked. So the first grip of each colour teaches it: after that Damage Up totems are free to take and the
+// tank keeps the boss off them (he took Damage Up from one three times); every other totem, and any colour not seen yet, is kept off.
 // (helpers of the same OID exist outside the totem waves, so only ones appearing within 3s of a Sacred Standard cast count)
 class Totems(BossModule module) : Components.GenericAOEs(module)
 {
-    private static readonly AOEShapeCircle _shape = new(4.5f);
+    private const float Radius = 4.5f;
+    private static readonly AOEShapeCircle _shape = new(Radius);
     private readonly List<Actor> _totems = [];
+    private readonly Dictionary<Actor, uint> _colour = [];
+    private readonly Dictionary<uint, AID> _effect = [];
     private DateTime _planted;
 
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _totems.Where(t => !t.IsDestroyed).Select(t => new AOEInstance(_shape, t.Position));
+    private uint Colour(Actor totem)
+    {
+        if (!_colour.TryGetValue(totem, out var oid))
+        {
+            oid = WorldState.Actors.FirstOrDefault(a => a.OID is >= 0x1E9640 and <= 0x1E9643 && a.Position.InCircle(totem.Position, 0.5f))?.OID ?? 0;
+            if (oid != 0)
+                _colour[totem] = oid;
+        }
+        return oid;
+    }
+
+    private bool IsFury(Actor totem) => _effect.TryGetValue(Colour(totem), out var e) && e == AID.GripOfFury;
+    private IEnumerable<Actor> Live => _totems.Where(t => !t.IsDestroyed);
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Live.Where(t => !IsFury(t)).Select(t => new AOEInstance(_shape, t.Position));
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        base.AddHints(slot, actor, hints);
+        if (actor.Role == Role.Tank && Live.Any(t => IsFury(t) && t.Position.InCircle(Module.PrimaryActor.Position, Radius + 2)))
+            hints.Add("Keep the boss off the Damage Up totem");
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (Live.Any(IsFury))
+            hints.Add("Green ring totem: Damage Up, free to take");    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        foreach (var t in Live.Where(IsFury))
+            Arena.AddCircle(t.Position, Radius, ArenaColor.Safe);
+    }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         if ((AID)spell.Action.ID == AID.SacredStandard)
             _planted = WorldState.CurrentTime;
         else if ((AID)spell.Action.ID is AID.GripOfFury or AID.GripOfFire or AID.GripOfFens or AID.GripOfFerrum)
+        {
+            if (Colour(caster) is var c && c != 0)
+                _effect[c] = (AID)spell.Action.ID;
             _totems.Remove(caster);
+        }
     }
 
     public override void OnActorCreated(Actor actor)
@@ -53,6 +94,7 @@ class Totems(BossModule module) : Components.GenericAOEs(module)
     public override void OnActorDestroyed(Actor actor)
     {
         _totems.Remove(actor);
+        _colour.Remove(actor);
     }
 }
 
@@ -72,6 +114,7 @@ class D302SlithyZoloolJaStates : StateMachineBuilder
 public class D302SlithyZoloolJa(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // vnavmesh floor (inflated 0.5y), the square room, closed at the north gap and the south corridor
-    private static readonly WPos ArenaCenter = new(43.1f, -231.6f);
-    private static readonly ArenaBoundsCustom ArenaShape = new(27, new([new RelPolygonWithHoles([new(-6.3f, 20.35f), new(-14.9f, 20.35f), new(-14.63f, 17.67f), new(-15.27f, 17.41f), new(-16.37f, 18.24f), new(-19.08f, 15.87f), new(-17.85f, 14.64f), new(-17.85f, 14.04f), new(-19.85f, 13.79f), new(-19.85f, 8.42f), new(-18.03f, 8.16f), new(-17.9f, 7.23f), new(-19.85f, 6.74f), new(-19.85f, 0.35f), new(-18.12f, 0.35f), new(-17.81f, -0.1f), new(-16.68f, -5.79f), new(-19.41f, -6.54f), new(-18.89f, -9.86f), new(-19.85f, -10.34f), new(-19.85f, -14.59f), new(-17.85f, -14.84f), new(-17.85f, -15.19f), new(-19.06f, -16.4f), new(-16.49f, -18.97f), new(-14.41f, -18.27f), new(-14.23f, -18.85f), new(-12.5f, -19.09f), new(-12.24f, -20.15f), new(-8.96f, -20.15f), new(-8.46f, -18.15f), new(-7.74f, -18.15f), new(-7.24f, -20.15f), new(-3.74f, -20.15f), new(-3.49f, -19.4f), new(-2.48f, -19.4f), new(3.26f, -19.4f), new(3.51f, -20.4f), new(7.09f, -20.4f), new(7.35f, -18.33f), new(8.25f, -18.2f), new(8.75f, -20.42f), new(14.09f, -20.13f), new(14.34f, -18.15f), new(14.73f, -18.15f), new(16.65f, -19.69f), new(16.65f, -18.1f), new(17.6f, -17.15f), new(19.19f, -17.15f), new(17.65f, -15.22f), new(17.65f, -14.85f), new(19.9f, -14.6f), new(19.9f, -9.21f), new(17.83f, -8.94f), new(17.7f, -8.04f), new(19.9f, -7.55f), new(19.9f, -1.21f), new(17.82f, -0.94f), new(17.72f, 0.13f), new(19.9f, 0.41f), new(19.9f, 6.75f), new(17.7f, 7.24f), new(17.83f, 8.14f), new(19.9f, 8.41f), new(19.9f, 13.8f), new(17.65f, 14.05f), new(17.65f, 14.42f), new(19.19f, 16.35f), new(17.63f, 16.35f), new(16.04f, 18.2f), new(14.49f, 17.54f), new(14.16f, 18.85f), new(14.54f, 20.35f), new(6.1f, 20.35f)])]));
+    // outline hand-edited in Arena Workbench (2026-11-29), 77 points
+    private static readonly WPos ArenaCenter = new(43.1f, -231.8f);
+    private static readonly ArenaBoundsCustom ArenaShape = new(27, new([new RelPolygonWithHoles([new(-6.3f, 20.55f), new(-14.9f, 20.55f), new(-14.63f, 17.87f), new(-15.27f, 17.61f), new(-16.37f, 18.44f), new(-19.08f, 16.07f), new(-17.85f, 14.84f), new(-17.85f, 14.24f), new(-19.85f, 13.99f), new(-19.85f, 8.62f), new(-18.03f, 8.36f), new(-17.9f, 7.43f), new(-19.85f, 6.94f), new(-19.85f, 0.55f), new(-18.12f, 0.55f), new(-17.81f, 0.1f), new(-16.68f, -5.59f), new(-19.41f, -6.34f), new(-18.89f, -9.66f), new(-19.85f, -10.14f), new(-19.85f, -14.39f), new(-17.85f, -14.64f), new(-17.85f, -14.99f), new(-19.06f, -16.2f), new(-16.49f, -18.77f), new(-14.41f, -18.07f), new(-14.23f, -18.65f), new(-12.5f, -18.89f), new(-12.24f, -19.95f), new(-8.96f, -19.95f), new(-8.46f, -17.95f), new(-7.74f, -17.95f), new(-7.24f, -19.95f), new(-3.74f, -19.95f), new(-3.49f, -19.2f), new(-2.48f, -19.2f), new(-2.1f, -20.49f), new(1.9f, -20.49f), new(2.28f, -19.2f), new(3.26f, -19.2f), new(3.51f, -20.2f), new(7.09f, -20.2f), new(7.35f, -18.13f), new(8.25f, -18f), new(8.75f, -20.22f), new(14.09f, -19.93f), new(14.34f, -17.95f), new(14.73f, -17.95f), new(16.65f, -19.49f), new(16.65f, -17.9f), new(17.6f, -16.95f), new(19.19f, -16.95f), new(17.65f, -15.02f), new(17.65f, -14.65f), new(19.9f, -14.4f), new(19.9f, -9.01f), new(17.83f, -8.74f), new(17.7f, -7.84f), new(19.9f, -7.35f), new(19.9f, -1.01f), new(17.82f, -0.74f), new(17.72f, 0.33f), new(19.9f, 0.61f), new(19.9f, 6.95f), new(17.7f, 7.44f), new(17.83f, 8.34f), new(19.9f, 8.61f), new(19.9f, 14f), new(17.65f, 14.25f), new(17.65f, 14.62f), new(19.19f, 16.55f), new(17.63f, 16.55f), new(16.04f, 18.4f), new(14.49f, 17.74f), new(14.16f, 19.05f), new(14.54f, 20.55f), new(6.1f, 20.55f)])]));
 }
