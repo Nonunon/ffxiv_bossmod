@@ -7,7 +7,7 @@ public enum OID : uint
     IlluminatiSniper = 0xAED, // R0.700, add each intermission, tethers a player
     IlluminatiSoldier = 0xAB4, // R0.700, add each intermission
     Bomb = 0xAEE, // R0.400, 18 per Carpet Bomb, burst ~14.8s after landing
-    GiantBomb = 0xAEF, // R1.600, x1, after the third intermission
+    GiantBomb = 0xAEF, // R1.600, x1, after the third intermission, Big Burst 19.9s after landing
 }
 
 public enum AID : uint
@@ -21,13 +21,49 @@ public enum AID : uint
     Burst = 1935, // Bomb->self, 1.0s cast, range 12 circle
     SniperShot = 2190, // IlluminatiSniper->player, no cast, single-target
     SoldierAttack = 1920, // IlluminatiSoldier->player, no cast, single-target
-    Bombardment = 2140, // Helper->location, 2.5s cast, range 5 circle (the wiki gives it to this boss; this run had none)
+    BigBurst = 1936, // GiantBomb->self, no cast, range 50 circle, if it isn't killed in time
+    Bombardment = 1932, // Boss->location, 2.5s cast, range 5 circle, 6.4s after each Flame Thrower
 }
 
-// both its auto-attack (a 10y line) and Flame Thrower (a 12y cone) hit in front of it, and the auto lands every ~3s
-// (four players hit by one in the 2026-11-29 run): always drawn as the cone
-class Frontal(BossModule module) : Components.Cleave(module, AID.Attack, new AOEShapeCone(12, 60.Degrees()));
+// its auto-attack is a 10y line in front of it every ~3s (four players hit by one in the 2026-11-29 WAR run): always drawn
+class Frontal(BossModule module) : Components.Cleave(module, AID.Attack, new AOEShapeRect(10, 2.5f));
 class Bombardment(BossModule module) : Components.StandardAOEs(module, AID.Bombardment, 5);
+
+// Flame Thrower (no cast, 12y 120-degree cone at its target) came 11.1s after it became targetable and then every 15.4s in all
+// three phases of the 2026-11-29 MCH run (12s after the pull in the WAR run): drawn from 3s before it's due
+class FlameThrower(BossModule module) : Components.GenericAOEs(module, AID.FlameThrower)
+{
+    private static readonly AOEShapeCone _shape = new(12, 60.Degrees());
+    private DateTime _next;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        var boss = Module.PrimaryActor;
+        if (_next != default && boss.IsTargetable && _next <= WorldState.FutureTime(3))
+            yield return new(_shape, boss.Position, boss.Rotation, _next);
+    }
+
+    public override void OnTargetable(Actor actor)
+    {
+        if (actor == Module.PrimaryActor)
+            _next = actor.IsTargetable ? WorldState.FutureTime(11.1f) : default;
+    }
+
+    public override void Update()
+    {
+        if (_next == default && NumCasts == 0 && Module.PrimaryActor.IsTargetable && Module.PrimaryActor.InCombat)
+            _next = WorldState.FutureTime(11.1f);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            _next = WorldState.FutureTime(15.4f);
+        }
+    }
+}
 
 // bombs land 4.5s after Carpet Bomb and burst ~14.8s after landing; hitting them knocks them away, so they're drawn where they are
 class Bombs(BossModule module) : Components.GenericAOEs(module, AID.Burst)
@@ -60,28 +96,82 @@ class Bombs(BossModule module) : Components.GenericAOEs(module, AID.Burst)
     public override void AddGlobalHints(GlobalHints hints)
     {
         if (_bombs.Count > 0)
-            hints.Add("Bombs: hit them away from the middle before they burst");
+            hints.Add("Bombs: stay in the middle and hit them outward (AoEs move several)");
+    }
+
+    // a hit knocks a bomb away from whoever hit it, so from the middle every hit sends it outward: bombs still near the middle
+    // are worth hitting (nearest first), ones already out at the edge are left alone
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        foreach (var e in hints.PotentialTargets.Where(e => e.Actor.OID == (uint)OID.Bomb))
+            e.Priority = (e.Actor.Position - Arena.Center).LengthSq() < 13 * 13 ? 1 : AIHints.Enemy.PriorityPointless;
     }
 }
 
 class Sniper(BossModule module) : Snipers(module, (uint)OID.IlluminatiSniper);
 class Soldier(BossModule module) : Components.Adds(module, (uint)OID.IlluminatiSoldier, 1);
 
+// left alone it blows up 19.9s after landing (Big Burst, 10.5k to everyone in the 2026-11-29 MCH run)
 class GiantBomb(BossModule module) : Components.Adds(module, (uint)OID.GiantBomb, 3)
 {
+    private DateTime _burst;
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if (actor.OID == ObjectID)
+            _burst = WorldState.FutureTime(19.9f);
+    }
+
     public override void AddGlobalHints(GlobalHints hints)
     {
         if (ActiveActors.Any())
-            hints.Add("Kill the Giant Bomb!");
+            hints.Add($"Kill the Giant Bomb! It blows up in {Math.Max(0, (_burst - WorldState.CurrentTime).TotalSeconds):f0}s");
     }
 }
 
-class Intermission(BossModule module) : BossComponent(module)
+// While untargetable it runs around a ring 14.3-16y from the middle (R4, every Hit and Run victim stood 16-19.6y out): the
+// ring is drawn and players stay in the middle. After the Giant Bomb it also stops at the edge for ~4s and then dashes straight
+// across through the middle (N-S, E-W in the 2026-11-29 MCH run), so a stop at the edge draws its line across.
+class Intermission(BossModule module) : Components.GenericAOEs(module)
 {
+    private static readonly AOEShapeDonut _ring = new(10, 40);
+    private static readonly AOEShapeRect _dash = new(34, 4.5f);
+    private bool _giantBomb; // the dashes only come after it (it also stops to throw bombs before that)
+    private WPos _stopPos;
+    private DateTime _stoppedSince;
+
+    private bool Charging => !Module.PrimaryActor.IsTargetable && !Module.PrimaryActor.IsDead && Module.PrimaryActor.InCombat;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (!Charging)
+            yield break;
+        yield return new(_ring, Arena.Center);
+        var boss = Module.PrimaryActor;
+        if (_giantBomb && _stoppedSince != default && _stoppedSince.AddSeconds(0.5f) <= WorldState.CurrentTime && (boss.Position - Arena.Center).LengthSq() > 144)
+            yield return new(_dash, boss.Position, Angle.FromDirection(Arena.Center - boss.Position), _stoppedSince.AddSeconds(4));
+    }
+
+    public override void Update()
+    {
+        var pos = Module.PrimaryActor.Position;
+        if (!Charging || _stoppedSince != default && (pos - _stopPos).LengthSq() > 1)
+            _stoppedSince = default;
+        if (_stoppedSince == default && Charging)
+            (_stoppedSince, _stopPos) = (WorldState.CurrentTime, pos);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == AID.GiantBomb)
+            _giantBomb = true;
+    }
+
     public override void AddGlobalHints(GlobalHints hints)
     {
-        if (!Module.PrimaryActor.IsTargetable && !Module.PrimaryActor.IsDead)
-            hints.Add("Gobmachine is charging around: keep out of its way");
+        if (Charging)
+            hints.Add("Gobmachine is charging around the edge: stay in the middle");
     }
 }
 
@@ -91,6 +181,7 @@ class D223GobmachineG6States : StateMachineBuilder
     {
         TrivialPhase()
             .ActivateOnEnter<Frontal>()
+            .ActivateOnEnter<FlameThrower>()
             .ActivateOnEnter<Bombardment>()
             .ActivateOnEnter<Bombs>()
             .ActivateOnEnter<Sniper>()
@@ -104,6 +195,7 @@ class D223GobmachineG6States : StateMachineBuilder
 public class D223GobmachineG6(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // vnavmesh floor (inflated 0.5y), the round room, closed at the west corridor
-    private static readonly WPos ArenaCenter = new(-28.2f, -238.4f);
-    private static readonly ArenaBoundsCustom ArenaShape = new(22, new([new RelPolygonWithHoles([new(-19.73f, -2.96f), new(-18.77f, -7.04f), new(-16.72f, -10.37f), new(-13.39f, -15.24f), new(-7.73f, -18.07f), new(-4.12f, -19.1f), new(-1.61f, -19.1f), new(-1.36f, -19.6f), new(1.14f, -19.6f), new(3.4f, -19.88f), new(4.98f, -18.03f), new(10.16f, -16.56f), new(12.78f, -14.73f), new(15.88f, -11.62f), new(18.94f, -2.96f), new(19.71f, 3.97f), new(18.62f, 6.7f), new(16.34f, 8.71f), new(13.06f, 13.25f), new(8.2f, 17.09f), new(5.29f, 18.15f), new(3.97f, 18.15f), new(3.51f, 18.83f), new(-0.55f, 19.92f), new(-9.53f, 17.61f), new(-12.44f, 15.23f), new(-13.96f, 12.42f), new(-18.76f, 7.4f)])]));
+    // outline hand-edited in Arena Workbench (2026-11-29), 25 points
+    private static readonly WPos ArenaCenter = new(-28.2f, -238f);
+    private static readonly ArenaBoundsCustom ArenaShape = new(22, new([new RelPolygonWithHoles([new(-19.73f, -3.36f), new(-18.77f, -7.44f), new(-16.72f, -10.77f), new(-13.39f, -15.64f), new(-7.73f, -18.47f), new(-4.12f, -19.5f), new(-1.61f, -19.5f), new(4.98f, -18.43f), new(10.16f, -16.96f), new(12.78f, -15.13f), new(15.88f, -12.02f), new(18.94f, -3.36f), new(19.71f, 3.57f), new(18.62f, 6.3f), new(16.34f, 8.31f), new(13.06f, 12.85f), new(8.2f, 16.69f), new(5.29f, 17.75f), new(3.97f, 17.75f), new(3.51f, 18.43f), new(-0.55f, 19.52f), new(-9.53f, 17.21f), new(-12.44f, 14.83f), new(-13.96f, 12.02f), new(-18.76f, 7f)])]));
 }
