@@ -3,6 +3,8 @@ namespace BossMod.RealmReborn.Dungeon.D18CopperbellHard.D182Gogmagolem;
 public enum OID : uint
 {
     Boss = 0x94D, // R2.200, x1
+    Biggy = 0x94E, // R0.600, x1, spawns dead where Gogmagolem died, gets up ~8s later and must be killed before the room unseals
+    ImprovedBlastingDevice = 0xA65, // R1.500, x1, spawns with Biggy, who smashes it
     BlastingCap = 0x94F, // R0.600, x4
     KindlingSprite = 0x951, // R0.800, x6
     WaymakerBomb = 0xA7B, // R0.500, x1
@@ -65,25 +67,53 @@ class WaymakerBomb(BossModule module) : Components.GenericAOEs(module, AID.Burst
 
 class KindlingSpriteAdds(BossModule module) : Components.Adds(module, (uint)OID.KindlingSprite);
 
+// When Gogmagolem dies, Biggy (the goblin who rode it) appears on the spot, dead. About 8s later he gets up, smashes the Improved
+// Blasting Device and fights until killed; the room stays sealed until then (2026-11-27 run: up 466.6, dead 471.6).
+class Biggy(BossModule module) : Components.Adds(module, (uint)OID.Biggy, 1);
+
 class D182GogmagolemStates : StateMachineBuilder
 {
     public D182GogmagolemStates(BossModule module) : base(module)
     {
         TrivialPhase()
             .ActivateOnEnter<KindlingSpriteAdds>()
+            .ActivateOnEnter<Biggy>()
             .ActivateOnEnter<WaymakerBomb>()
             .ActivateOnEnter<Plaincracker>()
             .ActivateOnEnter<EarthenHeart>()
-            .ActivateOnEnter<SelfDestruct>();
+            .ActivateOnEnter<SelfDestruct>()
+            .Raw.Update = () => module.PrimaryActor.IsDeadOrDestroyed && ((D182Gogmagolem)module).BiggyDone;
     }
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 18, NameID = 2285, Incomplete = true)]
 public class D182Gogmagolem(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
+    // Biggy is the second half of the fight: done once he has stood up and died, or if he never shows within 15s of the boss's death
+    private bool _biggyUp;
+    private DateTime _bossDied;
+    public bool BiggyDone { get; private set; }
+
+    protected override void UpdateModule()
+    {
+        if (!PrimaryActor.IsDeadOrDestroyed)
+            return;
+        if (_bossDied == default)
+            _bossDied = WorldState.CurrentTime;
+        var biggy = Enemies(OID.Biggy).FirstOrDefault();
+        if (biggy != null && biggy.IsTargetable && !biggy.IsDead)
+            _biggyUp = true;
+        BiggyDone = _biggyUp ? biggy == null || biggy.IsDead : (WorldState.CurrentTime - _bossDied).TotalSeconds > 15;
+    }
+
+    protected override void DrawEnemies(int pcSlot, Actor pc)
+    {
+        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.Biggy), ArenaColor.Enemy);
+    }
+
     // vnavmesh floor, closed at the west and north corridors (the east hook and south lobe are closed alcoves)
-    private static readonly WPos ArenaCenter = new(30f, 112.1f);
-    private static readonly WDir[] Floor = [new(4.73f, -35.53f), new(8.89f, -34.42f), new(8.79f, -34.13f), new(9.24f, -33.24f), new(9.52f, -30.16f), new(8.75f, -29.39f), new(8.75f, -27.92f), new(9.5f, -25.42f), new(9.5f, -23.96f), new(10.64f, -21.68f), new(9.63f, -21f), new(9.04f, -19.82f), new(9.4f, -18.93f), new(11.14f, -17.77f), new(10.27f, -16.04f), new(11.44f, -11.62f), new(14.73f, -8.85f), new(15.3f, -3.86f), new(19.6f, -4.12f), new(20.5f, -1.43f), new(20.5f, 0.01f), new(19.75f, 0.25f), new(19.75f, 3.44f), new(21.5f, 5.19f), new(21.5f, 7.4f), new(15.6f, 7.4f), new(18.25f, 5.62f), new(18.25f, 4.6f), new(17.55f, 3.9f), new(16.68f, 3.9f), new(15.5f, 4.88f), new(15.5f, 5.9f), new(13.42f, 5.9f), new(12.69f, 6.43f), new(12.42f, 7.54f), new(11.75f, 7.75f), new(11.75f, 8.36f), new(10.79f, 9.3f), new(11.05f, 10.59f), new(9.5f, 11.88f), new(9.5f, 12.36f), new(10.78f, 13.13f), new(10.25f, 18.82f), new(11.22f, 21.4f), new(9.45f, 21.4f), new(8.41f, 22.44f), new(7.01f, 22.16f), new(3.28f, 23.16f), new(-0.38f, 22.6f), new(-1.44f, 19.41f), new(-3.39f, 17.46f), new(-2.2f, 15.67f), new(-1.83f, 14.35f), new(-3.99f, 12.84f), new(-6.49f, 11.93f), new(-7.32f, 12.26f), new(-7.7f, 13.75f), new(-9.67f, 12.27f), new(-8.25f, 10.01f), new(-8.29f, 9.43f), new(-8.64f, 9.55f), new(-9.23f, 10.74f), new(-14.1f, 9.45f), new(-15.54f, 11.25f), new(-16.36f, 10.01f), new(-17.94f, 9.11f), new(-22.75f, 7.78f), new(-22.75f, 6.31f), new(-24.06f, 4.57f), new(-25.3f, 4.15f), new(-29.9f, 4.39f), new(-32.66f, 5.4f), new(-33.93f, 5.4f), new(-34.95f, 5.75f), new(-35.89f, 4.34f), new(-36.56f, 4.79f), new(-36.93f, 2.23f), new(-37.09f, -0.53f), new(-35.81f, -0.85f), new(-35.14f, -0.85f), new(-32.4f, -2.6f), new(-30.25f, -2.6f), new(-30.25f, -1.7f), new(-29.14f, -1.4f), new(-27.96f, -2.6f), new(-26.5f, -2.6f), new(-26.5f, -2.85f), new(-25.32f, -2.85f), new(-24.04f, -3.27f), new(-23f, -4.52f), new(-23f, -8f), new(-21.73f, -6.1f), new(-20.64f, -6.1f), new(-15.54f, -9.25f), new(-15.81f, -10.58f), new(-15.05f, -11.08f), new(-15.32f, -12.38f), new(-14.18f, -12.94f), new(-13.45f, -15.87f), new(-11.46f, -17.61f), new(-11.2f, -19.5f), new(-9.04f, -20.04f), new(-7.78f, -21.82f), new(-2.18f, -22.57f), new(1.41f, -24.73f), new(2.01f, -25.53f), new(2.24f, -27.85f), new(2.05f, -29.01f), new(1.5f, -29.29f), new(1.5f, -32.81f), new(1.26f, -36.03f)];
-    private static readonly (WDir A, WDir B, WDir Out)[] Exits = [(new(-21.4f, -12.1f), new(-21.4f, 9.9f), new(-1f, 0f)), (new(-2f, -23.1f), new(14f, -23.1f), new(0f, -1f))];
-    private static readonly ArenaBoundsCustom ArenaShape = NavArena.Build(27, Floor, Exits, new(-2.1f, -1.2f));
+    // outline hand-edited in Arena Workbench (2026-11-29), 82 points
+    private static readonly WPos ArenaCenter = new(28.7f, 111.9f);
+    private static readonly ArenaBoundsCustom ArenaShape = new(27, new([new RelPolygonWithHoles([new(11.25f, -22.85f), new(11.94f, -21.48f), new(10.93f, -20.8f), new(10.34f, -19.62f), new(10.7f, -18.73f), new(12.44f, -17.57f), new(11.57f, -15.84f), new(12.74f, -11.42f), new(16.03f, -8.65f), new(16.6f, -3.66f), new(20.9f, -3.92f), new(21.8f, -1.23f), new(21.8f, 0.21f), new(21.05f, 0.45f), new(21.05f, 3.64f), new(22.8f, 5.39f), new(22.8f, 7.6f), new(16.9f, 7.6f), new(19.55f, 5.82f), new(19.55f, 4.8f), new(18.85f, 4.1f), new(17.98f, 4.1f), new(16.8f, 5.08f), new(16.8f, 6.1f), new(14.72f, 6.1f), new(13.99f, 6.63f), new(13.72f, 7.74f), new(13.05f, 7.95f), new(13.05f, 8.56f), new(12.09f, 9.5f), new(12.35f, 10.79f), new(10.8f, 12.08f), new(10.8f, 12.56f), new(12.08f, 13.33f), new(11.55f, 19.02f), new(12.52f, 21.6f), new(10.75f, 21.6f), new(9.71f, 22.64f), new(8.31f, 22.36f), new(4.58f, 23.36f), new(0.92f, 22.8f), new(-0.14f, 19.61f), new(-2.09f, 17.66f), new(-0.9f, 15.87f), new(-0.53f, 14.55f), new(-2.69f, 13.04f), new(-5.19f, 12.13f), new(-6.02f, 12.46f), new(-6.4f, 13.95f), new(-8.37f, 12.47f), new(-6.95f, 10.21f), new(-6.99f, 9.63f), new(-7.34f, 9.75f), new(-7.93f, 10.94f), new(-12.8f, 9.65f), new(-14.24f, 11.45f), new(-15.06f, 10.21f), new(-16.64f, 9.31f), new(-20.05f, 8.37f), new(-21.45f, 7.98f), new(-21.76f, 6.1f), new(-22.76f, 4.77f), new(-22.74f, -3.07f), new(-22.32f, -3.58f), new(-21.7f, -4.32f), new(-21.7f, -5.89f), new(-20.05f, -5.9f), new(-19.34f, -5.9f), new(-14.24f, -9.05f), new(-14.51f, -10.38f), new(-13.75f, -10.88f), new(-14.02f, -12.18f), new(-12.88f, -12.74f), new(-12.15f, -15.67f), new(-10.16f, -17.41f), new(-9.9f, -19.3f), new(-7.74f, -19.84f), new(-6.48f, -21.62f), new(-0.88f, -22.37f), new(-0.08f, -22.85f), new(0.68f, -23.31f), new(11.04f, -23.27f)])]));
 }
