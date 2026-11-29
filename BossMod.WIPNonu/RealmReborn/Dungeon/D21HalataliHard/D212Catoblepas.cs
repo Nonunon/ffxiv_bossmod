@@ -28,13 +28,10 @@ public enum AID : uint
     BestialRoar = 2105, // Boss->self, no cast, range 50+R circle
 }
 
-// Demon Eye is beaten by touching a Shadowy Orb (interact, 1s) for Gloam, which makes the gaze harmless; looking away is the
-// fallback. In Nonu's run (2026-11-27) the monk and paladin touched an orb during the 7.7s cast and were fine, the machinist and
-// white mage were petrified. Used orbs go untargetable and came back about 30s later.
-class DemonEye(BossModule module) : Components.CastGaze(module, AID.DemonEye)
-{
-    public override IEnumerable<Eye> ActiveEyes(int slot, Actor actor) => actor.FindStatus(SID.Gloam) != null ? [] : base.ActiveEyes(slot, actor);
-}
+// Demon Eye is only beaten by touching a Shadowy Orb (interact, 1s) for Gloam; looking away does nothing (Nonu, in game). In
+// Nonu's run (2026-11-27) the monk and paladin touched an orb during the 7.7s cast and were fine, the machinist and white mage
+// were petrified. Used orbs go untargetable and came back about 30s later.
+class DemonEye(BossModule module) : Components.CastHint(module, AID.DemonEye, "Demon Eye: touch a Shadowy Orb, looking away won't help");
 
 class ShadowyOrb(BossModule module) : BossComponent(module)
 {
@@ -58,10 +55,14 @@ class ShadowyOrb(BossModule module) : BossComponent(module)
         }
     }
 
+    // all usable orbs drawn during the cast, the nearest one green
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        if (ShouldTouch(pc) && Closest(pc) is var orb && orb != null)
-            Arena.AddCircle(orb.Position, 1, ArenaColor.Safe);
+        if (!ShouldTouch(pc))
+            return;
+        var closest = Closest(pc);
+        foreach (var orb in _orbs.SelectMany(o => Module.Enemies(o)).Where(o => o.IsTargetable))
+            Arena.AddCircle(orb.Position, 1, orb == closest ? ArenaColor.Safe : ArenaColor.Object);
     }
 }
 
