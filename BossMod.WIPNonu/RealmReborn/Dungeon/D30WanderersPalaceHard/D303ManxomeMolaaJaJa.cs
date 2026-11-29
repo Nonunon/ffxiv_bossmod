@@ -31,16 +31,30 @@ public enum SID : uint
 
 class RotGas(BossModule module) : Components.StandardAOEs(module, AID.RotGas, 8.16f);
 class TyrannicBlare(BossModule module) : Components.StandardAOEs(module, AID.TyrannicBlare, new AOEShapeCone(42.16f, 60.Degrees()));
-class SoulDouse(BossModule module) : Components.CastGaze(module, AID.SoulDouse);
+// not a gaze: it lands on a random player wherever they stand (hit at 4-22y, facing away or not, 7 of 7 in the 2026-11-29 MCH
+// run) and gives a 20s Doom (it killed Nonu once)
+class SoulDouse(BossModule module) : Components.CastHint(module, AID.SoulDouse, "Doom on a random player next");
 
-// Doom from Soul Douse: healing the target to full clears it (cactbot, wiki)
+// Doom from Soul Douse: healing the target to full clears it (cactbot, wiki). vbm's healer AI only rushes Doom 1769, so the
+// doomed player is called out and marked for healers.
 class Doom(BossModule module) : BossComponent(module)
 {
+    private bool Doomed(Actor p) => p.FindStatus(SID.Doom) != null && p.HPMP.CurHP < p.HPMP.MaxHP;
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Doomed(actor))
+            hints.Add("Doom on you: get healed to full (Second Wind, potion)!");
+    }
+
     public override void AddGlobalHints(GlobalHints hints)
     {
-        foreach (var p in Raid.WithoutSlot().Where(p => p.FindStatus(SID.Doom) != null))
+        foreach (var p in Raid.WithoutSlot().Where(Doomed))
             hints.Add($"Doom on {p.Name}: heal them to full!");
     }
+
+    public override PlayerPriority CalcPriority(int pcSlot, Actor pc, int playerSlot, Actor player, ref uint customColor)
+        => Doomed(player) ? PlayerPriority.Interesting : PlayerPriority.Irrelevant;
 }
 
 // Vorpal Wheel gives Rotting Lungs; at each Rot Gas cast, everyone with it puffs a 6y Rot Gas around themselves 1.1s after the
@@ -66,16 +80,27 @@ class RottingLungs(BossModule module) : Components.GenericStackSpread(module)
     }
 }
 
-// The standards buff Mamool Ja near them (Damage Up and Vulnerability Down on the boss ~3.8s after each landed under him, and on
-// helpers 6y away): the tank keeps him moving out of them (wiki). Drawn at 8y, a guess (at least 6y).
+// The standards buff Mamool Ja near them (Damage Up 290 and Vulnerability Down 350 on the boss ~3.8s after each landed under
+// him): the tank keeps him moving out of them (wiki). Nonu's slow pull (2026-11-29 MCH run): the boss kept the buffs at
+// 12.3-13.1y, lost them at 13.0-14.3y, and gained them again standing at 14.7-14.9y (the check seems to run every few seconds),
+// so drawn at 15y. The standards are also targetable: killing one dropped the buffs at once, so it's worth hitting while the
+// boss is in its reach.
 class SacredStandards(BossModule module) : BossComponent(module)
 {
-    private const float Radius = 8;
+    private const float Radius = 15;
+
+    private bool BossInside(Actor s) => !s.IsDead && s.Position.InCircle(Module.PrimaryActor.Position, Radius);
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (actor.Role == Role.Tank && Module.Enemies(OID.SacredStandard).Any(s => !s.IsDead && s.Position.InCircle(Module.PrimaryActor.Position, Radius)))
-            hints.Add("Pull the boss out of the Sacred Standard");
+        if (actor.Role == Role.Tank && Module.Enemies(OID.SacredStandard).Any(BossInside))
+            hints.Add("Pull the boss out of the Sacred Standard (15y), or kill it");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var e in hints.PotentialTargets.Where(e => e.Actor.OID == (uint)OID.SacredStandard))
+            e.Priority = BossInside(e.Actor) ? 1 : AIHints.Enemy.PriorityPointless;
     }
 
     public override void DrawArenaBackground(int pcSlot, Actor pc)
