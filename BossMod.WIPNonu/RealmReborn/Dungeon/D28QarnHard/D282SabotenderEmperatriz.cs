@@ -22,16 +22,37 @@ class FiveThousandNeedles(BossModule module) : Components.StandardAOEs(module, A
 class ThreeThousandNeedles(BossModule module) : Components.StandardAOEs(module, AID.ThreeThousandNeedles, 8);
 // cast three times in the 2026-11-29 run and stopped every time (each within 2-11s of starting) by the party's damage
 class HundredThousandNeedles(BossModule module) : Components.CastHint(module, AID.HundredThousandNeedles, "100,000 Needles: burn her to stop the cast!", true);
-class Soldados(BossModule module) : Components.Adds(module, (uint)OID.SabotenderSoldado, 1);
-class Campeador(BossModule module) : Components.Adds(module, (uint)OID.SabotenderCampeador, 1);
-
-// the Guardia shields her (Cactguard): kill it first
-class Guardia(BossModule module) : Components.Adds(module, (uint)OID.SabotenderGuardia, 3)
+// Nonu's order: the Guardia first (it shields her), then her while 100,000 Needles is being cast (burn it down), then the
+// Soldados, then the Campeador, then her the rest of the time
+class Priorities(BossModule module) : BossComponent(module)
 {
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var burn = (AID?)Module.PrimaryActor.CastInfo?.Action.ID == AID.HundredThousandNeedles;
+        foreach (var e in hints.PotentialTargets)
+        {
+            e.Priority = (OID)e.Actor.OID switch
+            {
+                OID.SabotenderGuardia => 5,
+                OID.Boss => burn ? 4 : 0,
+                OID.SabotenderSoldado => 3,
+                OID.SabotenderCampeador => 2,
+                _ => e.Priority
+            };
+        }
+    }
+
     public override void AddGlobalHints(GlobalHints hints)
     {
-        if (ActiveActors.Any())
+        if (Module.Enemies(OID.SabotenderGuardia).Any(a => a.IsTargetable && !a.IsDead))
             hints.Add("Kill the Sabotender Guardia first!");
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        Arena.Actors(Module.Enemies(OID.SabotenderSoldado), ArenaColor.Enemy);
+        Arena.Actors(Module.Enemies(OID.SabotenderCampeador), ArenaColor.Enemy);
+        Arena.Actors(Module.Enemies(OID.SabotenderGuardia), ArenaColor.Enemy);
     }
 }
 
@@ -40,9 +61,7 @@ class D282SabotenderEmperatrizStates : StateMachineBuilder
     public D282SabotenderEmperatrizStates(BossModule module) : base(module)
     {
         TrivialPhase()
-            .ActivateOnEnter<Soldados>()
-            .ActivateOnEnter<Campeador>()
-            .ActivateOnEnter<Guardia>()
+            .ActivateOnEnter<Priorities>()
             .ActivateOnEnter<FiveThousandNeedles>()
             .ActivateOnEnter<ThreeThousandNeedles>()
             .ActivateOnEnter<HundredThousandNeedles>();
