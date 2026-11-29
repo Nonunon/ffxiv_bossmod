@@ -5,6 +5,7 @@ public enum OID : uint
     Boss = 0xAC5, // R4.000, x1
     Helper = 0x1B2, // R0.500, x31, Helper type
     MammetAdmirer022A = 0xAC8, // R0.150, x1
+    MammetActivator = 0x1E92B9, // R2.000, EventObj type, west of the boss's start; touching it makes the mammet cast Microwall
 }
 
 public enum AID : uint
@@ -51,6 +52,36 @@ class Microwall(BossModule module) : Components.GenericAOEs(module, AID.Microwal
     }
 }
 
+// The mammet only casts Microwall once someone touches the Mammet Activator (interact). In the 2026-11-27 run it went targetable
+// 19s before the swing and was touched 7.6s into the 15.7s cast; the Microwall cast started 0.1s later. Touching it too early
+// would end the wall before the swing, so the AI touches it once the swing cast starts.
+class MammetActivator(BossModule module) : BossComponent(module)
+{
+    private Actor? Activator => Module.Enemies(OID.MammetActivator).FirstOrDefault(a => a.IsTargetable);
+    private bool Active(Actor actor) => Module.PrimaryActor.CastInfo?.IsSpell(AID.ThousandTonzeSwing) == true && !actor.IsDead && Activator != null;
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Active(actor))
+            hints.Add("Touch the Mammet Activator for a Microwall!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Active(actor) && Activator is var act && act != null)
+        {
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(act.Position, 2, 5));
+            hints.InteractWithTarget = act;
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Active(pc) && Activator is var act && act != null)
+            Arena.AddCircle(act.Position, 2, ArenaColor.Safe);
+    }
+}
+
 class ThousandTonzeSwing(BossModule module) : Components.RaidwideCast(module, AID.ThousandTonzeSwing, "Raidwide: stand in the Microwall");
 class PiercingGlower(BossModule module) : Components.StandardAOEs(module, AID.PiercingGlower, new AOEShapeRect(21, 3.5f));
 class HundredTonzeSwing(BossModule module) : Components.StandardAOEs(module, AID.HundredTonzeSwing, 12);
@@ -63,6 +94,7 @@ class D211PyracmonStates : StateMachineBuilder
     public D211PyracmonStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<MammetActivator>()
             .ActivateOnEnter<Microwall>()
             .ActivateOnEnter<ThousandTonzeSwing>()
             .ActivateOnEnter<PiercingGlower>()
