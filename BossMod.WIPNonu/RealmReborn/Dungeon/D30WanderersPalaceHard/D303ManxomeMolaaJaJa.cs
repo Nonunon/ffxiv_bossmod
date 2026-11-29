@@ -83,11 +83,13 @@ class RottingLungs(BossModule module) : Components.GenericStackSpread(module)
 // The standards buff Mamool Ja near them (Damage Up 290 and Vulnerability Down 350 on the boss ~3.8s after each landed under
 // him): the tank keeps him moving out of them (wiki). Nonu's slow pull (2026-11-29 MCH run): the boss kept the buffs at
 // 12.3-13.1y, lost them at 13.0-14.3y, and gained them again standing at 14.7-14.9y (the check seems to run every few seconds),
-// so drawn at 15y. Standards last the whole fight (three or four by the end) and are targetable: killing one dropped the buffs
+// so it reaches the boss's centre at ~15y. Nonu's /vbm d circle (2026-11-29) matched the ground marker at 12y, i.e. 12y plus the
+// boss's 2.16 hitbox (and a bit), so the marker is drawn at 12y and the boss counts as inside within 15y. Standards last the whole fight (three or four by the end) and are targetable: killing one dropped the buffs
 // at once, but that's the party's call, so target priority is left alone. The tank holding the boss walks out of the newest
 // standard and any the boss stands in (to 19y, so he follows to past 15y); all of them would cover most of the room by the end.
 class SacredStandards(BossModule module) : BossComponent(module)
 {
+    private const float DrawRadius = 12;
     private const float Radius = 15;
     private const float TankRadius = Radius + 4;
 
@@ -97,7 +99,7 @@ class SacredStandards(BossModule module) : BossComponent(module)
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         if (actor.Role == Role.Tank && Live.Any(BossInside))
-            hints.Add("Pull the boss out of the Sacred Standard (15y), or kill it");
+            hints.Add("Pull the boss out of the Sacred Standard, or kill it");
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
@@ -112,7 +114,7 @@ class SacredStandards(BossModule module) : BossComponent(module)
     public override void DrawArenaBackground(int pcSlot, Actor pc)
     {
         foreach (var s in Live)
-            Arena.AddCircle(s.Position, Radius, ArenaColor.Object);
+            Arena.AddCircle(s.Position, DrawRadius, ArenaColor.Object);
     }
 }
 
