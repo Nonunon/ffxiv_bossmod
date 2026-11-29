@@ -83,29 +83,35 @@ class RottingLungs(BossModule module) : Components.GenericStackSpread(module)
 // The standards buff Mamool Ja near them (Damage Up 290 and Vulnerability Down 350 on the boss ~3.8s after each landed under
 // him): the tank keeps him moving out of them (wiki). Nonu's slow pull (2026-11-29 MCH run): the boss kept the buffs at
 // 12.3-13.1y, lost them at 13.0-14.3y, and gained them again standing at 14.7-14.9y (the check seems to run every few seconds),
-// so drawn at 15y. The standards are also targetable: killing one dropped the buffs at once, so it's worth hitting while the
-// boss is in its reach.
+// so drawn at 15y. Standards last the whole fight (three or four by the end) and are targetable: killing one dropped the buffs
+// at once, but that's the party's call, so target priority is left alone. The tank holding the boss walks out of the newest
+// standard and any the boss stands in (to 19y, so he follows to past 15y); all of them would cover most of the room by the end.
 class SacredStandards(BossModule module) : BossComponent(module)
 {
     private const float Radius = 15;
+    private const float TankRadius = Radius + 4;
 
-    private bool BossInside(Actor s) => !s.IsDead && s.Position.InCircle(Module.PrimaryActor.Position, Radius);
+    private IEnumerable<Actor> Live => Module.Enemies(OID.SacredStandard).Where(s => !s.IsDead);
+    private bool BossInside(Actor s) => s.Position.InCircle(Module.PrimaryActor.Position, Radius);
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (actor.Role == Role.Tank && Module.Enemies(OID.SacredStandard).Any(BossInside))
+        if (actor.Role == Role.Tank && Live.Any(BossInside))
             hints.Add("Pull the boss out of the Sacred Standard (15y), or kill it");
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        foreach (var e in hints.PotentialTargets.Where(e => e.Actor.OID == (uint)OID.SacredStandard))
-            e.Priority = BossInside(e.Actor) ? 1 : AIHints.Enemy.PriorityPointless;
+        if (actor.Role != Role.Tank || Module.PrimaryActor.TargetID != actor.InstanceID)
+            return;
+        var newest = Live.LastOrDefault();
+        foreach (var s in Live.Where(s => s == newest || BossInside(s)))
+            hints.AddForbiddenZone(ShapeDistance.Circle(s.Position, TankRadius));
     }
 
     public override void DrawArenaBackground(int pcSlot, Actor pc)
     {
-        foreach (var s in Module.Enemies(OID.SacredStandard).Where(s => !s.IsDead))
+        foreach (var s in Live)
             Arena.AddCircle(s.Position, Radius, ArenaColor.Object);
     }
 }
@@ -138,10 +144,8 @@ class D303ManxomeMolaaJaJaStates : StateMachineBuilder
     }
 }
 
+// The round room's floor (vnavmesh, inflated 0.5y) has small pillar nubs and alcoves around the rim; the largest circle inside it
+// all round is 28.2y from (72,-435) (Nonu's ask, 2026-11-29). Players in both runs ran the rim out to 30-31y between the nubs, so
+// the circle gives up ~2y of rim in exchange for a shape the AI can't get stuck on.
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 30, NameID = 3095, Incomplete = true)]
-public class D303ManxomeMolaaJaJa(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
-{
-    // vnavmesh floor (inflated 0.5y), the round room, closed at the north alcove; the south edge is a straight cut across the strip there (refine)
-    private static readonly WPos ArenaCenter = new(73, -435.3f);
-    private static readonly ArenaBoundsCustom ArenaShape = new(43, new([new RelPolygonWithHoles([new(-15.83f, 27.93f), new(-18.86f, 25.44f), new(-21.33f, 22.99f), new(-20.51f, 21.91f), new(-20.66f, 20.92f), new(-22.71f, 21.42f), new(-24.13f, 19.63f), new(-26.31f, 16.36f), new(-28.16f, 12.9f), new(-29.64f, 9.3f), new(-28.25f, 8.51f), new(-28.25f, 7.61f), new(-28.84f, 7.31f), new(-30.24f, 7.51f), new(-31.34f, 2.96f), new(-31.75f, -1.72f), new(-30.93f, -6.95f), new(-28.43f, -6.95f), new(-28.28f, -7.93f), new(-30.09f, -8.96f), new(-29.41f, -11.34f), new(-28.75f, -11.55f), new(-28.75f, -12.28f), new(-29.28f, -13f), new(-30.58f, -13.33f), new(-30.28f, -14.83f), new(-30.47f, -15.12f), new(-29.68f, -17.62f), new(-28.99f, -18.77f), new(-28.07f, -18.54f), new(-27.78f, -19.45f), new(-26.11f, -18.45f), new(-24.92f, -18.45f), new(-24.72f, -19.66f), new(-23.35f, -21.37f), new(-21.59f, -20.2f), new(-20.68f, -20.2f), new(-20.51f, -21.31f), new(-21.67f, -23.06f), new(-17.78f, -26.12f), new(-13.19f, -28.66f), new(-9.26f, -29.79f), new(-8.21f, -27.95f), new(-7.4f, -27.95f), new(7.4f, -27.95f), new(8.21f, -27.95f), new(9.26f, -29.79f), new(13.19f, -28.66f), new(17.78f, -26.12f), new(21.67f, -23.06f), new(20.51f, -21.31f), new(20.68f, -20.2f), new(21.59f, -20.2f), new(23.35f, -21.37f), new(24.72f, -19.66f), new(24.92f, -18.45f), new(26.12f, -18.45f), new(28.52f, -19.96f), new(28.94f, -18.67f), new(30.85f, -15.69f), new(30.28f, -14.83f), new(30.58f, -13.33f), new(29.28f, -13f), new(28.75f, -12.28f), new(28.75f, -11.55f), new(29.41f, -11.34f), new(30.08f, -9.01f), new(28f, -7.45f), new(28f, -7.2f), new(28.63f, -6.72f), new(30.92f, -7.01f), new(31.75f, -1.72f), new(30.95f, 7.61f), new(28.63f, 7.32f), new(28.05f, 7.76f), new(28.19f, 8.48f), new(30.09f, 9.56f), new(29.41f, 11.94f), new(28.75f, 12.15f), new(28.75f, 12.79f), new(30.55f, 14.08f), new(30.28f, 15.43f), new(30.84f, 16.29f), new(28.99f, 19.37f), new(28.07f, 19.14f), new(27.75f, 20.12f), new(26.33f, 19.05f), new(24.81f, 19.05f), new(23.52f, 21.63f), new(20.66f, 20.92f), new(20.51f, 21.91f), new(22.75f, 24.59f), new(24.77f, 25.1f), new(28.37f, 29.21f), new(29.07f, 29.79f)])]));
-}
+public class D303ManxomeMolaaJaJa(ModuleInit init) : BossModule(init, new(72, -435), new ArenaBoundsCircle(28));
