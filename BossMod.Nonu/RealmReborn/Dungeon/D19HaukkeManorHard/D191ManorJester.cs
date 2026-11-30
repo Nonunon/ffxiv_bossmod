@@ -63,5 +63,5 @@ class D191ManorJesterStates : StateMachineBuilder
 
 // Nonu's ask (2026-11-29): the largest rectangle inside the hall's navmesh floor, counting floor the MCH run walked on (two small
 // navmesh notches on the north and south-west edges were walked through); only the corners and the west doorway fall outside
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 19, NameID = 426, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 19, NameID = 426)]
 public class D191ManorJester(ModuleInit init) : BossModule(init, new(-2.4f, 4.4f), new ArenaBoundsRect(21.5f, 15.75f));
