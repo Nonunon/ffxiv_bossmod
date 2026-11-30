@@ -42,31 +42,39 @@ class DarkFireIII(BossModule module) : Components.StandardAOEs(module, AID.DarkF
 // Dark Fire III lands on fixed spots in a fixed order, (73.4,-91.6), (79.8,-79.2), (91.2,-66.4), then (77.4,-55.6) (all runs),
 // and 5.5s after each cast starts the bridge fire next to it lights (state 0004 0008) and burns until the boss dies. Each fire
 // covers the bridge from its start (south) up to a straight east-west edge: Nonu walked each edge alone (2026-11-30 solo PLD run)
-// and Burns came and went within a few tenths of z -86.0, -72.35 and -56.5, the same at every x tried. The fourth hasn't lit in
-// any run yet, so its edge is unknown. Drawn from the cast start, 0.5y past each edge, for the rest of the fight.
+// and Burns came and went within a few tenths of z -86.0, -72.35 and -56.5, the same at every x tried. The fourth (aimed 8.5y
+// from its fire, lit 5.53s after its cast in the second solo run) sets the rest of the bridge alight: nowhere is safe, so it's
+// shown but not dodged, with a call to finish him. Drawn from the cast start, 0.5y past each edge, for the rest of the fight.
 class BridgeFire(BossModule module) : Components.GenericAOEs(module, AID.DarkFireIII)
 {
     private static readonly AOEShapeRect _south = new(50, 50);
+    private const float Everything = 100; // the fourth fire's "edge": north of the whole bridge
     private readonly List<(float EdgeZ, DateTime Lights)> _fires = [];
 
-    private static float? EdgeZ(OID fire) => fire switch
+    private static float EdgeZ(OID fire) => fire switch
     {
         OID.BridgeFire1 => -86.0f,
         OID.BridgeFire2 => -72.35f,
         OID.BridgeFire3 => -56.5f,
-        _ => null // TODO: the fourth fire's edge, once it lights in a run
+        _ => Everything
     };
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
-        => _fires.Select(f => new AOEInstance(_south, new(Module.Center.X, f.EdgeZ + 0.5f), 180.Degrees(), f.Lights));
+        => _fires.Select(f => new AOEInstance(_south, new(Module.Center.X, f.EdgeZ == Everything ? Module.Center.Z + 50 : f.EdgeZ + 0.5f), 180.Degrees(), f.Lights, Risky: f.EdgeZ != Everything));
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_fires.Any(f => f.EdgeZ == Everything))
+            hints.Add("The whole bridge burns: finish him!");
+    }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         if (spell.Action != WatchedAction)
             return;
         var fire = WorldState.Actors.Where(a => (OID)a.OID is OID.BridgeFire1 or OID.BridgeFire2 or OID.BridgeFire3 or OID.BridgeFire4).MinBy(a => (a.Position - spell.LocXZ).LengthSq());
-        if (fire != null && fire.Position.InCircle(spell.LocXZ, 8) && EdgeZ((OID)fire.OID) is { } edge)
-            _fires.Add((edge, WorldState.FutureTime(5.5f)));
+        if (fire != null && fire.Position.InCircle(spell.LocXZ, 10))
+            _fires.Add((EdgeZ((OID)fire.OID), WorldState.FutureTime(5.5f)));
     }
 }
 // a 20y blast on a 10s cast: kill the flambeau instead of running from it
