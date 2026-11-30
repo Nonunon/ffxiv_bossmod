@@ -14,6 +14,10 @@ public enum OID : uint
     StrandedMiner = 0x97B, // R0.500, x1
     StrandedMiner1 = 0x97C, // R0.500, x1
     StrandedMiner2 = 0x97D, // R0.500, x1
+    BridgeFire1 = 0x1E8FB2, // R2.000, EventObj type, fire along the bridge at (76,-91), lit by the first Dark Fire III
+    BridgeFire2 = 0x1E8FB3, // R2.000, EventObj type, at (84,-78), the second
+    BridgeFire3 = 0x1E8FB4, // R2.000, EventObj type, at (85,-64), the third
+    BridgeFire4 = 0x1E8FB5, // R2.000, EventObj type, at (72,-49), never lit in three runs
     Actor1E8FE0 = 0x1E8FE0, // R2.000, x2, EventObj type
     Actor1E8FEB = 0x1E8FEB, // R2.000, x2, EventObj type
     Actor1E8FEC = 0x1E8FEC, // R2.000, x2, EventObj type
@@ -34,8 +38,32 @@ public enum AID : uint
 
 class Overpower(BossModule module) : Components.StandardAOEs(module, AID.Overpower, new AOEShapeCone(7.71f, 45.Degrees()));
 class DarkFireIII(BossModule module) : Components.StandardAOEs(module, AID.DarkFireIII, 5);
+
+// Dark Fire III always lands on the same three spots in the same order, (73.4,-91.6), (79.8,-79.2), (91.2,-66.4) (all three
+// runs), and 5.5s after the cast starts the bridge fire next to it lights (state 0004 0008) and spreads: Burns came at the
+// lighting and up to 2.4s after, 1.0-11.4y from the fire object, and wore off ~5.5s after (2026-11-30 PLD run, Nonu walking its
+// edges). Drawn as a 12y circle on that fire from the cast start until 4s after it lights.
+class BridgeFire(BossModule module) : Components.GenericAOEs(module, AID.DarkFireIII)
+{
+    private static readonly AOEShapeCircle _shape = new(12);
+    private readonly List<(WPos Center, DateTime Lights)> _fires = [];
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _fires.Select(f => new AOEInstance(_shape, f.Center, default, f.Lights));
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action != WatchedAction)
+            return;
+        var fire = WorldState.Actors.Where(a => (OID)a.OID is OID.BridgeFire1 or OID.BridgeFire2 or OID.BridgeFire3 or OID.BridgeFire4).MinBy(a => (a.Position - spell.LocXZ).LengthSq());
+        if (fire != null && fire.Position.InCircle(spell.LocXZ, 8))
+            _fires.Add((fire.Position, WorldState.FutureTime(5.5f)));
+    }
+
+    public override void Update() => _fires.RemoveAll(f => f.Lights.AddSeconds(4) < WorldState.CurrentTime);
+}
 // a 20y blast on a 10s cast: kill the flambeau instead of running from it
 class SelfDestruct(BossModule module) : Components.CastHint(module, AID.SelfDestruct, "Kill the Flambeau!", true);
+// priority 1 puts it above Hecatoncheir Mastermind (0)
 class Flambeau(BossModule module) : Components.Adds(module, (uint)OID.Flambeau, 1);
 
 class D181HecatoncheirMastermindStates : StateMachineBuilder
@@ -45,6 +73,7 @@ class D181HecatoncheirMastermindStates : StateMachineBuilder
         TrivialPhase()
             .ActivateOnEnter<Overpower>()
             .ActivateOnEnter<DarkFireIII>()
+            .ActivateOnEnter<BridgeFire>()
             .ActivateOnEnter<SelfDestruct>()
             .ActivateOnEnter<Flambeau>();
     }
