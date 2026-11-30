@@ -153,5 +153,5 @@ class D303ManxomeMolaaJaJaStates : StateMachineBuilder
 // The round room's floor (vnavmesh, inflated 0.5y) has small pillar nubs and alcoves around the rim; the largest circle inside it
 // all round is 28.2y from (72,-435) (Nonu's ask, 2026-11-29). Players in both runs ran the rim out to 30-31y between the nubs, so
 // the circle gives up ~2y of rim in exchange for a shape the AI can't get stuck on.
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 30, NameID = 3095, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 30, NameID = 3095)]
 public class D303ManxomeMolaaJaJa(ModuleInit init) : BossModule(init, new(72, -435), new ArenaBoundsCircle(28));
