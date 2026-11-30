@@ -95,6 +95,7 @@ class DiabolicGates(BossModule module) : Components.CastHint(module, AID.Ruinous
     private static readonly uint[] _first = [0x1E9470, 0x1E9471, 0x1E9472, 0x1E9473];
     private static readonly uint[] _second = [0x1E913E, 0x1E913F, 0x1E9140, 0x1E9141];
     private Actor? _lit;
+    private bool _opened; // a pair is open: the whole party gets pulled in (both players at up to 34.8y, 2026-11-29 party run)
     private bool _soon;
 
     private Actor? Door(uint oid) => WorldState.Actors.FirstOrDefault(a => a.OID == oid && a.IsTargetable);
@@ -122,7 +123,8 @@ class DiabolicGates(BossModule module) : Components.CastHint(module, AID.Ruinous
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (!_soon && Casters.Count == 0 || InVoid(actor))
+        // a lit door is followed whoever lit it (players without the AI included): the AI goes to its partner, never lights another
+        if (!_soon && Casters.Count == 0 || InVoid(actor) || _opened)
             return;
         var left = Casters.Count > 0 ? (float)(Module.CastFinishAt(Casters[0].CastInfo) - WorldState.CurrentTime).TotalSeconds : 20;
         if (left < 4.6f)
@@ -170,13 +172,20 @@ class DiabolicGates(BossModule module) : Components.CastHint(module, AID.Ruinous
         if (spell.Action.ID == (uint)AID.Noctoshield)
             _soon = true;
         else if (spell.Action.ID == (uint)AID.GateOut)
+        {
             _lit = null;
+            _opened = false;
+        }
     }
 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
-        if (state == 0x00040008 && (_first.Contains(actor.OID) || _second.Contains(actor.OID)))
+        if (!_first.Contains(actor.OID) && !_second.Contains(actor.OID))
+            return;
+        if (state == 0x00040008)
             _lit = actor;
+        else if (state == 0x00100020)
+            _opened = true;
     }
 
     public override void OnUntargetable(Actor actor)
