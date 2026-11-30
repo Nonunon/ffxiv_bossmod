@@ -33,8 +33,9 @@ public enum IconID : uint
 
 class DesertStorm(BossModule module) : Components.StandardAOEs(module, AID.DesertStorm, new AOEShapeRect(41.35f, 2));
 class SandSphere(BossModule module) : Components.Voidzone(module, 9, (uint)OID.SandSphere);
-// a whirlpool spawns under a player (one, then two at a time) and Six Fulms Under keeps stacking out to ~11y (gains at 10.8y, gone past 12y)
-class Whirlpool(BossModule module) : Components.Voidzone(module, 11, (uint)OID.Whirlpool);
+// a whirlpool spawns under a player (one, then two at a time) and Six Fulms Under keeps stacking out past 11y: gains at 10.8y
+// (2026-11-29), then standing still at 11.6y and 11.8y and once at 12.1y (Nonu testing its edge, 2026-11-30), so drawn 12.5y
+class Whirlpool(BossModule module) : Components.Voidzone(module, 12.5f, (uint)OID.Whirlpool);
 // the marked player gets a Sand Sphere near them: take it to the edge, away from the party. If the boss breaks first the hit never
 // comes (2026-11-29 MCH run), so the spread also drops 1.5s after it was due.
 class DustToDust(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.DustToDust, AID.DustToDust, 9, 2.5f)
