@@ -4,6 +4,9 @@ public enum OID : uint
 {
     Boss = 0xA8D, // R4.000, x1 (respawned as he flies about)
     RanchWamoura = 0xA8E, // R1.000, spawn during fight, passive
+    PollenSmall = 0x1E8FC9, // R0.500, EventObj type, Plague Swipe's pollen puddle, first stage
+    PollenMedium = 0x1E8FCA, // R0.500, EventObj type, second stage, 2s later
+    PollenLarge = 0x1E8FCB, // R0.500, EventObj type, third stage, 4s later, stays ~26s
 }
 
 public enum AID : uint
@@ -92,6 +95,35 @@ class ScaleFlakes(BossModule module) : Components.GenericAOEs(module, AID.ScaleF
     }
 }
 
+// Plague Swipe leaves a pollen puddle under Arioch, grown in three EventObjs 2s apart at his spot (2026-11-29 GNB run). Pollen
+// (19, a DoT) came and went at 9.7-10.2y from its centre once the third was up (Nonu walked its edge), and went at 6.6y with only
+// the first two; the first stage's size is a guess. The third lasted ~26s, until he died.
+class PlaguePollen(BossModule module) : Components.GenericAOEs(module)
+{
+    private readonly List<Actor> _puddles = [];
+
+    private static float Radius(Actor a) => (OID)a.OID switch
+    {
+        OID.PollenSmall => 4,
+        OID.PollenMedium => 7,
+        _ => 10
+    };
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (_puddles.MaxBy(Radius) is { } p)
+            yield return new(new AOEShapeCircle(Radius(p)), p.Position);
+    }
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID is OID.PollenSmall or OID.PollenMedium or OID.PollenLarge)
+            _puddles.Add(actor);
+    }
+
+    public override void OnActorDestroyed(Actor actor) => _puddles.Remove(actor);
+}
+
 class RanchWamoura(BossModule module) : Components.Adds(module, (uint)OID.RanchWamoura, 1);
 
 class D202AriochStates : StateMachineBuilder
@@ -104,6 +136,7 @@ class D202AriochStates : StateMachineBuilder
             .ActivateOnEnter<PoisonDust>()
             .ActivateOnEnter<EerieSoundwave>()
             .ActivateOnEnter<PlagueSwipe>()
+            .ActivateOnEnter<PlaguePollen>()
             .ActivateOnEnter<CorrosiveGale>()
             .ActivateOnEnter<Stormwind>();
     }
