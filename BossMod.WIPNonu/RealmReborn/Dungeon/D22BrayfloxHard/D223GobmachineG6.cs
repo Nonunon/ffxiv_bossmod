@@ -30,17 +30,23 @@ class Frontal(BossModule module) : Components.Cleave(module, AID.Attack, new AOE
 class Bombardment(BossModule module) : Components.StandardAOEs(module, AID.Bombardment, 5);
 
 // Flame Thrower (no cast, 12y 120-degree cone at its target) came 11.1s after it became targetable and then every 15.4s in all
-// three phases of the 2026-11-29 MCH run (12s after the pull in the WAR run): drawn from 3s before it's due
+// three phases of the 2026-11-29 MCH run (12s after the pull in the WAR run): drawn from 3s before it's due. A Scramble at an
+// HP threshold cancels it: the 2026-11-30 PLD party run never saw one, the phases ended 5.7-10.7s after it became targetable.
+// It goes at his target, so the target takes it where they stand (dodging only turns him onto the party); the rest keep out.
 class FlameThrower(BossModule module) : Components.GenericAOEs(module, AID.FlameThrower)
 {
     private static readonly AOEShapeCone _shape = new(12, 60.Degrees());
     private DateTime _next;
+    private bool _pulled;
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
         var boss = Module.PrimaryActor;
-        if (_next != default && boss.IsTargetable && _next <= WorldState.FutureTime(3))
-            yield return new(_shape, boss.Position, boss.Rotation, _next);
+        if (_next == default || !boss.IsTargetable || _next > WorldState.FutureTime(3) || _next < WorldState.FutureTime(-1))
+            yield break;
+        var target = WorldState.Actors.Find(boss.TargetID);
+        var dir = target != null && target != boss ? Angle.FromDirection(target.Position - boss.Position) : boss.Rotation;
+        yield return new(_shape, boss.Position, dir, _next, Risky: target != actor);
     }
 
     public override void OnTargetable(Actor actor)
@@ -51,8 +57,11 @@ class FlameThrower(BossModule module) : Components.GenericAOEs(module, AID.Flame
 
     public override void Update()
     {
-        if (_next == default && NumCasts == 0 && Module.PrimaryActor.IsTargetable && Module.PrimaryActor.InCombat)
+        if (!_pulled && Module.PrimaryActor.IsTargetable && Module.PrimaryActor.InCombat)
+        {
+            _pulled = true;
             _next = WorldState.FutureTime(11.1f);
+        }
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -61,6 +70,10 @@ class FlameThrower(BossModule module) : Components.GenericAOEs(module, AID.Flame
         {
             ++NumCasts;
             _next = WorldState.FutureTime(15.4f);
+        }
+        else if (caster == Module.PrimaryActor && (AID)spell.Action.ID == AID.Scramble)
+        {
+            _next = default;
         }
     }
 }
