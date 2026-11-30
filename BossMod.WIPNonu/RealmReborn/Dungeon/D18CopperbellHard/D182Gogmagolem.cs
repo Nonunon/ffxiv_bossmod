@@ -59,8 +59,9 @@ class Romp(BossModule module) : Components.StandardAOEs(module, AID.Romp, new AO
 // runs), on the ground or in the carrier's hands (twice on Nonu, solo run). Putting it down doesn't reset it. The burst caught
 // Nonu at 6.6y, so it's drawn 7y.
 // The AI runs it: the closest non-healer works the device and picks up the bomb (never one inside an Earthen Heart fire, never
-// with under 6s left); carrying, it walks to Gogmagolem and uses Set Down next to him with 4.5s or less left (or anywhere at 2.5s,
-// so it doesn't go off in hand), then gets 7y clear.
+// with under 6s left); carrying, it walks to where Gogmagolem will be when the bomb goes off (his last second of walking carried
+// on, or a step in front of him when he stands; Nonu: he'd walk out of bombs put down beside him) and uses Set Down there with
+// 4.5s or less left (or anywhere at 2.5s, so it doesn't go off in hand), never in fire, then gets 7y clear.
 class WaymakerBomb(BossModule module) : Components.GenericAOEs(module, AID.Burst)
 {
     private static readonly AOEShapeCircle _shape = new(7);
@@ -70,7 +71,37 @@ class WaymakerBomb(BossModule module) : Components.GenericAOEs(module, AID.Burst
 
     private IEnumerable<Actor> Lying => WorldState.Actors.Where(a => a.OID == (uint)OID.WaymakerBomb1 && a.IsTargetable);
     private float Left => _burst == default ? float.MaxValue : (float)(_burst - WorldState.CurrentTime).TotalSeconds;
-    private bool InFire(WPos p) => Module.Enemies(OID.EarthenHeartFire).Any(f => p.InCircle(f.Position, 6.5f));
+    // Earthen Heart's spot counts as fire from its cast: the patch only appears ~2.4s after it lands, and a bomb set down 2.3y from
+    // a spot that had just been hit burst at once (2026-11-30 second solo run, 4s early)
+    private readonly List<(WPos Spot, DateTime Until)> _hearts = [];
+    private bool InFire(WPos p) => Module.Enemies(OID.EarthenHeartFire).Any(f => p.InCircle(f.Position, 6.5f)) || _hearts.Any(h => p.InCircle(h.Spot, 6.5f));
+
+    // Gogmagolem's walk over the last second, to put the bomb where he'll be when it goes off
+    private readonly Queue<(DateTime At, WPos Pos)> _track = [];
+    private WPos Ahead()
+    {
+        var boss = Module.PrimaryActor;
+        var (at, pos) = _track.Count > 0 ? _track.Peek() : (WorldState.CurrentTime, boss.Position);
+        var dt = (float)(WorldState.CurrentTime - at).TotalSeconds;
+        var v = dt > 0.3f ? (boss.Position - pos) / dt : default;
+        // walking: where he'll be at the burst (at most 8y on); standing: a step in front of him, where he'll set off
+        var ahead = v.LengthSq() > 0.25f ? v * Math.Clamp(Left, 0, 4) : boss.Rotation.ToDirection() * 2;
+        return Arena.ClampToBounds(boss.Position + ahead);
+    }
+
+    public override void Update()
+    {
+        _track.Enqueue((WorldState.CurrentTime, Module.PrimaryActor.Position));
+        while (_track.Count > 0 && (WorldState.CurrentTime - _track.Peek().At).TotalSeconds > 1)
+            _track.Dequeue();
+        _hearts.RemoveAll(h => h.Until < WorldState.CurrentTime);
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.EarthenHeart)
+            _hearts.Add((spell.LocXZ, Module.CastFinishAt(spell, 4)));
+    }
 
     // the closest living non-healer to the spot does the job
     private bool Runner(Actor actor, WPos at)
@@ -118,8 +149,9 @@ class WaymakerBomb(BossModule module) : Components.GenericAOEs(module, AID.Burst
 
         if (actor.FindStatus(SID.Carrying) != null)
         {
-            hints.GoalZones.Add(AIHints.GoalProximity(boss.Position, 4, 10));
-            if (Left <= 2.5f || Left <= 4.5f && actor.Position.InCircle(boss.Position, 5 + boss.HitboxRadius) && !InFire(actor.Position))
+            var spot = Ahead();
+            hints.GoalZones.Add(AIHints.GoalProximity(spot, 2, 10));
+            if (Left <= 2.5f || Left <= 4.5f && actor.Position.InCircle(spot, 2.5f) && !InFire(actor.Position))
                 SetDown.Push(hints, actor);
             return;
         }
