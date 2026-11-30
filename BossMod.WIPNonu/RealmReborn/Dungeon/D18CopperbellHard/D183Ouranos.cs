@@ -146,37 +146,68 @@ class BottomlessDesert(BossModule module) : BossComponent(module)
 }
 
 // Feeding it (2026-11-28 MCH run): a rock picked up at the edge (Carrying 404, extra 3) and put down on the worm's sand at
-// (-110.8,4.5) was gone 0.7s later and the worm's next trail started 2y from it, with no Bottomless Desert. While the worm is
-// searching, the closest non-healer picks up the nearest rock and carries it to the nearest point of the worm's path that's
-// clear of its next pillars. Putting it down is the carrier's hotbar button, whose item isn't known yet, so that's a callout.
+// (-110.8,4.5) was gone 0.7s later and the worm's next trail started 2y from it, with no Bottomless Desert; in the 2026-11-30
+// solo run rocks put down on the sand were taken 1.1s and 5.2s later. While the worm is searching, the closest non-healer picks
+// up the nearest rock still at the room's edge and carries it to the nearest point of the worm's path 10y clear of its newest
+// pillar (fixed when the carry starts, drawn green), then uses Set Down (General 18) there. A rock someone put down is never
+// picked up again: it's on the sand, or the worm is coming for it.
 class Fodder(BossModule module) : BossComponent(module)
 {
     private static readonly uint[] _rocks = [(uint)OID.CrystallizedRock, (uint)OID.CrystallizedRock1, (uint)OID.CrystallizedRock2, (uint)OID.CrystallizedRock3, (uint)OID.CrystallizedRock4];
+    private readonly List<Actor> _placed = [];
+    private DateTime _lastDrop;
+    private WPos? _spot;
 
-    private bool Searching => ((D183Ouranos)Module).FodderSearch is var at && at != default && at.AddSeconds(22.1f) > WorldState.CurrentTime;
-    private IEnumerable<Actor> Rocks => WorldState.Actors.Where(a => _rocks.Contains(a.OID) && a.IsTargetable);
+    // searching since the log message, and nobody has put a rock down for it since
+    private bool Searching => ((D183Ouranos)Module).FodderSearch is var at && at != default && at.AddSeconds(22.1f) > WorldState.CurrentTime && _fedAt < at;
+    private DateTime _fedAt;
+    private IEnumerable<Actor> Rocks => WorldState.Actors.Where(a => _rocks.Contains(a.OID) && a.IsTargetable && !_placed.Contains(a));
 
     // the nearest point of the worm's path that's 10y clear of its newest pillar
     private WPos FeedSpot(Actor actor)
     {
-        var pillars = Module.FindComponent<SandPillar>();
-        var last = pillars?.LastPillar;
+        var last = Module.FindComponent<SandPillar>()?.LastPillar;
         return SandPillar.Path.Where(p => last == null || !p.InCircle(last.Value, 10)).MinBy(p => (p - actor.Position).LengthSq());
     }
 
     private bool Runner(Actor actor, WPos at)
         => actor.Role != Role.Healer && Raid.WithoutSlot().Where(p => p.Role != Role.Healer).MinBy(p => (p.Position - at).LengthSq()) == actor;
 
+    public override void OnStatusGain(Actor actor, in ActorStatus status)
+    {
+        if (status.ID == (uint)SID.Carrying && actor.Type == ActorType.Player)
+            _spot = FeedSpot(actor);
+    }
+
+    public override void OnStatusLose(Actor actor, in ActorStatus status)
+    {
+        if (status.ID == (uint)SID.Carrying && actor.Type == ActorType.Player)
+        {
+            _lastDrop = WorldState.CurrentTime;
+            _spot = null;
+        }
+    }
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if (_rocks.Contains(actor.OID) && (WorldState.CurrentTime - _lastDrop).TotalSeconds < 1)
+        {
+            _placed.Add(actor);
+            _fedAt = WorldState.CurrentTime;
+        }
+    }
+
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (!Searching)
-            return;
         if (actor.FindStatus(SID.Carrying) != null)
         {
-            hints.GoalZones.Add(AIHints.GoalProximity(FeedSpot(actor), 2, 10));
+            var spot = _spot ??= FeedSpot(actor);
+            hints.GoalZones.Add(AIHints.GoalProximity(spot, 2, 10));
+            if (actor.Position.InCircle(spot, 2.5f))
+                SetDown.Push(hints, actor);
             return;
         }
-        if (Raid.WithoutSlot().Any(p => p.FindStatus(SID.Carrying) != null))
+        if (!Searching || Raid.WithoutSlot().Any(p => p.FindStatus(SID.Carrying) != null))
             return;
         if (Rocks.MinBy(r => (r.Position - actor.Position).LengthSq()) is { } rock && Runner(actor, rock.Position))
             hints.InteractWithTarget = rock;
@@ -184,18 +215,19 @@ class Fodder(BossModule module) : BossComponent(module)
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (actor.FindStatus(SID.Carrying) != null)
-            hints.Add(actor.Position.InCircle(FeedSpot(actor), 2.5f) ? "Put the rock down now (your hotbar button)!" : "Carry the rock onto the worm's sand", false);
+        if (actor.FindStatus(SID.Carrying) != null && _spot is { } spot)
+            hints.Add(actor.Position.InCircle(spot, 2.5f) ? "Set Down the rock now!" : "Carry the rock to the green circle on the worm's sand", false);
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        if (pc.FindStatus(SID.Carrying) != null)
-            Arena.AddCircle(FeedSpot(pc), 2, ArenaColor.Safe);
+        if (pc.FindStatus(SID.Carrying) != null && _spot is { } spot)
+            Arena.AddCircle(spot, 2, ArenaColor.Safe);
     }
 }
 
-class HecatoncheirRocksplitterAdds(BossModule module) : Components.Adds(module, (uint)OID.HecatoncheirRocksplitter);
+// Nonu: the Rocksplitters before Ouranos
+class HecatoncheirRocksplitterAdds(BossModule module) : Components.Adds(module, (uint)OID.HecatoncheirRocksplitter, 1);
 
 class D183OuranosStates : StateMachineBuilder
 {
