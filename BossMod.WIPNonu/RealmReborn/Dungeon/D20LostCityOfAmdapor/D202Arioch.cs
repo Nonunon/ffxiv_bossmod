@@ -96,11 +96,10 @@ class D202AriochStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 22, NameID = 2560, Incomplete = true)]
-public class D202Arioch(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
+public class D202Arioch(ModuleInit init) : BossModule(init, new(-20.2f, 70.6f), new ArenaBoundsCircle(18.5f))
 {
-    // vnavmesh floor (inflated 0.5y), the round room with its west and east corridors closed
-    private static readonly WPos ArenaCenter = new(-17.9f, 64.1f);
-    private static readonly ArenaBoundsCustom ArenaShape = new(27, new([new RelPolygonWithHoles([new(5.34f, -12.07f), new(11.25f, -8.22f), new(15.61f, -2.07f), new(16.26f, 0.34f), new(16.26f, 11.45f), new(15.61f, 13.87f), new(11.25f, 20.02f), new(5.34f, 23.87f), new(-2.35f, 25.41f), new(-9.55f, 23.87f), new(-14.67f, 20.54f), new(-16.74f, 18.47f), new(-19.81f, 13.86f), new(-20.46f, 11.45f), new(-20.46f, 0.34f), new(-19.81f, -2.07f), new(-15.45f, -8.21f), new(-11.52f, -10.84f), new(-8.59f, -11.08f), new(-7.37f, -12.55f), new(-2.35f, -13.61f)])]));
+    // Nonu's Workbench outline (2026-11-30) is nearly round: the largest circle inside it is 18.5y, giving up ~1y at the north
+    // and south and the west alcove (Nonu's ask)
 
     // he starts untargetable and hovering: the fight starts when the first wamoura is attacked
     protected override bool CheckPull() => base.CheckPull() || Enemies(OID.RanchWamoura).Any(w => w.InCombat);
