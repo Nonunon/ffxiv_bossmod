@@ -59,7 +59,7 @@ class Romp(BossModule module) : Components.StandardAOEs(module, AID.Romp, new AO
 // runs), on the ground or in the carrier's hands (twice on Nonu, solo run). Putting it down doesn't reset it. The burst caught
 // Nonu at 6.6y, so it's drawn 7y.
 // The AI runs it: the closest non-healer works the device and picks up the bomb (never one inside an Earthen Heart fire, never
-// with under 6s left); carrying, it walks to where Gogmagolem will be when the bomb goes off (his last second of walking carried
+// with under 6s left, never one another player put down unless it's 20y or more from him); carrying, it walks to where Gogmagolem will be when the bomb goes off (his last second of walking carried
 // on, or a step in front of him when he stands; Nonu: he'd walk out of bombs put down beside him) and uses Set Down there with
 // 4.5s or less left (or anywhere at 2.5s, so it doesn't go off in hand), never in fire, then gets 7y clear.
 class WaymakerBomb(BossModule module) : Components.GenericAOEs(module, AID.Burst)
@@ -68,6 +68,8 @@ class WaymakerBomb(BossModule module) : Components.GenericAOEs(module, AID.Burst
     private const float Fuse = 14.8f;
     private DateTime _burst; // when the current bomb goes off
     private DateTime _lastDrop;
+    private ulong _lastDropper;
+    private readonly Dictionary<ulong, ulong> _setDownBy = []; // bomb -> the player who put it there
 
     private IEnumerable<Actor> Lying => WorldState.Actors.Where(a => a.OID == (uint)OID.WaymakerBomb1 && a.IsTargetable);
     private float Left => _burst == default ? float.MaxValue : (float)(_burst - WorldState.CurrentTime).TotalSeconds;
@@ -110,14 +112,21 @@ class WaymakerBomb(BossModule module) : Components.GenericAOEs(module, AID.Burst
     public override void OnStatusLose(Actor actor, in ActorStatus status)
     {
         if (status.ID == (uint)SID.Carrying && actor.Type == ActorType.Player)
+        {
             _lastDrop = WorldState.CurrentTime;
+            _lastDropper = actor.InstanceID;
+        }
     }
 
     public override void OnActorCreated(Actor actor)
     {
         // a bomb that isn't one just put down is a new one from the device: its fuse starts now
-        if (actor.OID == (uint)OID.WaymakerBomb1 && (WorldState.CurrentTime - _lastDrop).TotalSeconds > 1)
+        if (actor.OID != (uint)OID.WaymakerBomb1)
+            return;
+        if ((WorldState.CurrentTime - _lastDrop).TotalSeconds > 1)
             _burst = WorldState.FutureTime(Fuse);
+        else
+            _setDownBy[actor.InstanceID] = _lastDropper;
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -158,7 +167,9 @@ class WaymakerBomb(BossModule module) : Components.GenericAOEs(module, AID.Burst
         if (Left < 6 || Raid.WithoutSlot().Any(p => p.FindStatus(SID.Carrying) != null))
             return; // too late to carry it anywhere, or someone has it
 
-        if (Lying.Where(b => !InFire(b.Position)).MinBy(b => (b.Position - actor.Position).LengthSq()) is { } bomb)
+        // a bomb someone else put down is theirs: left alone unless it's somewhere useless, 20y or more from him (Nonu)
+        bool TheirsToLeave(Actor b) => _setDownBy.TryGetValue(b.InstanceID, out var by) && by != actor.InstanceID && b.Position.InCircle(boss.Position, 20);
+        if (Lying.Where(b => !InFire(b.Position) && !TheirsToLeave(b)).MinBy(b => (b.Position - actor.Position).LengthSq()) is { } bomb)
         {
             if (Runner(actor, bomb.Position))
                 hints.InteractWithTarget = bomb;
