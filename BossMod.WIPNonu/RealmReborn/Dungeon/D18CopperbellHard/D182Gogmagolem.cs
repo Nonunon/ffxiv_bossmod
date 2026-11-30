@@ -11,7 +11,7 @@ public enum OID : uint
     WaymakerBomb = 0xA7B, // R0.500, x1
     WaymakerBomb1 = 0x1E8FB7, // R0.500, x6, EventObj type
     BlastingDeviceObj = 0x1E8FB6, // R0.500, EventObj type, the Improved Blasting Device at (39.6,113.6): targetable when it can make a bomb
-    EarthenHeartFire = 0x1E8FEA, // R0.500, EventObj type, left where Earthen Heart lands ~2s after, stays the whole fight
+    EarthenHeartFire = 0x1E8FEA, // R0.500, EventObj type, left where Earthen Heart lands ~2s after, for ~23s
 }
 
 public enum SID : uint
@@ -42,7 +42,7 @@ public enum IconID : uint
 class Plaincracker(BossModule module) : Components.StandardAOEs(module, AID.Plaincracker, 8.2f);
 class EarthenHeart(BossModule module) : Components.StandardAOEs(module, AID.EarthenHeart, 6);
 class SelfDestruct(BossModule module) : Components.StandardAOEs(module, AID.SelfDestruct, 6.6f);
-// the fire Earthen Heart leaves: Burns came at 3.4-5.3y from it and went at 6.0-6.5y (2026-11-30 PLD run), so the cast's 6y
+// the fire Earthen Heart leaves for ~23s: Burns came at 3.4-5.3y from it and went at 6.0-6.5y (2026-11-30 PLD run), so the cast's 6y
 class EarthenHeartFire(BossModule module) : Components.Voidzone(module, 6, (uint)OID.EarthenHeartFire);
 // Biggy's device brings a Shattering Cap whose Self-destruct (20y) goes off as it dies at the cast's end (twice in the 11-28 MCH
 // run, cut short by Biggy's death in the 11-30 run): kill it first, or get out
@@ -52,37 +52,62 @@ class Romp(BossModule module) : Components.StandardAOEs(module, AID.Romp, new AO
 
 // Icon1 marks the player a Kindling Sprite targets with Fire (1s single-target cast); nothing to dodge
 
-// Someone works the Improved Blasting Device (EventObj, targetable when ready), which puts a Waymaker Bomb next to it; picking
-// that up gives Carrying (404) and swaps the hotbar to one button that puts it down where you stand. A bomb near Gogmagolem arms
-// (timeline state 0x10) and bursts 0.7-3.1s later; one far from him lies unarmed and can be picked up again (2026-11-30 PLD run).
-// The burst caught Nonu at 6.6y, so it's drawn 7y.
-// The AI runs it: the closest non-healer works the device and picks the bomb up, carries it to 8y in front of Gogmagolem on his
-// way to his target, and uses event item 2001222 (Waymaker Bomb, the only one in the sheet; a guess until seen working) to put it
-// down. A bomb lying within 12y of him is left alone and kept 7y off; one dropped further away is picked up again.
+// Someone works the Improved Blasting Device (EventObj 1E8FB6, targetable when ready), which puts a Waymaker Bomb down
+// somewhere in the room (not always by the device: five spots in the 2026-11-30 solo run). Picking it up gives Carrying (404)
+// and swaps the hotbar to Set Down (General 18), which puts it where you stand. The bomb has a fuse from the moment the device
+// makes it, wherever it is: it arms (timeline state 0x10) ~11.7s in and bursts at 14.74-14.98s (seven bombs, party and solo
+// runs), on the ground or in the carrier's hands (twice on Nonu, solo run). Putting it down doesn't reset it. The burst caught
+// Nonu at 6.6y, so it's drawn 7y.
+// The AI runs it: the closest non-healer works the device and picks up the bomb (never one inside an Earthen Heart fire, never
+// with under 6s left); carrying, it walks to Gogmagolem and uses Set Down next to him with 4.5s or less left (or anywhere at 2.5s,
+// so it doesn't go off in hand), then gets 7y clear.
 class WaymakerBomb(BossModule module) : Components.GenericAOEs(module, AID.Burst)
 {
     private static readonly AOEShapeCircle _shape = new(7);
-    private static readonly ActionID _putDown = new(ActionType.KeyItem, 2001222);
-    private const float Lead = 8;
-    private readonly List<(Actor Bomb, DateTime Burst)> _armed = [];
+    private const float Fuse = 14.8f;
+    private DateTime _burst; // when the current bomb goes off
+    private DateTime _lastDrop;
 
-    private IEnumerable<Actor> Lying => WorldState.Actors.Where(a => a.OID == (uint)OID.WaymakerBomb1 && a.IsTargetable && !_armed.Any(x => x.Bomb == a));
-    // a fresh bomb appears 2-3y from the device; anywhere else within 12y of Gogmagolem it was put down for him
-    private static readonly WPos _device = new(39.6f, 113.6f);
-    private bool InPath(Actor bomb) => !bomb.Position.InCircle(_device, 4) && bomb.Position.InCircle(Module.PrimaryActor.Position, 12);
-
-    // where the bomb goes: 8y in front of Gogmagolem, towards whoever he's after
-    private WPos DropSpot()
-    {
-        var boss = Module.PrimaryActor;
-        var target = WorldState.Actors.Find(boss.TargetID);
-        var dir = target != null && target != boss && !target.Position.AlmostEqual(boss.Position, 0.5f) ? (target.Position - boss.Position).Normalized() : boss.Rotation.ToDirection();
-        return boss.Position + dir * Lead;
-    }
+    private IEnumerable<Actor> Lying => WorldState.Actors.Where(a => a.OID == (uint)OID.WaymakerBomb1 && a.IsTargetable);
+    private float Left => _burst == default ? float.MaxValue : (float)(_burst - WorldState.CurrentTime).TotalSeconds;
+    private bool InFire(WPos p) => Module.Enemies(OID.EarthenHeartFire).Any(f => p.InCircle(f.Position, 6.5f));
 
     // the closest living non-healer to the spot does the job
     private bool Runner(Actor actor, WPos at)
         => actor.Role != Role.Healer && Raid.WithoutSlot().Where(p => p.Role != Role.Healer).MinBy(p => (p.Position - at).LengthSq()) == actor;
+
+    public override void OnStatusLose(Actor actor, in ActorStatus status)
+    {
+        if (status.ID == (uint)SID.Carrying && actor.Type == ActorType.Player)
+            _lastDrop = WorldState.CurrentTime;
+    }
+
+    public override void OnActorCreated(Actor actor)
+    {
+        // a bomb that isn't one just put down is a new one from the device: its fuse starts now
+        if (actor.OID == (uint)OID.WaymakerBomb1 && (WorldState.CurrentTime - _lastDrop).TotalSeconds > 1)
+            _burst = WorldState.FutureTime(Fuse);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            _burst = default;
+        }
+    }
+
+    // the bomb's blast, on the ground or round its carrier, once it's under 5s from going off
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (Left > 5)
+            yield break;
+        foreach (var b in Lying)
+            yield return new(_shape, b.Position, default, _burst);
+        foreach (var p in Raid.WithoutSlot().Where(p => p != actor && p.FindStatus(SID.Carrying) != null))
+            yield return new(_shape, p.Position, default, _burst);
+    }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
@@ -91,27 +116,22 @@ class WaymakerBomb(BossModule module) : Components.GenericAOEs(module, AID.Burst
         if (boss.IsDead || !boss.IsTargetable)
             return;
 
-        foreach (var b in Lying.Where(InPath))
-            hints.AddForbiddenZone(_shape, b.Position);
-
-        var carrying = actor.FindStatus(SID.Carrying) != null;
-        if (carrying)
+        if (actor.FindStatus(SID.Carrying) != null)
         {
-            var spot = DropSpot();
-            hints.GoalZones.Add(AIHints.GoalProximity(spot, 2, 10));
-            if (actor.Position.InCircle(spot, 2.5f))
-                hints.ActionsToExecute.Push(_putDown, actor, ActionQueue.Priority.High);
+            hints.GoalZones.Add(AIHints.GoalProximity(boss.Position, 4, 10));
+            if (Left <= 2.5f || Left <= 4.5f && actor.Position.InCircle(boss.Position, 5 + boss.HitboxRadius) && !InFire(actor.Position))
+                SetDown.Push(hints, actor);
             return;
         }
-        if (Raid.WithoutSlot().Any(p => p.FindStatus(SID.Carrying) != null) || _armed.Count > 0)
-            return; // someone has it, or one is about to go off
+        if (Left < 6 || Raid.WithoutSlot().Any(p => p.FindStatus(SID.Carrying) != null))
+            return; // too late to carry it anywhere, or someone has it
 
-        if (Lying.Where(b => !InPath(b)).MinBy(b => (b.Position - actor.Position).LengthSq()) is { } loose)
+        if (Lying.Where(b => !InFire(b.Position)).MinBy(b => (b.Position - actor.Position).LengthSq()) is { } bomb)
         {
-            if (Runner(actor, loose.Position))
-                hints.InteractWithTarget = loose;
+            if (Runner(actor, bomb.Position))
+                hints.InteractWithTarget = bomb;
         }
-        else if (!Lying.Any() && WorldState.Actors.FirstOrDefault(a => a.OID == (uint)OID.BlastingDeviceObj && a.IsTargetable) is { } device && Runner(actor, device.Position))
+        else if (!Lying.Any() && WorldState.Actors.FirstOrDefault(a => a.OID == (uint)OID.BlastingDeviceObj && a.IsTargetable) is { } device && !InFire(device.Position) && Runner(actor, device.Position))
         {
             hints.InteractWithTarget = device;
         }
@@ -121,32 +141,13 @@ class WaymakerBomb(BossModule module) : Components.GenericAOEs(module, AID.Burst
     {
         base.AddHints(slot, actor, hints);
         if (actor.FindStatus(SID.Carrying) != null)
-            hints.Add(actor.Position.InCircle(DropSpot(), 2.5f) ? "Put the bomb down now, then step out of its ring" : "Carry the bomb in front of Gogmagolem", false);
+            hints.Add(Left <= 4.5f ? "Set Down next to Gogmagolem now and get 7y away!" : $"Take the bomb to Gogmagolem, Set Down with ~4s left ({Left:f0}s)", Left <= 4.5f);
     }
 
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _armed.Select(b => new AOEInstance(_shape, b.Bomb.Position, default, b.Burst));
-
-    public override void OnActorTimelineStateChange(Actor actor, uint state)
-    {
-        if (actor.OID == (uint)OID.WaymakerBomb1 && state == 0x00100000) // timeline state 0x10 (vbm packs it as state << 16 | mask)
-            _armed.Add((actor, WorldState.FutureTime(3.1f)));
-    }
-
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
-    {
-        if (spell.Action == WatchedAction)
-        {
-            ++NumCasts;
-            _armed.RemoveAll(b => b.Bomb.Position.AlmostEqual(spell.TargetXZ, 1));
-        }
-    }
-
-    public override void OnActorDestroyed(Actor actor) => _armed.RemoveAll(b => b.Bomb == actor);
-
-    // a faint ring the size of the blast on every bomb lying unarmed and round whoever carries one, to eyeball it walking away (Nonu)
+    // a faint ring the size of the blast on every bomb lying around and round whoever carries one, to eyeball it walking away (Nonu)
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        foreach (var b in WorldState.Actors.Where(a => a.OID == (uint)OID.WaymakerBomb1 && a.IsTargetable && !_armed.Any(x => x.Bomb == a)))
+        foreach (var b in Lying)
             Arena.AddCircle(b.Position, _shape.Radius, ArenaColor.Object);
         foreach (var p in Raid.WithoutSlot().Where(p => p.FindStatus(SID.Carrying) != null))
             Arena.AddCircle(p.Position, _shape.Radius, ArenaColor.Object);
@@ -155,7 +156,8 @@ class WaymakerBomb(BossModule module) : Components.GenericAOEs(module, AID.Burst
 
 // Rockslide (instant 45y line, 8y wide) has no cast, marker or visual tell in the logs: the boss turns to a player and fires.
 
-class KindlingSpriteAdds(BossModule module) : Components.Adds(module, (uint)OID.KindlingSprite);
+// Nonu: kill the Kindling Sprites before Gogmagolem
+class KindlingSpriteAdds(BossModule module) : Components.Adds(module, (uint)OID.KindlingSprite, 1);
 
 // When Gogmagolem dies, Biggy (the goblin who rode it) appears on the spot, dead. About 8s later he gets up, smashes the Improved
 // Blasting Device and fights until killed; the room stays sealed until then (2026-11-27 run: up 466.6, dead 471.6).
