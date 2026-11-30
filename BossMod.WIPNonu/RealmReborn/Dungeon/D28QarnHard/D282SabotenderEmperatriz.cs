@@ -23,7 +23,7 @@ class ThreeThousandNeedles(BossModule module) : Components.StandardAOEs(module, 
 // cast three times in the 2026-11-29 run and stopped every time (each within 2-11s of starting) by the party's damage
 class HundredThousandNeedles(BossModule module) : Components.CastHint(module, AID.HundredThousandNeedles, "100,000 Needles: burn her to stop the cast!", true);
 // Nonu's order: the Guardia first (it shields her), then her while 100,000 Needles is being cast (burn it down), then the
-// Soldados, then the Campeador, then her the rest of the time
+// Campeador, then the Soldados (Nonu, 2026-11-30: the Campeador came too late behind them), then her the rest of the time
 class Priorities(BossModule module) : BossComponent(module)
 {
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
@@ -35,8 +35,8 @@ class Priorities(BossModule module) : BossComponent(module)
             {
                 OID.SabotenderGuardia => 5,
                 OID.Boss => burn ? 4 : 0,
-                OID.SabotenderSoldado => 3,
-                OID.SabotenderCampeador => 2,
+                OID.SabotenderCampeador => 3,
+                OID.SabotenderSoldado => 2,
                 _ => e.Priority
             };
         }
