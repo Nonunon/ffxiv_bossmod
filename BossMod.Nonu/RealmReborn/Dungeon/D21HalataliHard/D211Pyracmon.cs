@@ -103,6 +103,6 @@ class D211PyracmonStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 21, NameID = 2597, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 21, NameID = 2597)]
 // round room: circle fitted to the vnavmesh wall trace (33 wall points, median 0.17y off); ledges and a ring path lie outside it
 public class D211Pyracmon(ModuleInit init) : BossModule(init, new(-68.8f, -103.5f), new ArenaBoundsCircle(21.4f));

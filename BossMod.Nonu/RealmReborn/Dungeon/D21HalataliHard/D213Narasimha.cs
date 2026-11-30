@@ -140,7 +140,7 @@ class D213NarasimhaStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 21, NameID = 2603, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 21, NameID = 2603)]
 // round platform: the vnavmesh wall trace is a near-perfect 20y circle (22 points, median 0.06y off), widened to 21y because
 // players stood up to 20.8y out. The fight opens on four adventurers while Narasimha and Mumuepo wait untargetable; the two
 // bosses then fight together and either can die first, so the module runs until both are dead.

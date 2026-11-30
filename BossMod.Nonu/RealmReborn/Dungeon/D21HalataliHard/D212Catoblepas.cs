@@ -81,6 +81,6 @@ class D212CatoblepasStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 21, NameID = 2598, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 21, NameID = 2598)]
 // round room: circle fitted to the vnavmesh wall trace (64 wall points, median 0.42y off); an outer ring lies past a thin wall
 public class D212Catoblepas(ModuleInit init) : BossModule(init, new(149, 225), new ArenaBoundsCircle(21.7f));
