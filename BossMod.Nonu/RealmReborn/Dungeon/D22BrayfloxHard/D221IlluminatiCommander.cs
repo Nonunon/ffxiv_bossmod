@@ -62,7 +62,7 @@ class D221IlluminatiCommanderStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 20, NameID = 2548, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 20, NameID = 2548)]
 public class D221IlluminatiCommander(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // vnavmesh floor (inflated 0.5y), the long room, closed at the north and south corridors
