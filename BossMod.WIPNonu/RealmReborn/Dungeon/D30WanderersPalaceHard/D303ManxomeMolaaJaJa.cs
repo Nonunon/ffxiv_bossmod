@@ -85,8 +85,10 @@ class RottingLungs(BossModule module) : Components.GenericStackSpread(module)
 // 12.3-13.1y, lost them at 13.0-14.3y, and gained them again standing at 14.7-14.9y (the check seems to run every few seconds),
 // so it reaches the boss's centre at ~15y. Nonu's /vbm d circle (2026-11-29) matched the ground marker at 12y, i.e. 12y plus the
 // boss's 2.16 hitbox (and a bit), so the marker is drawn at 12y and the boss counts as inside within 15y. Standards last the whole fight (three or four by the end) and are targetable: killing one dropped the buffs
-// at once, but that's the party's call, so target priority is left alone. The tank holding the boss walks out of the newest
-// standard and any the boss stands in (to 19y, so he follows to past 15y); all of them would cover most of the room by the end.
+// at once, but that's the party's call, so the AI never picks one itself (pointless priority: still hit by AoEs, still
+// targetable by hand). Left equal to the boss, a tank walked out of melee by a new standard Shield Lobbed the nearest standard
+// twice (2026-11-30 PLD run, +122 and +144). The tank holding the boss walks out of the newest standard and any the boss stands
+// in (to 19y, so he follows to past 15y); all of them would cover most of the room by the end.
 class SacredStandards(BossModule module) : BossComponent(module)
 {
     private const float DrawRadius = 12;
@@ -104,6 +106,8 @@ class SacredStandards(BossModule module) : BossComponent(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        foreach (var e in hints.PotentialTargets.Where(e => e.Actor.OID == (uint)OID.SacredStandard))
+            e.Priority = AIHints.Enemy.PriorityPointless;
         if (actor.Role != Role.Tank || Module.PrimaryActor.TargetID != actor.InstanceID)
             return;
         var newest = Live.LastOrDefault();
