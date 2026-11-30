@@ -35,12 +35,12 @@ class PoisonDust(BossModule module) : Components.StandardAOEs(module, AID.Poison
 class EerieSoundwave(BossModule module) : Components.RaidwideCast(module, AID.EerieSoundwave);
 class PlagueSwipe(BossModule module) : Components.StandardAOEs(module, AID.PlagueSwipe, new AOEShapeCone(16, 45.Degrees()));
 class CorrosiveGale(BossModule module) : Components.StandardAOEs(module, AID.CorrosiveGale, new AOEShapeRect(44, 2.5f));
-// instant frontal at his target (hits within 4 degrees of it in the 2026-11-28 run, 8.8-12y out); the width is a guess
+// instant frontal at his target: 90 degrees (Nonu's 2026-11-29 GNB run hit the Black Mage at 44 degrees, missed them at 46-47)
 class Stormwind(BossModule module) : Components.Cleave(module, AID.Stormwind, new AOEShapeCone(16, 45.Degrees()));
 
 // Arioch is only targetable while someone has Scale Flakes, and he goes for whoever has the most stacks, so the tank wants them.
 // A Ranch Wamoura sprays its flakes in a cone off its front when it dies (hits within 48 degrees of its facing, up to 7y, in
-// the 2026-11-28 run; drawn as Poison Dust's 120 degrees). The cone is drawn on wamouras below 25% HP: the tank stands in it,
+// the 2026-11-28 run, missed at 74 and 141 degrees in the 11-29 run; drawn as Poison Dust's 120 degrees). The cone is drawn on wamouras below 25% HP: the tank stands in it,
 // everyone else stays out. When the tank's stacks run low another wamoura should die in front of them: in the 2026-11-28
 // run they ran out at +45s and he flew up (Climb) and regenerated until a wamoura was killed.
 class ScaleFlakes(BossModule module) : Components.GenericAOEs(module, AID.ScaleFlakes)
@@ -54,6 +54,20 @@ class ScaleFlakes(BossModule module) : Components.GenericAOEs(module, AID.ScaleF
         var tank = actor.Role == Role.Tank;
         foreach (var w in Dying)
             yield return new(_shape, w.Position, w.Rotation, default, tank ? ArenaColor.SafeFromAOE : 0, Risky: !tank);
+    }
+
+    // the tank (or, with no tank, whoever the wamoura is hitting) is pulled into the cone 3.5y ahead of the wamoura: the flakes hit
+    // at 2.1-3.4y and 1-12 degrees off its facing, and missed at 74 and 141 degrees (Nonu's 2026-11-29 GNB run)
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var noTank = !Raid.WithoutSlot().Any(p => p.Role == Role.Tank);
+        foreach (var w in Dying)
+        {
+            if (actor.Role == Role.Tank || noTank && w.TargetID == actor.InstanceID)
+                hints.GoalZones.Add(AIHints.GoalProximity(w.Position + 3.5f * w.Rotation.ToDirection(), 3.5f, 10));
+            else
+                hints.AddForbiddenZone(_shape, w.Position, w.Rotation);
+        }
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
@@ -96,10 +110,13 @@ class D202AriochStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 22, NameID = 2560, Incomplete = true)]
-public class D202Arioch(ModuleInit init) : BossModule(init, new(-20.2f, 70.6f), new ArenaBoundsCircle(18.5f))
+public class D202Arioch(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
-    // Nonu's Workbench outline (2026-11-30) is nearly round: the largest circle inside it is 18.5y, giving up ~1y at the north
-    // and south and the west alcove (Nonu's ask)
+    // vnavmesh floor (inflated 0.5y), the round room with its west and east corridors closed
+    // Nonu's Workbench outline (2026-11-30) with the west doorway flattened like the east one (Nonu's ask), so the AI isn't
+    // drawn into either; the ranch wamouras spawn near the four diagonals, outside any circle that fits
+    private static readonly WPos ArenaCenter = new(-20f, 70f);
+    private static readonly ArenaBoundsCustom ArenaShape = new(21, new([new RelPolygonWithHoles([new(7.44f, -17.97f), new(13.35f, -14.12f), new(17.71f, -7.97f), new(18.36f, -5.56f), new(18.36f, 5.55f), new(17.71f, 7.97f), new(13.35f, 14.12f), new(7.44f, 17.97f), new(-0.25f, 19.51f), new(-7.45f, 17.97f), new(-12.57f, 14.64f), new(-14.64f, 12.57f), new(-17.71f, 7.96f), new(-18.36f, 5.55f), new(-18.36f, -5.56f), new(-17.71f, -7.97f), new(-13.35f, -14.11f), new(-9.42f, -16.74f), new(-6.49f, -16.98f), new(-5.27f, -18.45f), new(-0.25f, -19.51f)])]));
 
     // he starts untargetable and hovering: the fight starts when the first wamoura is attacked
     protected override bool CheckPull() => base.CheckPull() || Enemies(OID.RanchWamoura).Any(w => w.InCombat);
