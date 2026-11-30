@@ -225,7 +225,7 @@ class D182GogmagolemStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 18, NameID = 2285, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 18, NameID = 2285)]
 public class D182Gogmagolem(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // Biggy is the second half of the fight: done once he has stood up and died, or if he never shows within 15s of the boss's death

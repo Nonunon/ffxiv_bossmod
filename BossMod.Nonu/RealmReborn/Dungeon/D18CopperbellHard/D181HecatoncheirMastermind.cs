@@ -95,7 +95,7 @@ class D181HecatoncheirMastermindStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 18, NameID = 2282, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 18, NameID = 2282)]
 public class D181HecatoncheirMastermind(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // the fight runs along a winding bridge: vnavmesh floor, closed at its two ends just past where players stood in 4 logs

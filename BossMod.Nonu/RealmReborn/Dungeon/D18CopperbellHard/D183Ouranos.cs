@@ -312,7 +312,7 @@ class D183OuranosStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 18, NameID = 2289, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 18, NameID = 2289)]
 public class D183Ouranos : BossModule
 {
     // vnavmesh floor, closed at the south corridor; players used the whole room, out to 50y from the boss

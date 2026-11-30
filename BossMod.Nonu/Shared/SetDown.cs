@@ -5,7 +5,8 @@ namespace BossMod;
 // General Action 18 "Set Down" (Put down the object you are carrying): the single hotbar button while carrying a Waymaker Bomb
 // or a Crystallized Rock in Copperbell Mines (Hard), and likely other old carry mechanics. The core doesn't register it, and the
 // action queue discards unregistered actions, so it's added here once.
-// TODO: register it in ActionDefinitions next to Sprint (a one-line core PR) and drop this shim.
+// TODO: drop this shim once the store BossMod registers it (branch SetMeDown, ActionDefinitions.IDGeneralSetDown); until then
+// it skips itself when the core already knows the action.
 public static class SetDown
 {
     public static readonly ActionID ID = new(ActionType.General, 18);
