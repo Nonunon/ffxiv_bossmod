@@ -65,20 +65,39 @@ class ScaleFlakes(BossModule module) : Components.GenericAOEs(module, AID.ScaleF
 
     private bool NeedsFlakes(Actor actor) => actor.FindStatus(SID.ScaleFlakes) is not { } st || (st.ExpireAt - WorldState.CurrentTime).TotalSeconds < 12;
 
-    // the wamouras don't turn, so every live one's cone is drawn (Nonu, 2026-11-29); it only counts as danger for the others once
-    // the wamoura is below 25% HP
+    // flakes are wanted while the taker has none or under 12s left, or while he's up in the air
+    private bool Wanted(Actor actor) => NeedsFlakes(actor) || !Module.PrimaryActor.IsTargetable || Module.PrimaryActor.FindStatus(SID.Hover) != null;
+
+    // The wamouras don't turn, so every live one's cone is outlined all the time, before the pull too (Nonu, 2026-11-29). It fills
+    // green for the taker only while flakes are wanted or the wamoura is dying, and counts as danger for the others once it's below
+    // 25% HP.
+    public static void DrawOutlines(BossModule module)
+    {
+        foreach (var w in module.Enemies(OID.RanchWamoura).Where(w => !w.IsDead && w.IsTargetable))
+            module.Arena.AddCone(w.Position, _shape.Radius, w.Rotation, _shape.HalfAngle, ArenaColor.Object);
+    }
+
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
         foreach (var w in Live)
         {
-            var taker = Taker(actor, w);
-            yield return new(_shape, w.Position, w.Rotation, default, taker ? ArenaColor.SafeFromAOE : 0, Risky: !taker && IsDying(w));
+            if (Taker(actor, w))
+            {
+                if (IsDying(w) || Wanted(actor))
+                    yield return new(_shape, w.Position, w.Rotation, default, ArenaColor.SafeFromAOE, Risky: false);
+            }
+            else if (IsDying(w))
+            {
+                yield return new(_shape, w.Position, w.Rotation);
+            }
         }
     }
 
+    public override void DrawArenaForeground(int pcSlot, Actor pc) => DrawOutlines(Module);
+
     // the taker is pulled into the cone 3.5y ahead of the wamoura: the flakes hit at 2.1-3.4y and 1-12 degrees off its facing, and
     // missed at 74 and 141 degrees (Nonu's 2026-11-29 GNB run). Strongly once it's dying, weakly ahead of time while their flakes
-    // are missing or under 12s; the others keep out of dying ones.
+    // are wanted; the others keep out of dying ones.
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         var dying = Dying.ToList();
@@ -89,7 +108,7 @@ class ScaleFlakes(BossModule module) : Components.GenericAOEs(module, AID.ScaleF
             {
                 if (IsDying(w))
                     hints.GoalZones.Add(AIHints.GoalProximity(spot, 3.5f, 10));
-                else if (dying.Count == 0 && NeedsFlakes(actor))
+                else if (dying.Count == 0 && Wanted(actor))
                     hints.GoalZones.Add(AIHints.GoalProximity(spot, 3.5f, 2));
             }
             else if (IsDying(w))
@@ -180,7 +199,13 @@ public class D202Arioch(ModuleInit init) : BossModule(init, ArenaCenter, ArenaSh
     // he starts untargetable and hovering: the fight starts when the first wamoura is attacked
     protected override bool CheckPull() => base.CheckPull() || Enemies(OID.RanchWamoura).Any(w => w.InCombat);
 
-    // the first wamoura spawns before he first lands, so it's drawn before the pull too (Nonu)
+    // the first wamoura spawns before he first lands, so it and its cone are drawn before the pull too (Nonu)
+    protected override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (StateMachine.ActiveState == null)
+            ScaleFlakes.DrawOutlines(this);
+    }
+
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
         Arena.Actor(PrimaryActor, ArenaColor.Enemy);
