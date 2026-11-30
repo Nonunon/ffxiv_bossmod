@@ -179,4 +179,11 @@ public class D202Arioch(ModuleInit init) : BossModule(init, ArenaCenter, ArenaSh
 
     // he starts untargetable and hovering: the fight starts when the first wamoura is attacked
     protected override bool CheckPull() => base.CheckPull() || Enemies(OID.RanchWamoura).Any(w => w.InCombat);
+
+    // the first wamoura spawns before he first lands, so it's drawn before the pull too (Nonu)
+    protected override void DrawEnemies(int pcSlot, Actor pc)
+    {
+        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.RanchWamoura), ArenaColor.Enemy);
+    }
 }
