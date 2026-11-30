@@ -32,10 +32,13 @@ class LightOfAnathema(BossModule module) : Components.StandardAOEs(module, AID.L
 // ~3s before its five Mummy Flamens appear; they stand ~4.75s, then walk straight across at ~6y/s and vanish ~11.6s after
 // appearing. Touching the opening coffins or a mummy gives Curse of the Mummy (one gain at an opening coffin in the 2026-11-29
 // MCH run). Drawn: the whole row's strip from the opening until the walk starts, then the strip each mummy still has to walk.
+// A walking mummy cursed Nonu three times at 1.76-1.81y off its line (2026-11-30 PLD run; R1.3 plus the player's ~0.5), so each
+// strip is 2y either side.
 class Mummies(BossModule module) : Components.GenericAOEs(module)
 {
     private const float Crossing = 40;
-    private static readonly AOEShapeRect _row = new(Crossing, 6.3f);
+    private const float HalfWidth = 2;
+    private static readonly AOEShapeRect _row = new(Crossing, 4.8f + HalfWidth);
     private readonly List<(WPos origin, Angle dir, DateTime opened)> _rows = [];
     private readonly List<(Actor mummy, WPos start, DateTime walk)> _mummies = [];
 
@@ -49,7 +52,7 @@ class Mummies(BossModule module) : Components.GenericAOEs(module)
                 continue;
             var left = Crossing - 3 - (m.Position - start).Length();
             if (left > 0)
-                yield return new(new AOEShapeRect(left, 1.5f), m.Position, m.Rotation, walk);
+                yield return new(new AOEShapeRect(left, HalfWidth), m.Position, m.Rotation, walk);
         }
     }
 
@@ -61,9 +64,11 @@ class Mummies(BossModule module) : Components.GenericAOEs(module)
             _rows.Add((actor.Position, actor.Rotation, WorldState.CurrentTime));
     }
 
+    // the mummies came 3.3-3.4s after the opening in the 2026-11-30 run and walk 4.75s later, so the row stays until 8.5s, past
+    // the walk start (it went at 7.75s before, leaving up to 0.4s with nothing drawn)
     public override void Update()
     {
-        _rows.RemoveAll(r => r.opened.AddSeconds(7.75f) < WorldState.CurrentTime);
+        _rows.RemoveAll(r => r.opened.AddSeconds(8.5f) < WorldState.CurrentTime);
     }
 
     public override void OnActorCreated(Actor actor)
