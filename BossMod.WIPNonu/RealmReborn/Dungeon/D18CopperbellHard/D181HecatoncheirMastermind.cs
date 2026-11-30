@@ -39,27 +39,35 @@ public enum AID : uint
 class Overpower(BossModule module) : Components.StandardAOEs(module, AID.Overpower, new AOEShapeCone(7.71f, 45.Degrees()));
 class DarkFireIII(BossModule module) : Components.StandardAOEs(module, AID.DarkFireIII, 5);
 
-// Dark Fire III always lands on the same three spots in the same order, (73.4,-91.6), (79.8,-79.2), (91.2,-66.4) (all three
-// runs), and 5.5s after the cast starts the bridge fire next to it lights (state 0004 0008) and spreads: Burns came at the
-// lighting and up to 2.4s after, 1.0-11.4y from the fire object, and wore off ~5.5s after (2026-11-30 PLD run, Nonu walking its
-// edges). Drawn as a 12y circle on that fire from the cast start until 4s after it lights.
+// Dark Fire III lands on fixed spots in a fixed order, (73.4,-91.6), (79.8,-79.2), (91.2,-66.4), then (77.4,-55.6) (all runs),
+// and 5.5s after each cast starts the bridge fire next to it lights (state 0004 0008) and burns until the boss dies. Each fire
+// covers the bridge from its start (south) up to a straight east-west edge: Nonu walked each edge alone (2026-11-30 solo PLD run)
+// and Burns came and went within a few tenths of z -86.0, -72.35 and -56.5, the same at every x tried. The fourth hasn't lit in
+// any run yet, so its edge is unknown. Drawn from the cast start, 0.5y past each edge, for the rest of the fight.
 class BridgeFire(BossModule module) : Components.GenericAOEs(module, AID.DarkFireIII)
 {
-    private static readonly AOEShapeCircle _shape = new(12);
-    private readonly List<(WPos Center, DateTime Lights)> _fires = [];
+    private static readonly AOEShapeRect _south = new(50, 50);
+    private readonly List<(float EdgeZ, DateTime Lights)> _fires = [];
 
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _fires.Select(f => new AOEInstance(_shape, f.Center, default, f.Lights));
+    private static float? EdgeZ(OID fire) => fire switch
+    {
+        OID.BridgeFire1 => -86.0f,
+        OID.BridgeFire2 => -72.35f,
+        OID.BridgeFire3 => -56.5f,
+        _ => null // TODO: the fourth fire's edge, once it lights in a run
+    };
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+        => _fires.Select(f => new AOEInstance(_south, new(Module.Center.X, f.EdgeZ + 0.5f), 180.Degrees(), f.Lights));
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         if (spell.Action != WatchedAction)
             return;
         var fire = WorldState.Actors.Where(a => (OID)a.OID is OID.BridgeFire1 or OID.BridgeFire2 or OID.BridgeFire3 or OID.BridgeFire4).MinBy(a => (a.Position - spell.LocXZ).LengthSq());
-        if (fire != null && fire.Position.InCircle(spell.LocXZ, 8))
-            _fires.Add((fire.Position, WorldState.FutureTime(5.5f)));
+        if (fire != null && fire.Position.InCircle(spell.LocXZ, 8) && EdgeZ((OID)fire.OID) is { } edge)
+            _fires.Add((edge, WorldState.FutureTime(5.5f)));
     }
-
-    public override void Update() => _fires.RemoveAll(f => f.Lights.AddSeconds(4) < WorldState.CurrentTime);
 }
 // a 20y blast on a 10s cast: kill the flambeau instead of running from it
 class SelfDestruct(BossModule module) : Components.CastHint(module, AID.SelfDestruct, "Kill the Flambeau!", true);
