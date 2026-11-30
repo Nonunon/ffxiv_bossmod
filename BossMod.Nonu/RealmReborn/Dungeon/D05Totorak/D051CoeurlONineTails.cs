@@ -25,7 +25,7 @@ class D051CoeurlONineTailsStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 1, NameID = 442, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 1, NameID = 442)]
 public class D051CoeurlONineTails(ModuleInit init) : BossModule(init, Room(init.Primary).Center, Room(init.Primary).Bounds)
 {
     // Coeurl O' Nine Tails is fought twice per run, in two rooms; both shapes are vnavmesh floor (inflated 0.5y) clipped to
