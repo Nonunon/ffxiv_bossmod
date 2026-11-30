@@ -25,17 +25,17 @@ class Snipers(BossModule module, uint oid) : Components.Adds(module, oid, 2)
                 yield return (s, t);
     }
 
-    // the M11N Foregone Fatality grab: a tank with no tether of its own walks onto the nearest tether held by a non-tank, short of
-    // the holder; everyone else keeps off tethers they don't hold, so they don't take them by accident
+    // the M11N Foregone Fatality grab: a tank walks onto the nearest tether held by a non-tank, short of the holder, even while
+    // holding one already (two Snipers in the 2026-11-30 PLD run: the second waited 8s for the first to die, its holder took two
+    // shots); everyone else keeps off tethers they don't hold, so they don't take them by accident
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         base.AddAIHints(slot, actor, assignment, hints);
         var tethers = Tethers().ToList();
         if (tethers.Count == 0)
             return;
-        var holding = tethers.Any(t => t.target == actor);
-        (Actor sniper, Actor target)? grab = actor.Role == Role.Tank && !holding
-            ? tethers.Where(t => t.target.Role != Role.Tank).MinBy(t => (actor.Position - GrabEnd(t.sniper, t.target)).LengthSq())
+        (Actor sniper, Actor target)? grab = actor.Role == Role.Tank
+            ? tethers.Where(t => t.target.Role != Role.Tank).Select(t => ((Actor sniper, Actor target)?)t).MinBy(t => (actor.Position - GrabEnd(t!.Value.sniper, t.Value.target)).LengthSq())
             : null;
         foreach (var (s, t) in tethers)
             if (t != actor && grab?.sniper != s)
