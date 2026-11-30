@@ -45,8 +45,9 @@ public enum IconID : uint
 
 class Nightmare(BossModule module) : Components.RaidwideCast(module, AID.Nightmare, "Raidwide + sleep");
 class NightTerror(BossModule module) : Components.StandardAOEs(module, AID.NightTerror, 8);
-// hits 8.8-10.8y out, misses at 0.7-6.4y (and 17.8y and 20.4y) in the 2026-11-28 run: get in close; outer edge unmeasured
-class UltimateTerror(BossModule module) : Components.StandardAOEs(module, AID.UltimateTerror, new AOEShapeDonut(7, 20));
+// hits 8.0-10.8y out, misses at 0.7-6.9y (and 17.8y and 20.4y) in the 11-28 and 11-29 runs: get in close; the hole is drawn at 6y
+// to be safe (Nonu), outer edge unmeasured
+class UltimateTerror(BossModule module) : Components.StandardAOEs(module, AID.UltimateTerror, new AOEShapeDonut(6, 20));
 class Frontal(BossModule module) : Components.Cleave(module, AID.AutoAttack, new AOEShapeCone(10.5f, 45.Degrees())); // width a guess
 
 // the orb lands near its target and pulses Critical Gravity (9.5y) every ~15s for the rest of the fight
