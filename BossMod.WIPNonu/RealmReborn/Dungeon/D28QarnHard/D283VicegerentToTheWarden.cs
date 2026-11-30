@@ -32,12 +32,12 @@ class LightOfAnathema(BossModule module) : Components.StandardAOEs(module, AID.L
 // ~3s before its five Mummy Flamens appear; they stand ~4.75s, then walk straight across at ~6y/s and vanish ~11.6s after
 // appearing. Touching the opening coffins or a mummy gives Curse of the Mummy (one gain at an opening coffin in the 2026-11-29
 // MCH run). Drawn: the whole row's strip from the opening until the walk starts, then the strip each mummy still has to walk.
-// A walking mummy cursed Nonu three times at 1.76-1.81y off its line (2026-11-30 PLD run; R1.3 plus the player's ~0.5), so each
-// strip is 2y either side.
+// Walking mummies cursed Nonu at 1.76-1.81y off their line in the first 2026-11-30 run and at 2.27y and 2.39y in the second, so
+// each strip is 3y either side (Nonu's call: comfortably bigger).
 class Mummies(BossModule module) : Components.GenericAOEs(module)
 {
     private const float Crossing = 40;
-    private const float HalfWidth = 2;
+    public const float HalfWidth = 3;
     private static readonly AOEShapeRect _row = new(Crossing, 4.8f + HalfWidth);
     private readonly List<(WPos origin, Angle dir, DateTime opened)> _rows = [];
     private readonly List<(Actor mummy, WPos start, DateTime walk)> _mummies = [];
@@ -85,7 +85,8 @@ class Mummies(BossModule module) : Components.GenericAOEs(module)
 }
 
 // a mummified player sits in the corner sarcophagus nearest them, then walks the diagonal to the opposite corner at ~6y/s, waits
-// ~7s and walks back, for as long as Mummification lasts, cursing whoever they touch: the diagonal is drawn for everyone else
+// ~7s and walks back, for as long as Mummification lasts, cursing whoever they touch: the diagonal is drawn for everyone else,
+// as wide as a mummy's strip (a mummified Red Mage cursed Nonu from 2.6y, 2026-11-30)
 class MummifiedPlayers(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly WPos[] _corners = [new(100.3f, -15), new(130.3f, 15.5f), new(100, 15.9f), new(130.5f, -14.9f)]; // opposite corners are pairs
@@ -95,7 +96,7 @@ class MummifiedPlayers(BossModule module) : Components.GenericAOEs(module)
     {
         foreach (var (id, (from, to)) in _paths)
             if (id != actor.InstanceID)
-                yield return new(new AOEShapeRect((to - from).Length(), 1.5f), from, Angle.FromDirection(to - from));
+                yield return new(new AOEShapeRect((to - from).Length(), Mummies.HalfWidth), from, Angle.FromDirection(to - from));
     }
 
     public override void OnStatusGain(Actor actor, in ActorStatus status)
