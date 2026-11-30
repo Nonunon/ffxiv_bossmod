@@ -82,8 +82,9 @@ public class D091MyrmidonPrincess(ModuleInit init) : BossModule(init, ArenaCente
             e.Priority = (OID)e.Actor.OID switch
             {
                 OID.MyrmidonMarshal => 2,
+                OID.MyrmidonGuard or OID.MyrmidonSoldier => 1,
                 OID.Boss => 0,
-                _ => 1
+                _ => e.Priority
             };
         }
     }
