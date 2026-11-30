@@ -223,7 +223,46 @@ class Fodder(BossModule module) : BossComponent(module)
     {
         if (pc.FindStatus(SID.Carrying) != null && _spot is { } spot)
             Arena.AddCircle(spot, 2, ArenaColor.Safe);
+        // the rocks round the edge: dim the whole fight, lit up while the worm wants one (Nonu, for radar readers)
+        foreach (var r in Rocks)
+            Arena.Actor(r, Searching ? ArenaColor.Safe : ArenaColor.Object, true);
     }
+}
+
+// A rock put down on the sand is eaten 3.6-5.6s later and the worm surfaces right there 0.7-0.8s after with Earthbreak (6+R4.5
+// circle), which hit Nonu at 3.4y and 3.8y while waiting by the rock (2026-11-30 second solo run). So the spot is kept clear
+// from the moment the rock goes down until the worm comes up (or 9s).
+class WormSurfacing(BossModule module) : Components.GenericAOEs(module, AID.Earthbreak)
+{
+    private static readonly AOEShapeCircle _shape = new(11);
+    private static readonly uint[] _rocks = [(uint)OID.CrystallizedRock, (uint)OID.CrystallizedRock1, (uint)OID.CrystallizedRock2, (uint)OID.CrystallizedRock3, (uint)OID.CrystallizedRock4];
+    private readonly List<(WPos Spot, DateTime Placed)> _spots = [];
+    private DateTime _lastDrop;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _spots.Select(s => new AOEInstance(_shape, s.Spot, default, s.Placed.AddSeconds(5)));
+
+    public override void OnStatusLose(Actor actor, in ActorStatus status)
+    {
+        if (status.ID == (uint)SID.Carrying && actor.Type == ActorType.Player)
+            _lastDrop = WorldState.CurrentTime;
+    }
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if (_rocks.Contains(actor.OID) && (WorldState.CurrentTime - _lastDrop).TotalSeconds < 1)
+            _spots.Add((actor.Position, WorldState.CurrentTime));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            _spots.RemoveAll(s => s.Spot.InCircle(caster.Position, 4));
+        }
+    }
+
+    public override void Update() => _spots.RemoveAll(s => s.Placed.AddSeconds(9) < WorldState.CurrentTime);
 }
 
 // Nonu: the Rocksplitters before Ouranos
@@ -240,7 +279,8 @@ class D183OuranosStates : StateMachineBuilder
             .ActivateOnEnter<PowerAttack>()
             .ActivateOnEnter<SandPillar>()
             .ActivateOnEnter<BottomlessDesert>()
-            .ActivateOnEnter<Fodder>();
+            .ActivateOnEnter<Fodder>()
+            .ActivateOnEnter<WormSurfacing>();
     }
 }
 
