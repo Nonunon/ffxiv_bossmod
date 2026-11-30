@@ -187,7 +187,7 @@ class D202AriochStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 22, NameID = 2560, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 22, NameID = 2560)]
 public class D202Arioch(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // vnavmesh floor (inflated 0.5y), the round room with its west and east corridors closed

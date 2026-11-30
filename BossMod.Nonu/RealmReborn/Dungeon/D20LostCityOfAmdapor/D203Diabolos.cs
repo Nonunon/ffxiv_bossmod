@@ -211,5 +211,5 @@ class D203DiabolosStates : StateMachineBuilder
 }
 
 // the round room's floor (vnavmesh, inflated 0.5y) is a circle to within ~0.4y; the doors stand on a 22.1y ring inside it (Nonu's ask)
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 22, NameID = 2564, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 22, NameID = 2564)]
 public class D203Diabolos(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(23.5f));
