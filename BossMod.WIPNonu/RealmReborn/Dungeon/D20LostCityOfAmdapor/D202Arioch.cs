@@ -43,33 +43,59 @@ class Stormwind(BossModule module) : Components.Cleave(module, AID.Stormwind, ne
 
 // Arioch is only targetable while someone has Scale Flakes, and he goes for whoever has the most stacks, so the tank wants them.
 // A Ranch Wamoura sprays its flakes in a cone off its front when it dies (hits within 48 degrees of its facing, up to 7y, in
-// the 2026-11-28 run, missed at 74 and 141 degrees in the 11-29 run; drawn as Poison Dust's 120 degrees). The cone is drawn on wamouras below 25% HP: the tank stands in it,
+// the 2026-11-28 run, missed at 74 and 141 degrees in the 11-29 run; drawn as Poison Dust's 120 degrees). Every live wamoura's cone is drawn; below 25% HP the tank stands in it,
 // everyone else stays out. When the tank's stacks run low another wamoura should die in front of them: in the 2026-11-28
 // run they ran out at +45s and he flew up (Climb) and regenerated until a wamoura was killed.
 class ScaleFlakes(BossModule module) : Components.GenericAOEs(module, AID.ScaleFlakes)
 {
     private static readonly AOEShapeCone _shape = new(11, 60.Degrees());
 
-    private IEnumerable<Actor> Dying => Module.Enemies(OID.RanchWamoura).Where(w => !w.IsDead && w.IsTargetable && w.HPMP.MaxHP > 0 && w.HPMP.CurHP < w.HPMP.MaxHP / 4);
+    private IEnumerable<Actor> Live => Module.Enemies(OID.RanchWamoura).Where(w => !w.IsDead && w.IsTargetable);
+    private static bool IsDying(Actor w) => w.HPMP.MaxHP > 0 && w.HPMP.CurHP < w.HPMP.MaxHP / 4;
+    private IEnumerable<Actor> Dying => Live.Where(IsDying);
 
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    // who should catch the flakes: the tank, or with no tank whoever the wamoura is hitting (anyone, solo)
+    private bool Taker(Actor actor, Actor w)
     {
-        var tank = actor.Role == Role.Tank;
-        foreach (var w in Dying)
-            yield return new(_shape, w.Position, w.Rotation, default, tank ? ArenaColor.SafeFromAOE : 0, Risky: !tank);
+        if (actor.Role == Role.Tank)
+            return true;
+        var party = Raid.WithoutSlot().ToList();
+        return !party.Any(p => p.Role == Role.Tank) && (w.TargetID == actor.InstanceID || party.Count == 1);
     }
 
-    // the tank (or, with no tank, whoever the wamoura is hitting) is pulled into the cone 3.5y ahead of the wamoura: the flakes hit
-    // at 2.1-3.4y and 1-12 degrees off its facing, and missed at 74 and 141 degrees (Nonu's 2026-11-29 GNB run)
+    private bool NeedsFlakes(Actor actor) => actor.FindStatus(SID.ScaleFlakes) is not { } st || (st.ExpireAt - WorldState.CurrentTime).TotalSeconds < 12;
+
+    // the wamouras don't turn, so every live one's cone is drawn (Nonu, 2026-11-29); it only counts as danger for the others once
+    // the wamoura is below 25% HP
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        foreach (var w in Live)
+        {
+            var taker = Taker(actor, w);
+            yield return new(_shape, w.Position, w.Rotation, default, taker ? ArenaColor.SafeFromAOE : 0, Risky: !taker && IsDying(w));
+        }
+    }
+
+    // the taker is pulled into the cone 3.5y ahead of the wamoura: the flakes hit at 2.1-3.4y and 1-12 degrees off its facing, and
+    // missed at 74 and 141 degrees (Nonu's 2026-11-29 GNB run). Strongly once it's dying, weakly ahead of time while their flakes
+    // are missing or under 12s; the others keep out of dying ones.
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        var noTank = !Raid.WithoutSlot().Any(p => p.Role == Role.Tank);
-        foreach (var w in Dying)
+        var dying = Dying.ToList();
+        foreach (var w in Live)
         {
-            if (actor.Role == Role.Tank || noTank && w.TargetID == actor.InstanceID)
-                hints.GoalZones.Add(AIHints.GoalProximity(w.Position + 3.5f * w.Rotation.ToDirection(), 3.5f, 10));
-            else
+            var spot = w.Position + 3.5f * w.Rotation.ToDirection();
+            if (Taker(actor, w))
+            {
+                if (IsDying(w))
+                    hints.GoalZones.Add(AIHints.GoalProximity(spot, 3.5f, 10));
+                else if (dying.Count == 0 && NeedsFlakes(actor))
+                    hints.GoalZones.Add(AIHints.GoalProximity(spot, 3.5f, 2));
+            }
+            else if (IsDying(w))
+            {
                 hints.AddForbiddenZone(_shape, w.Position, w.Rotation);
+            }
         }
     }
 
@@ -78,7 +104,7 @@ class ScaleFlakes(BossModule module) : Components.GenericAOEs(module, AID.ScaleF
         if (actor.Role == Role.Tank)
         {
             if (Dying.Any())
-                hints.Add("Stand in front of the dying wamoura for Scale Flakes", !ActiveAOEs(slot, actor).Any(a => a.Check(actor.Position)));
+                hints.Add("Stand in front of the dying wamoura for Scale Flakes", !Dying.Any(w => _shape.Check(actor.Position, w.Position, w.Rotation)));
         }
         else
         {
