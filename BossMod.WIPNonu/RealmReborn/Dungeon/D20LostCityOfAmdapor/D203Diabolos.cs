@@ -24,6 +24,8 @@ public enum AID : uint
     CriticalGravity = 1891, // GravityOrb->self, no cast, range 8+R circle, every ~15s
     Noctoshield = 1892, // Boss->self, no cast, single-target
     RuinousOmen = 1893, // Boss->self, 14.7s cast, range 50, three stacks of Diabolic Curse unless Voidbound by the doors
+    GateIn = 1888, // DiabolicGate->self, no cast, pulls the player at the second door into the void
+    GateOut = 1889, // DiabolicGate->self, no cast, throws them out at the first door with one Diabolic Curse
     UltimateTerror = 1894, // Boss->self, 3.7s cast, donut
     NightTerror = 1895, // Boss->location, 2.7s cast, range 8 circle
 }
@@ -32,6 +34,8 @@ public enum SID : uint
 {
     DiabolicCurse = 424, // damage taken up, stacks
     Sleep = 423,
+    Terror = 66, // the gate pulling you in
+    Voidbound = 468, // in the void, Ruinous Omen misses
 }
 
 public enum IconID : uint
@@ -55,6 +59,13 @@ class Graviball(BossModule module) : Components.GenericBaitAway(module, centerAt
             CurrentBaits.Add(new(Module.PrimaryActor, actor, new AOEShapeCircle(9.5f)));
     }
 
+    // the icon doesn't always come (the 725s Graviball in the 2026-11-29 MCH run had none, and wasn't drawn), so the cast adds it too
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID == (uint)AID.Graviball && WorldState.Actors.Find(spell.TargetID) is { } t && !CurrentBaits.Any(b => b.Target == t))
+            CurrentBaits.Add(new(Module.PrimaryActor, t, new AOEShapeCircle(9.5f)));
+    }
+
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         if (spell.Action.ID == (uint)AID.Graviball)
@@ -70,18 +81,107 @@ class Graviball(BossModule module) : Components.GenericBaitAway(module, centerAt
     }
 }
 
-// Ruinous Omen is beaten by going through a pair of matching doors during the cast (Voidbound while in transit). Only some
-// doors can be opened: at the start of the 2026-11-28 run two went targetable, at (-15.7,-15.7) and (22.2,0). Nobody used them
-// in that run, so the doors are only drawn and called out, the AI doesn't open them yet.
-// TODO: which doors pair up, how they're opened, and whether the AI should use them
-class RuinousOmen(BossModule module) : Components.RaidwideCast(module, AID.RuinousOmen, "Ruinous Omen: go through a matching door pair!")
+// Ruinous Omen (three Diabolic Curse) misses anyone Voidbound at the cast end, and a pair of matching doors takes you there
+// (Nonu, 2026-11-29 MCH run). The pairs go by OID, 1E9470+i with 1E913E+i (all four pairs used once that run); their places on
+// the ring change between runs. Interact with one door (it lights, EAnim 00040008; a lit door stayed lit for 70s in the 11-28 run),
+// then with its partner (00100020, every other door locks): 2.1s later the gate pulls you in (Terror), Voidbound starts 4.1s after
+// the second interact and lasts 6.1-6.5s, then you're thrown out at the first door with one Curse and the pair is gone. So the
+// second interact has to land 4.6-10s before the cast ends: 5.4s before was safe, 1.6s and 2.9s before were hit. Noctoshield
+// comes 5.2-6.7s before every Omen, so from then the AI lights the door of the shortest pair route and waits at its partner, and
+// goes through 8.5s before the end. Solo only so far: whether party members each need their own interacts is unknown.
+class DiabolicGates(BossModule module) : Components.CastHint(module, AID.RuinousOmen, "Ruinous Omen: go through a matching door pair!")
 {
-    private static readonly OID[] _gates = [OID.DiabolicalGateA, OID.DiabolicalGateB, OID.DiabolicalGateC, OID.DiabolicalGateD, OID.DiabolicalGateE, OID.DiabolicalGateF, OID.DiabolicalGateG, OID.DiabolicalGateH];
+    private static readonly uint[] _first = [0x1E9470, 0x1E9471, 0x1E9472, 0x1E9473];
+    private static readonly uint[] _second = [0x1E913E, 0x1E913F, 0x1E9140, 0x1E9141];
+    private Actor? _lit;
+    private bool _soon;
+
+    private Actor? Door(uint oid) => WorldState.Actors.FirstOrDefault(a => a.OID == oid && a.IsTargetable);
+    private Actor? Partner(Actor door)
+    {
+        var i = Array.IndexOf(_first, door.OID);
+        if (i >= 0)
+            return Door(_second[i]);
+        i = Array.IndexOf(_second, door.OID);
+        return i >= 0 ? Door(_first[i]) : null;
+    }
+    private IEnumerable<(Actor a, Actor b)> Pairs()
+    {
+        for (int i = 0; i < 4; ++i)
+            if (Door(_first[i]) is { } a && Door(_second[i]) is { } b)
+                yield return (a, b);
+    }
+    private bool InVoid(Actor p) => p.FindStatus(SID.Voidbound) != null || p.FindStatus(SID.Terror) != null;
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Casters.Count > 0 && !InVoid(actor))
+            hints.Add(_lit != null ? "Ruinous Omen: through the partner of the lit door, 5-10s before the cast ends!" : Hint);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (!_soon && Casters.Count == 0 || InVoid(actor))
+            return;
+        var left = Casters.Count > 0 ? (float)(Module.CastFinishAt(Casters[0].CastInfo) - WorldState.CurrentTime).TotalSeconds : 20;
+        if (left < 4.6f)
+            return; // too late to get in before it lands
+        if (_lit != null && Partner(_lit) is { } partner)
+        {
+            if (left <= 8.5f)
+                hints.InteractWithTarget = partner;
+            else
+                hints.GoalZones.Add(AIHints.GoalProximity(partner.Position, 2, 10));
+        }
+        else
+        {
+            // light the nearer door of the pair with the shortest walk (to it, then across)
+            var best = Pairs().Select(p => actor.DistanceToPoint(p.a.Position) < actor.DistanceToPoint(p.b.Position) ? (door: p.a, other: p.b) : (door: p.b, other: p.a))
+                .MinBy(p => actor.DistanceToPoint(p.door.Position) + (p.door.Position - p.other.Position).Length());
+            hints.InteractWithTarget = best.door;
+        }
+    }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        foreach (var g in _gates.SelectMany(o => Module.Enemies(o)).Where(g => g.IsTargetable))
-            Arena.AddCircle(g.Position, 1.5f, Casters.Count > 0 ? ArenaColor.Safe : ArenaColor.Object);
+        var target = _lit != null ? Partner(_lit) : null;
+        foreach (var (a, b) in Pairs())
+        {
+            var col = a == _lit || b == _lit ? ArenaColor.Safe : ArenaColor.Object;
+            Arena.AddCircle(a.Position, 1.5f, col);
+            Arena.AddCircle(b.Position, 1.5f, col);
+            if (_soon || Casters.Count > 0)
+                Arena.AddLine(a.Position, b.Position, col);
+        }
+        if (target != null)
+            Arena.AddCircle(target.Position, 2.5f, ArenaColor.Safe);
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        base.OnCastStarted(caster, spell);
+        if (spell.Action == WatchedAction)
+            _soon = false;
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action.ID == (uint)AID.Noctoshield)
+            _soon = true;
+        else if (spell.Action.ID == (uint)AID.GateOut)
+            _lit = null;
+    }
+
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        if (state == 0x00040008 && (_first.Contains(actor.OID) || _second.Contains(actor.OID)))
+            _lit = actor;
+    }
+
+    public override void OnUntargetable(Actor actor)
+    {
+        if (actor == _lit)
+            _lit = null;
     }
 }
 
@@ -96,14 +196,10 @@ class D203DiabolosStates : StateMachineBuilder
             .ActivateOnEnter<Frontal>()
             .ActivateOnEnter<GravityOrb>()
             .ActivateOnEnter<Graviball>()
-            .ActivateOnEnter<RuinousOmen>();
+            .ActivateOnEnter<DiabolicGates>();
     }
 }
 
+// the round room's floor (vnavmesh, inflated 0.5y) is a circle to within ~0.4y; the doors stand on a 22.1y ring inside it (Nonu's ask)
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 22, NameID = 2564, Incomplete = true)]
-public class D203Diabolos(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
-{
-    // vnavmesh floor (inflated 0.5y), the round room (doors on a 22.1y ring round (0,0)) with its southeast corridor closed
-    private static readonly WPos ArenaCenter = new(0, 0);
-    private static readonly ArenaBoundsCustom ArenaShape = new(25, new([new RelPolygonWithHoles([new(7.41f, -22.73f), new(11.5f, -20.94f), new(15.83f, -17.88f), new(19.15f, -14.3f), new(21.71f, -9.96f), new(23.5f, -4.34f), new(23.75f, 0f), new(23.5f, 4.34f), new(21.71f, 9.97f), new(17.89f, 15.82f), new(14.29f, 19.17f), new(12.5f, 20.06f), new(7.44f, 22.79f), new(0.02f, 23.75f), new(-4.34f, 23.5f), new(-9.96f, 21.71f), new(-14.3f, 19.15f), new(-17.88f, 15.83f), new(-20.94f, 11.5f), new(-22.73f, 7.41f), new(-23.75f, 2.8f), new(-23.75f, -2.8f), new(-22.73f, -7.41f), new(-20.94f, -11.5f), new(-17.88f, -15.83f), new(-14.3f, -19.15f), new(-9.96f, -21.71f), new(-4.34f, -23.5f), new(2.8f, -23.75f)])]));
-}
+public class D203Diabolos(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(23.5f));
