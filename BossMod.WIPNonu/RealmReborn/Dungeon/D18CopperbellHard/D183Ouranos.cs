@@ -7,9 +7,16 @@ public enum OID : uint
     AbyssWorm1 = 0x954, // R0.500, x3
     HecatoncheirRocksplitter = 0xA7A, // R1.900, x4
     Actor1E9004 = 0x1E9004, // R2.000, x6, EventObj type
-    CrystallizedRock = 0x1E90CE, // R0.500, x2, EventObj type
+    CrystallizedRock = 0x1E90CE, // R0.500, x2, EventObj type, round the room's edge, five at once (CE-D2)
+    CrystallizedRock3 = 0x1E90CF, // R0.500, EventObj type
+    CrystallizedRock4 = 0x1E90D0, // R0.500, EventObj type
     CrystallizedRock1 = 0x1E90D1, // R0.500, x2, EventObj type
     CrystallizedRock2 = 0x1E90D2, // R0.500, x2, EventObj type
+}
+
+public enum SID : uint
+{
+    Carrying = 404, // player, extra 3 while carrying a Crystallized Rock
 }
 
 public enum AID : uint
@@ -44,11 +51,13 @@ class PowerAttack(BossModule module) : Components.StandardAOEs(module, AID.Power
 class SandPillar(BossModule module) : Components.GenericAOEs(module, AID.SandPillar)
 {
     private static readonly AOEShapeCircle _shape = new(4);
-    private static readonly WPos[] _path = [new(-100.7f, 11.0f), new(-100.7f, 14.5f), new(-100.8f, 18.2f), new(-100.0f, 20.2f), new(-96.4f, 19.1f), new(-92.5f, 18.0f), new(-90.5f, 16.0f), new(-88.8f, 13.0f), new(-87.0f, 9.8f), new(-85.4f, 6.9f), new(-86.2f, 3.6f), new(-87.1f, 0.2f), new(-88.0f, -3.2f), new(-90.9f, -4.9f), new(-93.8f, -6.5f), new(-96.7f, -8.0f), new(-99.7f, -9.6f), new(-102.5f, -8.6f), new(-106.1f, -7.4f), new(-109.5f, -6.2f), new(-112.0f, -4.5f), new(-113.5f, -1.2f), new(-115.0f, 2.0f), new(-116.5f, 5.2f), new(-115.3f, 8.3f), new(-113.8f, 11.6f), new(-112.5f, 14.9f), new(-110.5f, 17.0f), new(-107.1f, 18.5f), new(-103.9f, 19.9f), new(-100.9f, 20.7f), new(-97.6f, 19.7f), new(-93.9f, 18.4f), new(-91.2f, 17.4f), new(-89.4f, 14.2f), new(-87.7f, 11.1f), new(-85.9f, 7.9f), new(-85.9f, 5.1f), new(-86.8f, 1.4f), new(-87.7f, -1.9f), new(-89.5f, -4.2f), new(-92.7f, -5.8f), new(-95.5f, -7.4f), new(-98.6f, -9.0f), new(-101.0f, -9.2f), new(-104.8f, -7.8f), new(-108.1f, -6.7f), new(-111.5f, -5.4f), new(-112.8f, -2.5f), new(-114.4f, 0.9f), new(-115.9f, 4.0f), new(-115.8f, 7.1f), new(-114.4f, 10.3f), new(-113.0f, 13.6f), new(-111.7f, 16.4f), new(-108.4f, 17.9f), new(-105.1f, 19.4f), new(-102.0f, 20.9f), new(-98.9f, 20.1f), new(-95.6f, 19.0f), new(-92.0f, 17.9f), new(-90.2f, 15.6f), new(-88.5f, 12.4f), new(-86.7f, 9.3f), new(-85.5f, 6.5f), new(-86.4f, 3.0f), new(-87.3f, -0.5f), new(-88.3f, -3.6f), new(-91.5f, -5.2f), new(-94.6f, -6.8f), new(-97.4f, -8.3f), new(-99.8f, -9.6f), new(-103.3f, -8.3f), new(-106.8f, -7.1f), new(-110.2f, -6.0f), new(-112.3f, -3.8f), new(-113.8f, -0.5f), new(-115.3f, 2.8f), new(-116.3f, 5.7f), new(-114.9f, 9.0f), new(-113.5f, 12.3f), new(-112.2f, 15.7f), new(-109.7f, 17.4f), new(-107.6f, 15.7f), new(-105.3f, 12.9f), new(-103.2f, 10.0f)];
+    public static readonly WPos[] Path = [new(-100.7f, 11.0f), new(-100.7f, 14.5f), new(-100.8f, 18.2f), new(-100.0f, 20.2f), new(-96.4f, 19.1f), new(-92.5f, 18.0f), new(-90.5f, 16.0f), new(-88.8f, 13.0f), new(-87.0f, 9.8f), new(-85.4f, 6.9f), new(-86.2f, 3.6f), new(-87.1f, 0.2f), new(-88.0f, -3.2f), new(-90.9f, -4.9f), new(-93.8f, -6.5f), new(-96.7f, -8.0f), new(-99.7f, -9.6f), new(-102.5f, -8.6f), new(-106.1f, -7.4f), new(-109.5f, -6.2f), new(-112.0f, -4.5f), new(-113.5f, -1.2f), new(-115.0f, 2.0f), new(-116.5f, 5.2f), new(-115.3f, 8.3f), new(-113.8f, 11.6f), new(-112.5f, 14.9f), new(-110.5f, 17.0f), new(-107.1f, 18.5f), new(-103.9f, 19.9f), new(-100.9f, 20.7f), new(-97.6f, 19.7f), new(-93.9f, 18.4f), new(-91.2f, 17.4f), new(-89.4f, 14.2f), new(-87.7f, 11.1f), new(-85.9f, 7.9f), new(-85.9f, 5.1f), new(-86.8f, 1.4f), new(-87.7f, -1.9f), new(-89.5f, -4.2f), new(-92.7f, -5.8f), new(-95.5f, -7.4f), new(-98.6f, -9.0f), new(-101.0f, -9.2f), new(-104.8f, -7.8f), new(-108.1f, -6.7f), new(-111.5f, -5.4f), new(-112.8f, -2.5f), new(-114.4f, 0.9f), new(-115.9f, 4.0f), new(-115.8f, 7.1f), new(-114.4f, 10.3f), new(-113.0f, 13.6f), new(-111.7f, 16.4f), new(-108.4f, 17.9f), new(-105.1f, 19.4f), new(-102.0f, 20.9f), new(-98.9f, 20.1f), new(-95.6f, 19.0f), new(-92.0f, 17.9f), new(-90.2f, 15.6f), new(-88.5f, 12.4f), new(-86.7f, 9.3f), new(-85.5f, 6.5f), new(-86.4f, 3.0f), new(-87.3f, -0.5f), new(-88.3f, -3.6f), new(-91.5f, -5.2f), new(-94.6f, -6.8f), new(-97.4f, -8.3f), new(-99.8f, -9.6f), new(-103.3f, -8.3f), new(-106.8f, -7.1f), new(-110.2f, -6.0f), new(-112.3f, -3.8f), new(-113.8f, -0.5f), new(-115.3f, 2.8f), new(-116.3f, 5.7f), new(-114.9f, 9.0f), new(-113.5f, 12.3f), new(-112.2f, 15.7f), new(-109.7f, 17.4f), new(-107.6f, 15.7f), new(-105.3f, 12.9f), new(-103.2f, 10.0f)];
     private const float Step = 0.6f;
     private WPos _prev, _last;
     private DateTime _prevAt, _lastAt, _resurface;
-    private int _index = -1; // index on _path of the last pillar, or -1 when off the path
+    private int _index = -1; // index on Path of the last pillar, or -1 when off the path
+
+    public WPos? LastPillar => Running ? _last : null;
 
     private bool Running => _lastAt != default && (WorldState.CurrentTime - _lastAt).TotalSeconds < 1.5;
 
@@ -57,16 +66,16 @@ class SandPillar(BossModule module) : Components.GenericAOEs(module, AID.SandPil
         if (_resurface != default)
         {
             for (var k = 0; k < 3; ++k)
-                yield return new(_shape, _path[k], default, _resurface.AddSeconds(Step * k));
+                yield return new(_shape, Path[k], default, _resurface.AddSeconds(Step * k));
             yield break;
         }
         if (!Running)
             yield break;
         if (_index >= 0)
         {
-            for (var k = 1; k <= 3 && _index + k < _path.Length; ++k)
-                yield return new(_shape, _path[_index + k], default, _lastAt.AddSeconds(Step * k));
-            if (_index + 3 < _path.Length)
+            for (var k = 1; k <= 3 && _index + k < Path.Length; ++k)
+                yield return new(_shape, Path[_index + k], default, _lastAt.AddSeconds(Step * k));
+            if (_index + 3 < Path.Length)
                 yield break;
         }
         var step = _last - _prev;
@@ -87,8 +96,8 @@ class SandPillar(BossModule module) : Components.GenericAOEs(module, AID.SandPil
         var from = _resurface != default ? 0 : Running && _index >= 0 ? _index + 3 : -1;
         if (from < 0)
             return;
-        for (var i = from; i < Math.Min(from + 12, _path.Length - 1); ++i)
-            Arena.AddLine(_path[i], _path[i + 1], ArenaColor.Danger);
+        for (var i = from; i < Math.Min(from + 12, Path.Length - 1); ++i)
+            Arena.AddLine(Path[i], Path[i + 1], ArenaColor.Danger);
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -101,11 +110,11 @@ class SandPillar(BossModule module) : Components.GenericAOEs(module, AID.SandPil
             (_last, _lastAt) = (spell.TargetXZ, WorldState.CurrentTime);
             // follow the path: the next index if it fits, else the nearest point when a trail starts
             var next = _index + 1;
-            if (_index >= 0 && next < _path.Length && _path[next].InCircle(_last, 1.5f))
+            if (_index >= 0 && next < Path.Length && Path[next].InCircle(_last, 1.5f))
                 _index = next;
             else
             {
-                var i = Array.FindIndex(_path, q => q.InCircle(_last, 1.5f));
+                var i = Array.FindIndex(Path, q => q.InCircle(_last, 1.5f));
                 _index = (_prevAt == default || (_lastAt - _prevAt).TotalSeconds > 1.5) ? i : -1;
             }
         }
@@ -136,6 +145,56 @@ class BottomlessDesert(BossModule module) : BossComponent(module)
     }
 }
 
+// Feeding it (2026-11-28 MCH run): a rock picked up at the edge (Carrying 404, extra 3) and put down on the worm's sand at
+// (-110.8,4.5) was gone 0.7s later and the worm's next trail started 2y from it, with no Bottomless Desert. While the worm is
+// searching, the closest non-healer picks up the nearest rock and carries it to the nearest point of the worm's path that's
+// clear of its next pillars. Putting it down is the carrier's hotbar button, whose item isn't known yet, so that's a callout.
+class Fodder(BossModule module) : BossComponent(module)
+{
+    private static readonly uint[] _rocks = [(uint)OID.CrystallizedRock, (uint)OID.CrystallizedRock1, (uint)OID.CrystallizedRock2, (uint)OID.CrystallizedRock3, (uint)OID.CrystallizedRock4];
+
+    private bool Searching => ((D183Ouranos)Module).FodderSearch is var at && at != default && at.AddSeconds(22.1f) > WorldState.CurrentTime;
+    private IEnumerable<Actor> Rocks => WorldState.Actors.Where(a => _rocks.Contains(a.OID) && a.IsTargetable);
+
+    // the nearest point of the worm's path that's 10y clear of its newest pillar
+    private WPos FeedSpot(Actor actor)
+    {
+        var pillars = Module.FindComponent<SandPillar>();
+        var last = pillars?.LastPillar;
+        return SandPillar.Path.Where(p => last == null || !p.InCircle(last.Value, 10)).MinBy(p => (p - actor.Position).LengthSq());
+    }
+
+    private bool Runner(Actor actor, WPos at)
+        => actor.Role != Role.Healer && Raid.WithoutSlot().Where(p => p.Role != Role.Healer).MinBy(p => (p.Position - at).LengthSq()) == actor;
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (!Searching)
+            return;
+        if (actor.FindStatus(SID.Carrying) != null)
+        {
+            hints.GoalZones.Add(AIHints.GoalProximity(FeedSpot(actor), 2, 10));
+            return;
+        }
+        if (Raid.WithoutSlot().Any(p => p.FindStatus(SID.Carrying) != null))
+            return;
+        if (Rocks.MinBy(r => (r.Position - actor.Position).LengthSq()) is { } rock && Runner(actor, rock.Position))
+            hints.InteractWithTarget = rock;
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (actor.FindStatus(SID.Carrying) != null)
+            hints.Add(actor.Position.InCircle(FeedSpot(actor), 2.5f) ? "Put the rock down now (your hotbar button)!" : "Carry the rock onto the worm's sand", false);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (pc.FindStatus(SID.Carrying) != null)
+            Arena.AddCircle(FeedSpot(pc), 2, ArenaColor.Safe);
+    }
+}
+
 class HecatoncheirRocksplitterAdds(BossModule module) : Components.Adds(module, (uint)OID.HecatoncheirRocksplitter);
 
 class D183OuranosStates : StateMachineBuilder
@@ -148,7 +207,8 @@ class D183OuranosStates : StateMachineBuilder
             .ActivateOnEnter<MercurialStrike>()
             .ActivateOnEnter<PowerAttack>()
             .ActivateOnEnter<SandPillar>()
-            .ActivateOnEnter<BottomlessDesert>();
+            .ActivateOnEnter<BottomlessDesert>()
+            .ActivateOnEnter<Fodder>();
     }
 }
 
