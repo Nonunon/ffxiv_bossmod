@@ -7,13 +7,20 @@ public enum OID : uint
     ImprovedBlastingDevice = 0xA65, // R1.500, x1, spawns with Biggy, who smashes it
     BlastingCap = 0x94F, // R0.600, x4
     KindlingSprite = 0x951, // R0.800, x6
+    ShatteringCap = 0x950, // R1.500, appears when Biggy smashes the Improved Blasting Device
     WaymakerBomb = 0xA7B, // R0.500, x1
     WaymakerBomb1 = 0x1E8FB7, // R0.500, x6, EventObj type
-    Actor1E8FEA = 0x1E8FEA, // R0.500, x2, EventObj type
+    EarthenHeartFire = 0x1E8FEA, // R0.500, EventObj type, left where Earthen Heart lands ~2s after, stays the whole fight
+}
+
+public enum SID : uint
+{
+    CarryingBomb = 404, // player, while carrying a Waymaker Bomb
 }
 
 public enum AID : uint
 {
+    Romp = 399, // Biggy->self, 2.5s cast, range 6+R 90-degree cone
     StoneSkull = 443, // Boss->player, no cast, single-target
     AutoAttack = 872, // Boss->player, no cast, single-target
     Fire = 966, // KindlingSprite->player, 1.0s cast, single-target
@@ -23,6 +30,7 @@ public enum AID : uint
     DarkFireIII = 1685, // KindlingSprite->location, no cast, range 5 circle
     Burst = 1691, // WaymakerBomb->location, no cast, range 6 circle
     SelfDestruct = 1693, // BlastingCap->self, 2.0s cast, range 6+R circle
+    ShatteringSelfDestruct = 1684, // ShatteringCap->self, 3.7s cast, range 20 circle
 }
 
 public enum IconID : uint
@@ -33,6 +41,13 @@ public enum IconID : uint
 class Plaincracker(BossModule module) : Components.StandardAOEs(module, AID.Plaincracker, 8.2f);
 class EarthenHeart(BossModule module) : Components.StandardAOEs(module, AID.EarthenHeart, 6);
 class SelfDestruct(BossModule module) : Components.StandardAOEs(module, AID.SelfDestruct, 6.6f);
+// the fire Earthen Heart leaves: Burns came at 3.4-5.3y from it and went at 6.0-6.5y (2026-11-30 PLD run), so the cast's 6y
+class EarthenHeartFire(BossModule module) : Components.Voidzone(module, 6, (uint)OID.EarthenHeartFire);
+// Biggy's device brings a Shattering Cap whose Self-destruct (20y) goes off as it dies at the cast's end (twice in the 11-28 MCH
+// run, cut short by Biggy's death in the 11-30 run): kill it first, or get out
+class ShatteringSelfDestruct(BossModule module) : Components.StandardAOEs(module, AID.ShatteringSelfDestruct, 21.5f);
+class ShatteringCap(BossModule module) : Components.Adds(module, (uint)OID.ShatteringCap, 2);
+class Romp(BossModule module) : Components.StandardAOEs(module, AID.Romp, new AOEShapeCone(6.6f, 45.Degrees()));
 
 // Icon1 marks the player a Kindling Sprite targets with Fire (1s single-target cast); nothing to dodge
 
@@ -61,6 +76,15 @@ class WaymakerBomb(BossModule module) : Components.GenericAOEs(module, AID.Burst
     }
 
     public override void OnActorDestroyed(Actor actor) => _armed.RemoveAll(b => b.Bomb == actor);
+
+    // a faint 6y ring on every bomb lying unarmed and round whoever carries one, to eyeball the blast when walking away (Nonu)
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        foreach (var b in WorldState.Actors.Where(a => a.OID == (uint)OID.WaymakerBomb1 && a.IsTargetable && !_armed.Any(x => x.Bomb == a)))
+            Arena.AddCircle(b.Position, _shape.Radius, ArenaColor.Object);
+        foreach (var p in Raid.WithoutSlot().Where(p => p.FindStatus(SID.CarryingBomb) != null))
+            Arena.AddCircle(p.Position, _shape.Radius, ArenaColor.Object);
+    }
 }
 
 // Rockslide (instant 45y line, 8y wide) has no cast, marker or visual tell in the logs: the boss turns to a player and fires.
@@ -82,6 +106,10 @@ class D182GogmagolemStates : StateMachineBuilder
             .ActivateOnEnter<Plaincracker>()
             .ActivateOnEnter<EarthenHeart>()
             .ActivateOnEnter<SelfDestruct>()
+            .ActivateOnEnter<EarthenHeartFire>()
+            .ActivateOnEnter<ShatteringSelfDestruct>()
+            .ActivateOnEnter<ShatteringCap>()
+            .ActivateOnEnter<Romp>()
             .Raw.Update = () => module.PrimaryActor.IsDeadOrDestroyed && ((D182Gogmagolem)module).BiggyDone;
     }
 }
@@ -110,6 +138,7 @@ public class D182Gogmagolem(ModuleInit init) : BossModule(init, ArenaCenter, Are
     {
         Arena.Actor(PrimaryActor, ArenaColor.Enemy);
         Arena.Actors(Enemies(OID.Biggy), ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.ShatteringCap), ArenaColor.Enemy);
     }
 
     // vnavmesh floor, closed at the west and north corridors (the east hook and south lobe are closed alcoves)
