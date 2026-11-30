@@ -53,9 +53,32 @@ class SandPillar(BossModule module) : Components.GenericAOEs(module, AID.SandPil
     private static readonly AOEShapeCircle _shape = new(4);
     public static readonly WPos[] Path = [new(-100.7f, 11.0f), new(-100.7f, 14.5f), new(-100.8f, 18.2f), new(-100.0f, 20.2f), new(-96.4f, 19.1f), new(-92.5f, 18.0f), new(-90.5f, 16.0f), new(-88.8f, 13.0f), new(-87.0f, 9.8f), new(-85.4f, 6.9f), new(-86.2f, 3.6f), new(-87.1f, 0.2f), new(-88.0f, -3.2f), new(-90.9f, -4.9f), new(-93.8f, -6.5f), new(-96.7f, -8.0f), new(-99.7f, -9.6f), new(-102.5f, -8.6f), new(-106.1f, -7.4f), new(-109.5f, -6.2f), new(-112.0f, -4.5f), new(-113.5f, -1.2f), new(-115.0f, 2.0f), new(-116.5f, 5.2f), new(-115.3f, 8.3f), new(-113.8f, 11.6f), new(-112.5f, 14.9f), new(-110.5f, 17.0f), new(-107.1f, 18.5f), new(-103.9f, 19.9f), new(-100.9f, 20.7f), new(-97.6f, 19.7f), new(-93.9f, 18.4f), new(-91.2f, 17.4f), new(-89.4f, 14.2f), new(-87.7f, 11.1f), new(-85.9f, 7.9f), new(-85.9f, 5.1f), new(-86.8f, 1.4f), new(-87.7f, -1.9f), new(-89.5f, -4.2f), new(-92.7f, -5.8f), new(-95.5f, -7.4f), new(-98.6f, -9.0f), new(-101.0f, -9.2f), new(-104.8f, -7.8f), new(-108.1f, -6.7f), new(-111.5f, -5.4f), new(-112.8f, -2.5f), new(-114.4f, 0.9f), new(-115.9f, 4.0f), new(-115.8f, 7.1f), new(-114.4f, 10.3f), new(-113.0f, 13.6f), new(-111.7f, 16.4f), new(-108.4f, 17.9f), new(-105.1f, 19.4f), new(-102.0f, 20.9f), new(-98.9f, 20.1f), new(-95.6f, 19.0f), new(-92.0f, 17.9f), new(-90.2f, 15.6f), new(-88.5f, 12.4f), new(-86.7f, 9.3f), new(-85.5f, 6.5f), new(-86.4f, 3.0f), new(-87.3f, -0.5f), new(-88.3f, -3.6f), new(-91.5f, -5.2f), new(-94.6f, -6.8f), new(-97.4f, -8.3f), new(-99.8f, -9.6f), new(-103.3f, -8.3f), new(-106.8f, -7.1f), new(-110.2f, -6.0f), new(-112.3f, -3.8f), new(-113.8f, -0.5f), new(-115.3f, 2.8f), new(-116.3f, 5.7f), new(-114.9f, 9.0f), new(-113.5f, 12.3f), new(-112.2f, 15.7f), new(-109.7f, 17.4f), new(-107.6f, 15.7f), new(-105.3f, 12.9f), new(-103.2f, 10.0f)];
     private const float Step = 0.6f;
-    private WPos _prev, _last;
+    private WPos _last;
     private DateTime _prevAt, _lastAt, _resurface;
     private int _index = -1; // index on Path of the last pillar, or -1 when off the path
+    private readonly List<WPos> _trail = []; // this trail's last few pillars
+
+    // off the path: the last step carried on, turning at the trail's own average over its last six steps (the worm runs a few
+    // pillars straight then turns 30-47 degrees, ~14 a step on average; ~15 before a trail has a history)
+    private IEnumerable<WPos> Guess(int count)
+    {
+        if (_trail.Count < 2)
+            yield break;
+        var step = _trail[^1] - _trail[^2];
+        if (step.LengthSq() > 36)
+            yield break; // a jump, not a step along the trail
+        var turns = new List<float>();
+        for (var i = Math.Max(2, _trail.Count - 6); i < _trail.Count; ++i)
+            turns.Add(Angle.FromDirection(_trail[i] - _trail[i - 1]).Rad - Angle.FromDirection(_trail[i - 1] - _trail[i - 2]).Rad);
+        var turn = turns.Count >= 2 ? Math.Clamp(turns.Average(t => new Angle(t).Normalized().Rad), -0.6f, 0.6f).Radians() : 15.Degrees();
+        var p = _trail[^1];
+        for (var k = 0; k < count; ++k)
+        {
+            step = step.Rotate(turn);
+            p += step;
+            yield return p;
+        }
+    }
 
     public WPos? LastPillar => Running ? _last : null;
 
@@ -78,26 +101,27 @@ class SandPillar(BossModule module) : Components.GenericAOEs(module, AID.SandPil
             if (_index + 3 < Path.Length)
                 yield break;
         }
-        var step = _last - _prev;
-        if ((_lastAt - _prevAt).TotalSeconds > 1.5 || step.LengthSq() > 36)
-            yield break; // a jump, not a step along the trail
-        var p = _last;
-        for (var k = 1; k <= 3; ++k)
-        {
-            step = step.Rotate(15.Degrees());
-            p += step;
-            yield return new(_shape, p, default, _lastAt.AddSeconds(Step * k));
-        }
+        var n = 0;
+        foreach (var p in Guess(3))
+            yield return new(_shape, p, default, _lastAt.AddSeconds(Step * ++n));
     }
 
     // the path ahead, past the three drawn pillars, as a line to read the loop from
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        var from = _resurface != default ? 0 : Running && _index >= 0 ? _index + 3 : -1;
-        if (from < 0)
+        if (_resurface == default && !Running)
             return;
-        for (var i = from; i < Math.Min(from + 12, Path.Length - 1); ++i)
-            Arena.AddLine(Path[i], Path[i + 1], ArenaColor.Danger);
+        var from = _resurface != default ? 0 : _index >= 0 ? _index + 3 : -1;
+        if (from >= 0 && from < Path.Length - 1)
+        {
+            for (var i = from; i < Math.Min(from + 12, Path.Length - 1); ++i)
+                Arena.AddLine(Path[i], Path[i + 1], ArenaColor.Danger);
+            return;
+        }
+        // off the path, the guess further on
+        var guess = Guess(15).ToList();
+        for (var i = 3; i < guess.Count - 1; ++i)
+            Arena.AddLine(guess[i], guess[i + 1], ArenaColor.Danger);
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -106,17 +130,21 @@ class SandPillar(BossModule module) : Components.GenericAOEs(module, AID.SandPil
         {
             ++NumCasts;
             _resurface = default;
-            (_prev, _prevAt) = (_last, _lastAt);
+            _prevAt = _lastAt;
             (_last, _lastAt) = (spell.TargetXZ, WorldState.CurrentTime);
-            // follow the path: the next index if it fits, else the nearest point when a trail starts
+            var newTrail = _prevAt == default || (_lastAt - _prevAt).TotalSeconds > 1.5;
+            if (newTrail)
+                _trail.Clear();
+            _trail.Add(_last);
+            if (_trail.Count > 8)
+                _trail.RemoveAt(0);
+            // follow the path only from its very start: a trail that begins elsewhere (after a rock was fed, the worm sets off from
+            // where it ate, e.g. by pillar 29 in the 2026-11-30 party run) goes its own way
             var next = _index + 1;
             if (_index >= 0 && next < Path.Length && Path[next].InCircle(_last, 1.5f))
                 _index = next;
             else
-            {
-                var i = Array.FindIndex(Path, q => q.InCircle(_last, 1.5f));
-                _index = (_prevAt == default || (_lastAt - _prevAt).TotalSeconds > 1.5) ? i : -1;
-            }
+                _index = newTrail && Path[0].InCircle(_last, 1.5f) ? 0 : -1;
         }
         else if (spell.Action.ID == (uint)AID.BottomlessDesert)
         {
