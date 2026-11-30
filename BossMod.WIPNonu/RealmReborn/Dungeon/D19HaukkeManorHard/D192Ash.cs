@@ -36,7 +36,17 @@ class AbyssalScythe(BossModule module) : Components.Voidzone(module, 5, (uint)OI
 class AbyssalChargeLance(BossModule module) : Components.StandardAOEs(module, AID.AbyssalChargeLance, new AOEShapeRect(41, 2));
 class Dismember(BossModule module) : Components.StandardAOEs(module, AID.Dismember, new AOEShapeRect(35.5f, 4));
 class ParalysisCleanse(BossModule module) : Cleanse(module, (uint)SID.Paralysis, "Paralysis");
-class TaurusMinion(BossModule module) : Components.Adds(module, (uint)OID.TaurusMinion, 1);
+// The Planar Fissure opens, the Minion steps out 10s later, and from ~14s the fissure fires Void Miasma (no cast, no tell, a 3y
+// splash on one player, every ~3.1s, hit at 6-29y). It closes 1.1-1.3s after the Minion dies (all three in the 2026-11-29 MCH
+// run), so the Minion is the fix: kill priority over Ash.
+class TaurusMinion(BossModule module) : Components.Adds(module, (uint)OID.TaurusMinion, 2)
+{
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (ActiveActors.Any())
+            hints.Add("Kill the Taurus Minion: closes the fissure");
+    }
+}
 
 class D192AshStates : StateMachineBuilder
 {
