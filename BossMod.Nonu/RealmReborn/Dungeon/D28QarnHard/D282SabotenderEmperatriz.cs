@@ -68,7 +68,7 @@ class D282SabotenderEmperatrizStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 26, NameID = 3071, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 26, NameID = 3071)]
 public class D282SabotenderEmperatriz(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // vnavmesh floor (inflated 0.5y), the round room, closed at the west and east corridors

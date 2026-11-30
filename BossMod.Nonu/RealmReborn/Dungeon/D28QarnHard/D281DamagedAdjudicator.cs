@@ -119,7 +119,7 @@ class D281DamagedAdjudicatorStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 26, NameID = 3065, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 26, NameID = 3065)]
 public class D281DamagedAdjudicator(ModuleInit init) : BossModule(init, new(-44.6f, -0.5f), new ArenaBoundsCircle(19.8f))
 {
     // Nonu's Workbench outline (2026-11-29) is a circle to within 0.2y

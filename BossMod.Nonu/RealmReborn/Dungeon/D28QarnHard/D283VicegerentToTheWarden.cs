@@ -173,10 +173,6 @@ class D283VicegerentToTheWardenStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 26, NameID = 3075, Incomplete = true)]
-public class D283VicegerentToTheWarden(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
-{
-    // the 40x40 square Nonu walked along the walls (2026-11-29, player centres 95.5-134.5 by -19.5-19.5)
-    private static readonly WPos ArenaCenter = new(115, 0);
-    private static readonly ArenaBoundsCustom ArenaShape = new(29, new([new RelPolygonWithHoles([new(-20, -20), new(20, -20), new(20, 20), new(-20, 20)])]));
-}
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 26, NameID = 3075)]
+// the 40x40 square Nonu walked along the walls (2026-11-29, player centres 95.5-134.5 by -19.5-19.5)
+public class D283VicegerentToTheWarden(ModuleInit init) : BossModule(init, new(115, 0), new ArenaBoundsSquare(20));
