@@ -51,7 +51,7 @@ class D123MisersMistressStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", PrimaryActorOID = (uint)OID.MisersMistress, GroupType = BossModuleInfo.GroupType.CFC, GroupID = 5, NameID = 1532, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", PrimaryActorOID = (uint)OID.MisersMistress, GroupType = BossModuleInfo.GroupType.CFC, GroupID = 5, NameID = 1532)]
 public class D123MisersMistress(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     private static readonly WPos ArenaCenter = new(-399.84f, -126.05f);
