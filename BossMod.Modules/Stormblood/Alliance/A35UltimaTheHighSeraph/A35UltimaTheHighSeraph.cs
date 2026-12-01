@@ -159,6 +159,59 @@ class HolyIVSpread(BossModule module) : Components.SpreadFromCastTargets(module,
 class Bombardment(BossModule module) : Components.StandardAOEs(module, AID._Weaponskill_Bombardment, 6);
 class Holy(BossModule module) : Components.StandardAOEs(module, AID._Weaponskill_Holy, 2);
 
+// Cataclysm maze: each Auralight line leaves a wall of the same rect, which stays until the director data flips byte 7 from 0x10 to 0x20
+class CataclysmMaze(BossModule module) : Components.GenericAOEs(module)
+{
+    readonly List<AOEInstance> _lines = [];
+    readonly List<(WPos Origin, Angle Rotation, float Length)> _walls = [];
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _lines;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        var length = (AID)spell.Action.ID switch
+        {
+            AID._Weaponskill_Auralight => 50,
+            AID._Weaponskill_Auralight1 => 25,
+            _ => 0
+        };
+        if (length > 0)
+        {
+            _lines.Add(new(new AOEShapeRect(length, 5), caster.Position, spell.Rotation, Module.CastFinishAt(spell)));
+            _walls.Add((caster.Position, spell.Rotation, length));
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID is AID._Weaponskill_Auralight or AID._Weaponskill_Auralight1)
+        {
+            NumCasts++;
+            _lines.RemoveAll(l => l.Origin.AlmostEqual(caster.Position, 1));
+            if (_lines.Count == 0 && _walls.Count > 0)
+            {
+                var walls = new PolygonClipper.Operand();
+                foreach (var w in _walls)
+                {
+                    var dir = w.Rotation.ToDirection();
+                    walls.AddContour(CurveApprox.Rect(w.Origin - Arena.Center + dir * (w.Length / 2), dir, 5, w.Length / 2));
+                }
+                var square = new PolygonClipper.Operand(CurveApprox.Rect(new WDir(29.5f, 0), new WDir(0, 29.5f)));
+                Arena.Bounds = new ArenaBoundsCustom(29.5f, Arena.Bounds.Clipper.Difference(square, walls));
+            }
+        }
+    }
+
+    public override void OnLegacyMapEffect(byte seq, byte param, byte[] data)
+    {
+        if (data.Length > 7 && data[7] == 0x20 && _walls.Count > 0)
+        {
+            _walls.Clear();
+            Arena.Bounds = new ArenaBoundsSquare(29.5f);
+        }
+    }
+}
+
 class A35UltimaTheHighSeraphStates : StateMachineBuilder
 {
     public A35UltimaTheHighSeraphStates(BossModule module) : base(module)
@@ -174,7 +227,8 @@ class A35UltimaTheHighSeraphStates : StateMachineBuilder
             .ActivateOnEnter<HolyIVPuddle>()
             .ActivateOnEnter<HolyIVSpread>()
             .ActivateOnEnter<Bombardment>()
-            .ActivateOnEnter<Holy>();
+            .ActivateOnEnter<Holy>()
+            .ActivateOnEnter<CataclysmMaze>();
     }
 }
 
