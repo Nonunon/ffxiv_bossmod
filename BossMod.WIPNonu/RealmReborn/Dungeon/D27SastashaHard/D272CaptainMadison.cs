@@ -22,6 +22,7 @@ public enum AID : uint
     Bloodstain = 1099, // CaptainsGuard->self, 2.5s cast, range 5 circle
     Rive = 1299, // CaptainsBoy->self, 2.5s cast, range 30+R width 2 rect
     Hornswaggle = 3062, // Boss->self, no cast, range 5+R cone
+    WalkThePlank = 3067, // Boss->self, no cast, range 8+R circle, stuns; Scuttle follows ~2.2s later
     Scuttle = 3063, // Boss->location, no cast, jumps there; Keelhaul follows 1.2s later
     Keelhaul = 3064, // Boss->self, no cast, range 12+R cone, along the jump; knocks back
     Aim = 3065, // Boss->self, no cast, single-target, then a marker and Musket
@@ -44,33 +45,50 @@ class Slaves(BossModule module) : Components.Adds(module, (uint)OID.CaptainsSlav
 }
 class Crew(BossModule module) : Components.AddsMulti(module, [(uint)OID.CaptainsGuard, (uint)OID.CaptainsBoy, (uint)OID.CaptainsLeech], 1);
 
-// Scuttle jumps him to a spot and Keelhaul hits from there 1.2s later along the jump: hits 0-10y out and up to 42 degrees off
-// (2026-11-30 run), drawn 14y and 120 degrees from the Scuttle; the player he lands on is hit too, from any side (3 of 7 hits
-// at 0.0y, behind his facing), so a 3y circle on the landing spot as well
+// Walk the Plank (no cast, 8+R circle round him, hits 4.4-6.1y, stunned Nonu twice) opens his charge loop: ~2.2s later Scuttle jumps
+// him at a player, and 1.2-1.7s after landing Keelhaul hits that player with a cone from the landing spot. The cone turns to follow
+// its target (Scuttle facing 121/-149/140 became Keelhaul 176/-93/0; only a stunned target kept it where it was; 2026-11-30 solo
+// PLD run), so it's drawn from the landing spot at the charged player's current position, 14y and 120 degrees, plus a 3y circle on
+// the landing spot (the player he lands on is hit from any side). The charged player is the one nearest where he lands.
 class Keelhaul(BossModule module) : Components.GenericAOEs(module, AID.Keelhaul)
 {
     private static readonly AOEShapeCone _shape = new(14, 60.Degrees());
     private static readonly AOEShapeCircle _landing = new(3);
-    private AOEInstance? _next;
+    private (WPos Spot, Actor? Target, DateTime At)? _next;
+    private DateTime _plank;
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
-        if (_next is { } k)
-        {
-            yield return k;
-            yield return k with { Shape = _landing };
-        }
+        if (_next is not var (spot, target, at))
+            yield break;
+        var dir = target != null && !target.Position.AlmostEqual(spot, 0.5f) ? Angle.FromDirection(target.Position - spot) : default;
+        if (target != null)
+            yield return new(_shape, spot, dir, at);
+        yield return new(_landing, spot, default, at);
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        if ((AID)spell.Action.ID == AID.Scuttle)
-            _next = new(_shape, spell.TargetXZ, spell.Rotation, WorldState.FutureTime(1.2f));
-        else if (spell.Action == WatchedAction)
+        switch ((AID)spell.Action.ID)
         {
-            ++NumCasts;
-            _next = null;
+            case AID.WalkThePlank:
+                _plank = WorldState.CurrentTime;
+                break;
+            case AID.Scuttle:
+                var target = Raid.WithoutSlot().MinBy(p => (p.Position - spell.TargetXZ).LengthSq());
+                _next = (spell.TargetXZ, target, WorldState.FutureTime(1.3f));
+                break;
+            case AID.Keelhaul:
+                ++NumCasts;
+                _next = null;
+                break;
         }
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_next == null && (WorldState.CurrentTime - _plank).TotalSeconds < 2.5)
+            hints.Add("Walk the Plank: he charges someone next");
     }
 }
 
@@ -109,7 +127,8 @@ class D272CaptainMadisonStates : StateMachineBuilder
             .ActivateOnEnter<Slaves>()
             .ActivateOnEnter<Crew>()
             .ActivateOnEnter<Keelhaul>()
-            .ActivateOnEnter<Musket>();
+            .ActivateOnEnter<Musket>()
+            .Raw.Update = () => module.PrimaryActor.IsDeadOrDestroyed || ((D272CaptainMadison)module).DoneElsewhere;
     }
 }
 
@@ -121,12 +140,19 @@ public class D272CaptainMadison(ModuleInit init) : BossModule(init, new(-103.7f,
 {
     // He shows up three times: the fight, a fleeing copy in his room for the add waves, and an untargetable cutscene copy on the
     // Kraken's deck (~250y away) that stands there ~76s before the Kraken spawns; that last one loaded this module and drew his
-    // rectangle on the way to the Kraken (Nonu). Nothing is drawn for a copy that isn't in his room.
+    // rectangle on the way to the Kraken; drawing nothing still left an empty radar window (Nonu). vbm unloads a module whose fight
+    // ends, but only if it was active on an earlier update, so for a copy outside his room the module starts and ends one frame later.
     private bool Elsewhere => !PrimaryActor.IsTargetable && !PrimaryActor.Position.InCircle(Center, 60);
+    private DateTime _startedElsewhere;
+    public bool DoneElsewhere => Elsewhere && _startedElsewhere != default && WorldState.CurrentTime > _startedElsewhere;
 
-    public override void DrawArena(int pcSlot, Actor pc, bool haveRisks, AIHints hints)
+    protected override bool CheckPull()
     {
+        if (base.CheckPull())
+            return true;
         if (!Elsewhere)
-            base.DrawArena(pcSlot, pc, haveRisks, hints);
+            return false;
+        _startedElsewhere = WorldState.CurrentTime;
+        return true;
     }
 }
