@@ -60,7 +60,20 @@ class ArmAttacks(BossModule module) : Components.GenericAOEs(module)
     }
 }
 class StrangerTides(BossModule module) : Components.CastHint(module, AID.StrangerTides, "New arms and tentacles soon");
-class Arms(BossModule module) : Components.AddsMulti(module, [(uint)OID.KrakensArm, (uint)OID.Tentacle], 1);
+// kill the arms, ignore the tentacles (wiki)
+class Arms(BossModule module) : Components.Adds(module, (uint)OID.KrakensArm, 1);
+class Tentacles(BossModule module) : Components.AddsPointless(module, (uint)OID.Tentacle);
+
+// Ink Jet blinds whoever it hits (571): cleanse it (wiki)
+class Blind(BossModule module) : BossComponent(module)
+{
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var (i, p) in Raid.WithSlot())
+            if (p.FindStatus(571) != null)
+                hints.ShouldCleanse.Set(i);
+    }
+}
 
 class D273KrakenStates : StateMachineBuilder
 {
@@ -71,7 +84,9 @@ class D273KrakenStates : StateMachineBuilder
             .ActivateOnEnter<InkBlot>()
             .ActivateOnEnter<ArmAttacks>()
             .ActivateOnEnter<StrangerTides>()
-            .ActivateOnEnter<Arms>();
+            .ActivateOnEnter<Arms>()
+            .ActivateOnEnter<Tentacles>()
+            .ActivateOnEnter<Blind>();
     }
 }
 
