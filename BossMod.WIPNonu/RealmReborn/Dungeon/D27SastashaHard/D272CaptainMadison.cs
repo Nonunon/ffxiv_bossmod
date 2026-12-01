@@ -115,4 +115,16 @@ class D272CaptainMadisonStates : StateMachineBuilder
 
 // ported from BossModReborn (Zaventh); 0 errors on the 2026-11-30 PLD run, everyone inside the rectangle
 [ModuleInfo(Contributors = "Zaventh, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 28, NameID = 3015, Incomplete = true)]
-public class D272CaptainMadison(ModuleInit init) : BossModule(init, new(-103, 136), new ArenaBoundsRect(18, 20));
+public class D272CaptainMadison(ModuleInit init) : BossModule(init, new(-103, 136), new ArenaBoundsRect(18, 20))
+{
+    // He shows up three times: the fight, a fleeing copy in his room for the add waves, and an untargetable cutscene copy on the
+    // Kraken's deck (~250y away) that stands there ~76s before the Kraken spawns; that last one loaded this module and drew his
+    // rectangle on the way to the Kraken (Nonu). Nothing is drawn for a copy that isn't in his room.
+    private bool Elsewhere => !PrimaryActor.IsTargetable && !PrimaryActor.Position.InCircle(Center, 60);
+
+    public override void DrawArena(int pcSlot, Actor pc, bool haveRisks, AIHints hints)
+    {
+        if (!Elsewhere)
+            base.DrawArena(pcSlot, pc, haveRisks, hints);
+    }
+}
