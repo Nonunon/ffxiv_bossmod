@@ -62,6 +62,6 @@ class D271KarlabosStates : StateMachineBuilder
     }
 }
 
-// mechanics ported from BossModReborn (Zaventh); our only log is a 12s unsynced burn
+// mechanics ported from BossModReborn (Zaventh); 0 errors on the 2026-11-30 PLD run, where everyone fought within 18.2y of the centre
 [ModuleInfo(Contributors = "Zaventh, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 28, NameID = 3014, Incomplete = true)]
 public class D271Karlabos(ModuleInit init) : BossModule(init, new(166, -85), new ArenaBoundsCircle(21));

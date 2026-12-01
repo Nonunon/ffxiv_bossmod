@@ -1,0 +1,92 @@
+namespace BossMod.RealmReborn.Dungeon.D27SastashaHard.D273Kraken;
+
+public enum OID : uint
+{
+    Boss = 0xCC0, // R18.000, x1, at the deck's west edge
+    Tentacle = 0xCC1, // R7.500, x4, two per wave
+    KrakensArm = 0xCC2, // R7.200, x12, two to four per wave
+}
+
+public enum AID : uint
+{
+    InkJet = 3069, // Boss->self, 3.0s cast, range 16+R 120-degree cone
+    InkBlot = 3070, // Boss->location, 2.5s cast, range 5 circle
+    Wallop = 3071, // Tentacle->player, no cast, single-target
+    WaterCannon = 3075, // Tentacle->player, no cast, single-target
+    ArmWallop = 3076, // KrakensArm->self, no cast, range 20+R width 8 rect, at its target
+    Clearout = 3077, // KrakensArm->self, no cast, range 13+R cone, at its target
+    StrangerTides = 3266, // Boss->self, 3.0s cast, no damage; a new wave of arms and tentacles ~8s later
+}
+
+class InkJet(BossModule module) : Components.StandardAOEs(module, AID.InkJet, new AOEShapeCone(34, 60.Degrees()));
+class InkBlot(BossModule module) : Components.StandardAOEs(module, AID.InkBlot, 5);
+// Each arm attacks its target with no cast: a 27y line 8y wide (hits within 8 degrees of its aim, out to 27.7y), late in the
+// fight also a cone (hits up to 42 degrees off, 17.1y out). The first comes 4-6.3s after the arm appears, then every ~6.1s; the
+// last wave swings every ~2.2s, alternating line and cone (2026-11-30 run). Shown from 2s before each is due, at its target.
+class ArmAttacks(BossModule module) : Components.GenericAOEs(module)
+{
+    private static readonly AOEShapeRect _line = new(27.2f, 4);
+    private static readonly AOEShapeCone _cone = new(20.2f, 50.Degrees());
+    private readonly Dictionary<ulong, (DateTime Next, float Interval, bool Cones)> _arms = [];
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        foreach (var arm in Module.Enemies(OID.KrakensArm).Where(a => !a.IsDead))
+        {
+            if (!_arms.TryGetValue(arm.InstanceID, out var a) || a.Next > WorldState.FutureTime(2) || WorldState.Actors.Find(arm.TargetID) is not { } target)
+                continue;
+            var dir = Angle.FromDirection(target.Position - arm.Position);
+            yield return new(_line, arm.Position, dir, a.Next, Risky: target != actor);
+            if (a.Cones)
+                yield return new(_cone, arm.Position, dir, a.Next, Risky: target != actor);
+        }
+    }
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID == OID.KrakensArm)
+            _arms[actor.InstanceID] = (WorldState.FutureTime(4), 6.1f, false);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID is AID.ArmWallop or AID.Clearout && _arms.TryGetValue(caster.InstanceID, out var a))
+        {
+            // the last wave is the big one (six arms, against two and four before): fast, line and cone, from its first swing
+            var cones = a.Cones || (AID)spell.Action.ID == AID.Clearout || Module.Enemies(OID.KrakensArm).Count(e => !e.IsDead) >= 5;
+            var interval = cones ? 2.2f : a.Interval;
+            _arms[caster.InstanceID] = (WorldState.FutureTime(interval), interval, cones);
+        }
+    }
+}
+class StrangerTides(BossModule module) : Components.CastHint(module, AID.StrangerTides, "New arms and tentacles soon");
+class Arms(BossModule module) : Components.AddsMulti(module, [(uint)OID.KrakensArm, (uint)OID.Tentacle], 1);
+
+class D273KrakenStates : StateMachineBuilder
+{
+    public D273KrakenStates(BossModule module) : base(module)
+    {
+        TrivialPhase()
+            .ActivateOnEnter<InkJet>()
+            .ActivateOnEnter<InkBlot>()
+            .ActivateOnEnter<ArmAttacks>()
+            .ActivateOnEnter<StrangerTides>()
+            .ActivateOnEnter<Arms>();
+    }
+}
+
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 28, NameID = 2904, Incomplete = true)]
+public class D273Kraken(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
+{
+    // vnavmesh floor (inflated 0.5y) of the ship's deck round its mast, with the two gangways west toward him, capped at 45y
+    // (the round north-east edge is the cap, not a wall); every position from the 2026-11-30 run is inside
+    private static readonly WPos ArenaCenter = new(-322, 310);
+    private static readonly ArenaBoundsCustom ArenaShape = new(46, new([new RelPolygonWithHoles([new(7.69f, -44.34f), new(12f, -43.37f), new(14.12f, -42.73f), new(18.24f, -41.14f), new(20.23f, -40.2f), new(24.07f, -38.02f), new(27.69f, -35.48f), new(31.38f, -32.25f), new(26.34f, -32.25f), new(26.18f, -33.06f), new(27.42f, -33.55f), new(27.34f, -34f), new(26.95f, -34f), new(25.46f, -32.5f), new(24.79f, -32.5f), new(24.36f, -31.8f), new(26f, -29.95f), new(27.27f, -29.71f), new(28.71f, -27.98f), new(29.16f, -26.14f), new(30.94f, -25.64f), new(31.5f, -22.29f), new(31.5f, -15.77f), new(31.75f, -9.49f), new(31.22f, -2.58f), new(28.22f, -2.03f), new(26.13f, -0.17f), new(24.71f, 1.48f), new(24.5f, 2.53f), new(24.74f, 7.11f), new(25.9f, 9.43f), new(27.95f, 11.02f), new(32.11f, 11.62f), new(31.25f, 12.91f), new(31.25f, 16.88f), new(31.75f, 17.88f), new(31.82f, 31.82f), new(29.39f, 34.07f), new(24.5f, 37.74f), new(24.03f, 35.71f), new(22.19f, 33.41f), new(19.64f, 32.25f), new(15.86f, 32.49f), new(14.25f, 33.18f), new(12.86f, 34.11f), new(11.42f, 36.28f), new(10.75f, 37.62f), new(10.75f, 39.67f), new(11.84f, 43.41f), new(7.69f, 44.34f), new(3.31f, 44.88f), new(1.1f, 44.99f), new(-3.31f, 44.88f), new(-6.25f, 44.46f), new(-6.25f, 40.39f), new(-7.07f, 39.02f), new(-6f, 36.88f), new(-6f, 32.35f), new(-6.68f, 30.75f), new(-8.53f, 28.67f), new(-11.1f, 27.5f), new(-14.62f, 27.74f), new(-16.9f, 28.72f), new(-17.21f, 26.48f), new(-17.45f, 26.25f), new(-19.68f, 26.25f), new(-25.35f, 27.54f), new(-26.95f, 26.46f), new(-29.25f, 25.89f), new(-29.25f, 24.21f), new(-27.09f, 22.98f), new(-25.58f, 23.23f), new(-22.86f, 22f), new(-16.79f, 22f), new(-13.71f, 21.76f), new(-12.78f, 20.82f), new(-9.51f, 19.56f), new(-7.65f, 17.93f), new(-5.99f, 14.61f), new(-5.5f, 9.25f), new(-7.21f, 0.23f), new(-8.71f, -1.52f), new(-8.96f, -2.76f), new(-10.31f, -4.11f), new(-13.4f, -6.25f), new(-14.78f, -6.25f), new(-21.26f, -6.99f), new(-26.3f, -6.51f), new(-27.82f, -5.25f), new(-29.77f, -5.25f), new(-30.27f, -6f), new(-31.39f, -6f), new(-30.12f, -11.07f), new(-26.61f, -10.48f), new(-24.46f, -9.53f), new(-22.75f, -10.02f), new(-21f, -9.52f), new(-18.56f, -10.25f), new(-14.49f, -10f), new(-10.18f, -10.24f), new(-7.89f, -12.07f), new(-6.25f, -15.12f), new(-6.25f, -18.9f), new(-7.82f, -22.83f), new(-6.77f, -24.14f), new(-7.01f, -25.76f), new(-6.72f, -27.19f), new(-3.77f, -31.75f), new(1.02f, -31.75f), new(1.53f, -30.98f), new(4.36f, -30.78f), new(4.61f, -31.75f), new(8.31f, -31.75f), new(8.84f, -30.68f), new(12.01f, -29.89f), new(11.99f, -29.08f), new(8.98f, -28.53f), new(5.71f, -25.26f), new(5.25f, -23.2f), new(5.49f, -19.39f), new(7.1f, -16.63f), new(10.37f, -15f), new(15.28f, -15.23f), new(17.62f, -17.57f), new(18.78f, -18.96f), new(19.24f, -21.02f), new(18.76f, -24.83f), new(17.14f, -27.38f), new(15.04f, -28.77f), new(12.98f, -29.07f), new(13.02f, -29.97f), new(16.89f, -30.24f), new(19.13f, -31.14f), new(19.45f, -31.77f), new(19.11f, -32.63f), new(17.88f, -33.25f), new(12.5f, -33.25f), new(12.5f, -34.38f), new(12.22f, -34.93f), new(11.14f, -34.72f), new(9.97f, -35.5f), new(10.47f, -40.75f), new(9.75f, -41.23f), new(9.75f, -42.59f), new(8.99f, -43.71f), new(7.15f, -43.53f), new(6.9f, -42.54f), new(3.25f, -42.17f), new(4.23f, -44.79f), new(7.45f, 2.96f), new(5.38f, 4.58f), new(3.98f, 6.67f), new(3.75f, 9.25f), new(3.99f, 12.6f), new(5.11f, 14.4f), new(7.21f, 16.03f), new(10.29f, 16.74f), new(13.54f, 16.27f), new(14.93f, 15.35f), new(17.28f, 12.53f), new(17.74f, 10.23f), new(17.5f, 7.86f), new(15.86f, 4.34f), new(13.59f, 2.75f), new(11.96f, 2.75f), new(10.25f, 2.5f)], [149])]));
+
+    protected override void DrawEnemies(int pcSlot, Actor pc)
+    {
+        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.KrakensArm), ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.Tentacle), ArenaColor.Enemy);
+    }
+}
