@@ -6,7 +6,12 @@ public enum OID : uint
     CaptainsGuard = 0xCBC,
     CaptainsBoy = 0xCBD,
     CaptainsLeech = 0xCBE,
-    CaptainsSlave = 0xCBF,
+    CaptainsSlave = 0xCBF, // R0.500, Tackles a player and latches on (Grappled 608) until it dies
+}
+
+public enum SID : uint
+{
+    Grappled = 608, // CaptainsSlave->player, extra=0x64, can't move until the slave dies
 }
 
 public enum AID : uint
@@ -21,12 +26,22 @@ public enum AID : uint
     Keelhaul = 3064, // Boss->self, no cast, range 12+R cone, along the jump; knocks back
     Aim = 3065, // Boss->self, no cast, single-target, then a marker and Musket
     Musket = 3066, // Boss->player, no cast, single-target, every ~1.25s at the marked player until he takes enough damage
-    Tackle = 3068, // CaptainsSlave->player, no cast, single-target
+    Tackle = 3068, // CaptainsSlave->player, no cast, single-target, then latches on
 }
 
 class Bloodstain(BossModule module) : Components.StandardAOEs(module, AID.Bloodstain, 5); // BMR draws 7.5
 class Rive(BossModule module) : Components.StandardAOEs(module, AID.Rive, new AOEShapeRect(30.5f, 1)); // TODO: plus the boy's hitbox
-// the crew are weak: kill them first (wiki)
+// Kill order (Nonu): a Captain's Slave above everything, since it Tackles a player and holds them still until it dies (one held
+// the White Mage 4.9s, then four grabbed all four players at once, 2026-11-30 run); then the weak crew (wiki); then Madison
+class Slaves(BossModule module) : Components.Adds(module, (uint)OID.CaptainsSlave, 3)
+{
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        var held = Raid.WithoutSlot().Where(p => p.FindStatus(SID.Grappled) != null).Select(p => p.Name).ToList();
+        if (held.Count > 0)
+            hints.Add($"Kill the Captain's Slave on {string.Join(", ", held)}!");
+    }
+}
 class Crew(BossModule module) : Components.AddsMulti(module, [(uint)OID.CaptainsGuard, (uint)OID.CaptainsBoy, (uint)OID.CaptainsLeech], 1);
 
 // Scuttle jumps him to a spot and Keelhaul hits from there 1.2s later along the jump: hits 0-10y out and up to 42 degrees off
@@ -91,6 +106,7 @@ class D272CaptainMadisonStates : StateMachineBuilder
         TrivialPhase()
             .ActivateOnEnter<Bloodstain>()
             .ActivateOnEnter<Rive>()
+            .ActivateOnEnter<Slaves>()
             .ActivateOnEnter<Crew>()
             .ActivateOnEnter<Keelhaul>()
             .ActivateOnEnter<Musket>();
