@@ -5,6 +5,7 @@ public enum OID : uint
     Boss = 0xCC0, // R18.000, x1, at the deck's west edge
     Tentacle = 0xCC1, // R7.500, x4, two per wave
     KrakensArm = 0xCC2, // R7.200, x12, two to four per wave
+    Waterspout = 0xE10, // R1.000, two at a time, on a player ~1s after Stranger Tides
 }
 
 public enum AID : uint
@@ -18,7 +19,8 @@ public enum AID : uint
     WaterCannon = 3075, // Tentacle->player, no cast, single-target
     ArmWallop = 3076, // KrakensArm->self, no cast, range 20+R width 8 rect, at its target
     Clearout = 3077, // KrakensArm->self, no cast, range 13+R cone, at its target
-    StrangerTides = 3266, // Boss->self, 3.0s cast, no damage; a new wave of arms and tentacles ~8s later
+    StrangerTides = 3266, // Boss->self, 3.0s cast, no damage; a new wave of arms and tentacles ~8s later, or a pair of Waterspouts
+    WorldsEnd = 3267, // Waterspout->self, no cast, hits the player it spawned on (2.8-14.3y away, never missed), then it dies
 }
 
 class InkJet(BossModule module) : Components.StandardAOEs(module, AID.InkJet, new AOEShapeCone(34, 60.Degrees()));
@@ -62,7 +64,54 @@ class ArmAttacks(BossModule module) : Components.GenericAOEs(module)
         }
     }
 }
-class StrangerTides(BossModule module) : Components.CastHint(module, AID.StrangerTides, "New arms and tentacles soon");
+class StrangerTides(BossModule module) : Components.CastHint(module, AID.StrangerTides, "New arms and tentacles or Waterspouts soon");
+
+// Stranger Tides sometimes drops two Waterspouts on a player instead of a wave: they appear 0.8-1.1s after the cast, where that
+// player stands (0-3.7y off), and each bursts with World's End 1.7-1.9s later. Every burst in the three solo runs hit, at 2.8 to
+// 14.3y and after running 10y away, so there's nothing to dodge: it's called out and fed to the AI as two hits coming.
+class WorldsEnd(BossModule module) : Components.CastCounter(module, AID.WorldsEnd)
+{
+    private readonly List<(Actor Spout, Actor? Target, DateTime At)> _spouts = [];
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID == OID.Waterspout)
+            _spouts.Add((actor, Raid.WithoutSlot().MinBy(p => (p.Position - actor.Position).LengthSq()), WorldState.FutureTime(1.8f)));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action.ID == (uint)AID.WorldsEnd)
+        {
+            ++NumCasts;
+            _spouts.RemoveAll(s => s.Spout == caster);
+        }
+    }
+
+    public override void Update() => _spouts.RemoveAll(s => s.Spout.IsDestroyed || WorldState.CurrentTime > s.At.AddSeconds(2));
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_spouts.Count > 0)
+            hints.Add($"World's End on {_spouts[0].Target?.Name ?? "someone"}: {_spouts.Count} hit{(_spouts.Count > 1 ? "s" : "")}, can't be dodged");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var g in _spouts.GroupBy(s => s.Target))
+        {
+            var target = g.Key == null ? -1 : Raid.FindSlot(g.Key.InstanceID);
+            if (target >= 0)
+                hints.AddPredictedDamage(new BitMask().WithBit(target), g.Min(s => s.At), AIHints.PredictedDamageType.Raidwide, g.Count(), g.Max(s => s.At));
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        foreach (var s in _spouts)
+            Arena.Actor(s.Spout, ArenaColor.Danger, true);
+    }
+}
 // kill the arms, ignore the tentacles (wiki)
 class Arms(BossModule module) : Components.Adds(module, (uint)OID.KrakensArm, 1);
 class Tentacles(BossModule module) : Components.AddsPointless(module, (uint)OID.Tentacle);
@@ -104,6 +153,7 @@ class D273KrakenStates : StateMachineBuilder
             .ActivateOnEnter<InkBlot>()
             .ActivateOnEnter<ArmAttacks>()
             .ActivateOnEnter<StrangerTides>()
+            .ActivateOnEnter<WorldsEnd>()
             .ActivateOnEnter<Arms>()
             .ActivateOnEnter<Tentacles>()
             .ActivateOnEnter<TentacleReach>()
