@@ -162,6 +162,24 @@ class ArmWallop(BossModule module) : Components.GenericAOEs(module)
         }
     }
 
+    // the target aims its swing away from the party (Nonu), like a stock rect bait: for each other player in the line's reach, keep
+    // out of the cone from the arm through them that's as wide as the line (asin(halfwidth/distance)). One swing at Nonu on the west
+    // platform also clipped the Astrologian 4.6y from the arm. Only from 2s before it's due, so the tank isn't circling all fight
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        foreach (var aoe in ActiveAOEs(slot, actor).Where(a => !a.Risky))
+        {
+            foreach (var p in Raid.WithoutSlot().Exclude(actor))
+            {
+                var d = (p.Position - aoe.Origin).Length();
+                var halfWidth = _line.HalfWidth + p.HitboxRadius;
+                if (d > halfWidth && d < _line.LengthFront + p.HitboxRadius)
+                    hints.AddForbiddenZone(ShapeDistance.Cone(aoe.Origin, 100, Angle.FromDirection(p.Position - aoe.Origin), Angle.Asin(halfWidth / d)), aoe.Activation);
+            }
+        }
+    }
+
     public override void OnActorCreated(Actor actor)
     {
         if ((OID)actor.OID == OID.KrakensArm)
