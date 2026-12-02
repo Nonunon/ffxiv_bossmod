@@ -39,8 +39,11 @@ class SpittleSplatter(BossModule module) : Components.StandardAOEs(module, AID.S
 // far wall and another breach. Whether it turns can't be told in advance, so the breach is drawn and the turn is picked up from that
 // extra whirl. Drawn as the row of 4y circles still to come, each with its own time (Nonu: a line looked goofy).
 // Whirlpool: 12.0s after the dive (both logs) it hits everyone not in a Nykk bubble and pulls them in; he comes up in the middle
-// (-80,-124.5) 3.2s later with Surface Breach. A Nykk traps whoever comes within ~3.7y for 8s (Riptide, then Watery Grave 1.4s
-// later), so the AI walks into a free Nykk from 3.5s after the dive (bubbled ~5s in, out ~13s in) and keeps 4.5y off them otherwise.
+// (-80,-124.5) 3.2s later with Surface Breach. A Nykk (shown to players as a bubble) traps whoever comes within ~3.7y: Riptide, then
+// Watery Grave 1.4s later (that cast already saves you from the Whirlpool), the status 0.6s after it for 7.9s, so you're out ~10s
+// after the Riptide. In four logs the Whirlpool came 12.0-12.2s after the dive and the middle breach 15.2-15.3s, so the Riptide
+// wants to land 5.6-10.2s after the dive; the AI used to walk in at 3.5s and in the fourth run Nonu's popped 0.1s before the breach.
+// Now it waits 4.5-6y off a free one from 3.5s and steps in at 6.5s (Riptide ~7s: 3s spare each side), and keeps 4.5y off otherwise.
 // That keep-away is soft (4s out): in the second run a permanent 5y ring round each Nykk boxed Nonu in and a Spittle Splatter hit
 class Burrow(BossModule module) : Components.GenericAOEs(module)
 {
@@ -85,10 +88,22 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
                 ++steps;
                 yield return new(_whirl, head + dir * (_trailStep * steps), default, next.AddSeconds(0.5f * (steps - 1)));
             }
-            yield return new(_breach, head + dir * (_trailStep * (steps + 1)), default, next.AddSeconds(0.5f * Math.Max(steps - 1, 0) + 1.2f));
+            yield return new(_breach, BreachSpot(head, dir), default, next.AddSeconds(0.5f * Math.Max(steps - 1, 0) + 1.2f));
         }
         if (_breachAt != default)
             yield return new(_breach, _middle, default, _breachAt, Risky: !BubbledAt(actor, _breachAt));
+    }
+
+    // he comes up 16.6-18.2y from the middle (eight breaches and turn whirls, four logs) wherever the steps fall, so the breach is drawn
+    // where the trail's line crosses 17.3y: it no longer jumps about as the step length firms up (Nonu)
+    private static WPos BreachSpot(WPos from, WDir dir)
+    {
+        const float r = 17.3f;
+        var off = from - _arena;
+        var b = off.Dot(dir);
+        var c = off.LengthSq() - r * r;
+        var disc = b * b - c;
+        return disc < 0 ? from : from + dir * Math.Max(0, -b + MathF.Sqrt(disc));
     }
 
     public override void OnActorPlayActionTimelineEvent(Actor actor, ushort id)
@@ -146,7 +161,7 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
     public override void AddGlobalHints(GlobalHints hints)
     {
         if (WhirlpoolNext)
-            hints.Add("Whirlpool next: get into a bubble (walk into a Nykk)");
+            hints.Add("Whirlpool next: get into a bubble!");
         else if (_diveAt != default && WorldState.CurrentTime < _diveAt.AddSeconds(10) && _dives % 2 == 1)
             hints.Add("Tunnel: a straight trail toward the farthest player, Surface Breach where it ends");
     }
@@ -161,11 +176,12 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
     }
 
     private bool WantBubble => WhirlpoolNext && WorldState.CurrentTime >= _diveAt.AddSeconds(3.5f);
+    private bool StepIn => WantBubble && WorldState.CurrentTime >= _diveAt.AddSeconds(6.5f);
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         if (WantBubble && !InBubble(actor))
-            hints.Add("Walk into a Nykk bubble before the Whirlpool!");
+            hints.Add(StepIn ? "Walk into a bubble now!" : "Wait next to a bubble, walk in shortly", StepIn);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
@@ -173,10 +189,17 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
         base.AddAIHints(slot, actor, assignment, hints);
         if (InBubble(actor))
             return;
-        if (WantBubble && FreeNykk(actor) is { } nykk)
+        if (StepIn && FreeNykk(actor) is { } nykk)
         {
             hints.GoalZones.Add(AIHints.GoalSingleTarget(nykk.Position, 1, 10));
             hints.AddForbiddenZone(ShapeDistance.InvertedCircle(nykk.Position, 3), _whirlpoolAt.AddSeconds(-2));
+        }
+        else if (WantBubble && FreeNykk(actor) is { } wait)
+        {
+            // close enough to step in quickly, not close enough to get grabbed yet
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(wait.Position, 6, 10));
+            foreach (var n in Module.Enemies(OID.Nykk).Where(n => !n.IsDead))
+                hints.AddForbiddenZone(ShapeDistance.Circle(n.Position, 4.5f)); // firm: an early grab pops before the breach
         }
         else if (!WhirlpoolNext)
         {
