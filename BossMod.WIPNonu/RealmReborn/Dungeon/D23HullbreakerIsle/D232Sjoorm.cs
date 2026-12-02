@@ -34,7 +34,8 @@ class SpittleSplatter(BossModule module) : Components.StandardAOEs(module, AID.S
 // round once to follow someone), and he comes up one step past its end with Surface Breach (11y) 1.2s after the last.
 // Whirlpool: 12.0s after the dive (both logs) it hits everyone not in a Nykk bubble and pulls them in; he comes up in the middle
 // (-80,-124.5) 3.2s later with Surface Breach. A Nykk traps whoever comes within ~3.7y for 8s (Riptide, then Watery Grave 1.4s
-// later), so the AI walks into a free Nykk from 3.5s after the dive (bubbled ~5s in, out ~13s in) and keeps 5y off them otherwise
+// later), so the AI walks into a free Nykk from 3.5s after the dive (bubbled ~5s in, out ~13s in) and keeps 4.5y off them otherwise.
+// That keep-away is soft (4s out): in the second run a permanent 5y ring round each Nykk boxed Nonu in and a Spittle Splatter hit
 class Burrow(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly AOEShapeCircle _breach = new(11);
@@ -138,7 +139,7 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
         else if (!WhirlpoolNext)
         {
             foreach (var n in Module.Enemies(OID.Nykk).Where(n => !n.IsDead))
-                hints.AddForbiddenZone(ShapeDistance.Circle(n.Position, 5));
+                hints.AddForbiddenZone(ShapeDistance.Circle(n.Position, 4.5f), WorldState.FutureTime(4));
         }
         if (WhirlpoolNext)
             hints.AddPredictedDamage(Raid.WithSlot().Where(p => !InBubble(p.Item2)).Mask(), _whirlpoolAt);
