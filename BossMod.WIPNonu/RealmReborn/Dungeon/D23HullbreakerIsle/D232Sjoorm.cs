@@ -4,7 +4,7 @@ public enum OID : uint
 {
     Boss = 0xBB2, // R3.000, x1
     Geyser = 0x1B2, // R0.500, x13
-    Nykk = 0xBB3, // R1.000, x8
+    Nykk = 0xBB3, // R1.000, untargetable bubbles on a 10y grid round the middle (3x3 minus the centre); two, four, then two more
 }
 
 public enum AID : uint
@@ -13,16 +13,144 @@ public enum AID : uint
     Upwell = 2228, // Boss->self, 2.0s cast, range 40+R width 4 rect
     Spittle = 2229, // Boss->self, no cast, single-target
     SpittleSplatter = 2230, // Geyser->location, 3.0s cast, range 8 circle
-    Riptide = 2231, // Nykk->player, no cast, single-target
-    WateryGrave = 2232, // Nykk->player, no cast, single-target
-    WateryGrave1 = 2233, // Nykk->self, no cast, range 50+R circle
-    Waterwhirl = 2234, // Geyser->location, no cast, range 4 circle
-    SurfaceBreach = 2235, // Boss->self, no cast, range 8+R circle
-    Whirlpool = 2236, // Geyser->self, no cast, range 65 ???
+    Riptide = 2231, // Nykk->player, no cast, single-target, stuns (149) a player who comes within ~3.7y
+    WateryGrave = 2232, // Nykk->player, no cast, single-target, 1.4s after Riptide: trapped in the bubble (486) for 8s
+    WateryGraveBurst = 2233, // Nykk->self, no cast, range 50+R circle, the bubble pops and the Nykk dies
+    Waterwhirl = 2234, // Geyser->location, no cast, range 4 circle, the tunnel trail
+    SurfaceBreach = 2235, // Boss->self, no cast, range 8+R circle, where he comes up
+    Whirlpool = 2236, // Geyser->self, no cast, range 65, hits everyone not in a bubble and pulls them to the middle
+}
+
+public enum SID : uint
+{
+    WateryGrave = 486, // player, in a bubble: untouchable, no actions
 }
 
 class Upwell(BossModule module) : Components.StandardAOEs(module, AID.Upwell, new AOEShapeRect(43, 2));
 class SpittleSplatter(BossModule module) : Components.StandardAOEs(module, AID.SpittleSplatter, 8);
+
+// Sjoorm dives (action timeline 0D6C, untargetable) and alternates, in both logs: first a tunnel, then a Whirlpool, then a tunnel.
+// Tunnel: ~4s after the dive a trail of 4y Waterwhirls runs from where he dove, a 3.2y step every 0.5s, toward a player (it turned
+// round once to follow someone), and he comes up one step past its end with Surface Breach (11y) 1.2s after the last.
+// Whirlpool: 12.0s after the dive (both logs) it hits everyone not in a Nykk bubble and pulls them in; he comes up in the middle
+// (-80,-124.5) 3.2s later with Surface Breach. A Nykk traps whoever comes within ~3.7y for 8s (Riptide, then Watery Grave 1.4s
+// later), so the AI walks into a free Nykk from 3.5s after the dive (bubbled ~5s in, out ~13s in) and keeps 5y off them otherwise
+class Burrow(BossModule module) : Components.GenericAOEs(module)
+{
+    private static readonly AOEShapeCircle _breach = new(11);
+    private static readonly AOEShapeCircle _whirl = new(4);
+    private static readonly WPos _middle = new(-80, -124.5f);
+    private int _dives;
+    private DateTime _diveAt;
+    private DateTime _whirlpoolAt;
+    private DateTime _breachAt; // middle Surface Breach after a Whirlpool
+    private WPos? _trailHead;
+    private WDir _trailStep;
+    private DateTime _trailAt;
+    private readonly Dictionary<ulong, ulong> _nykkTarget = []; // Nykk -> the player it grabbed
+
+    private bool WhirlpoolNext => _whirlpoolAt != default;
+    private bool InBubble(Actor p) => p.FindStatus(SID.WateryGrave) != null;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (_trailHead is { } head && WorldState.CurrentTime < _trailAt.AddSeconds(1.5f))
+        {
+            yield return new(_whirl, head + _trailStep, default, _trailAt.AddSeconds(0.5f));
+            yield return new(_breach, head + _trailStep, default, _trailAt.AddSeconds(1.2f), Risky: false);
+        }
+        if (_breachAt != default)
+            yield return new(_breach, _middle, default, _breachAt, Risky: !InBubble(actor));
+    }
+
+    public override void OnActorPlayActionTimelineEvent(Actor actor, ushort id)
+    {
+        if (actor != Module.PrimaryActor || id != 0x0D6C)
+            return;
+        ++_dives;
+        _diveAt = WorldState.CurrentTime;
+        _trailHead = null;
+        if (_dives % 2 == 0)
+            _whirlpoolAt = WorldState.FutureTime(12);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.Waterwhirl:
+                var pos = spell.TargetXZ;
+                if (_trailHead is { } prev && WorldState.CurrentTime < _trailAt.AddSeconds(1.5f))
+                    _trailStep = pos - prev;
+                else
+                    _trailStep = default;
+                _trailHead = pos;
+                _trailAt = WorldState.CurrentTime;
+                break;
+            case AID.Whirlpool:
+                _whirlpoolAt = default;
+                _breachAt = WorldState.FutureTime(3.2f);
+                break;
+            case AID.SurfaceBreach:
+                _trailHead = null;
+                _breachAt = default;
+                break;
+            case AID.WateryGrave:
+                _nykkTarget[caster.InstanceID] = spell.MainTargetID;
+                break;
+        }
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (WhirlpoolNext)
+            hints.Add("Whirlpool next: get into a bubble (walk into a Nykk)");
+        else if (_diveAt != default && WorldState.CurrentTime < _diveAt.AddSeconds(10) && _dives % 2 == 1)
+            hints.Add("Tunnel: the trail chases someone, keep moving");
+    }
+
+    // the Nykk closest to me that nobody else is standing in or trapped by
+    private Actor? FreeNykk(Actor actor)
+    {
+        var others = Raid.WithoutSlot().Where(p => p != actor).ToList();
+        return Module.Enemies(OID.Nykk).Where(n => !n.IsDead && !_nykkTarget.ContainsKey(n.InstanceID) && !others.Any(p => p.Position.InCircle(n.Position, 2.5f)))
+            .MinBy(n => (n.Position - actor.Position).LengthSq());
+    }
+
+    private bool WantBubble => WhirlpoolNext && WorldState.CurrentTime >= _diveAt.AddSeconds(3.5f);
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (WantBubble && !InBubble(actor))
+            hints.Add("Walk into a Nykk bubble before the Whirlpool!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (InBubble(actor))
+            return;
+        if (WantBubble && FreeNykk(actor) is { } nykk)
+        {
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(nykk.Position, 1, 10));
+            hints.AddForbiddenZone(ShapeDistance.InvertedCircle(nykk.Position, 3), _whirlpoolAt.AddSeconds(-2));
+        }
+        else if (!WhirlpoolNext)
+        {
+            foreach (var n in Module.Enemies(OID.Nykk).Where(n => !n.IsDead))
+                hints.AddForbiddenZone(ShapeDistance.Circle(n.Position, 5));
+        }
+        if (WhirlpoolNext)
+            hints.AddPredictedDamage(Raid.WithSlot().Where(p => !InBubble(p.Item2)).Mask(), _whirlpoolAt);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        var mine = WantBubble && !InBubble(pc) ? FreeNykk(pc) : null;
+        foreach (var n in Module.Enemies(OID.Nykk).Where(n => !n.IsDead))
+            Arena.AddCircle(n.Position, n == mine ? 1.5f : 3.7f, n == mine ? ArenaColor.Safe : _nykkTarget.ContainsKey(n.InstanceID) ? ArenaColor.Object : ArenaColor.Danger);
+    }
+}
 
 class D232SjoormStates : StateMachineBuilder
 {
@@ -30,9 +158,15 @@ class D232SjoormStates : StateMachineBuilder
     {
         TrivialPhase()
             .ActivateOnEnter<Upwell>()
-            .ActivateOnEnter<SpittleSplatter>();
+            .ActivateOnEnter<SpittleSplatter>()
+            .ActivateOnEnter<Burrow>();
     }
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 23, NameID = 2903, Incomplete = true)]
-public class D232Sjoorm(ModuleInit init) : BossModule(init, new(-77.9f, -123.2f), new ArenaBoundsCircle(20)); // TODO: arena from where players stood, not traced
+public class D232Sjoorm(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
+{
+    // vnavmesh floor (2026-12-01 mesh), inflated 0.5, cut at 20.5y where the east (entrance) and west corridors start
+    private static readonly WPos ArenaCenter = new(-79.6f, -124.2f);
+    private static readonly ArenaBoundsCustom ArenaShape = new(21, new([new RelPolygonWithHoles([new(-0.65f, -18.8f), new(3.4f, -19.31f), new(9.57f, -17.25f), new(11.21f, -16.16f), new(11.71f, -15.41f), new(13.26f, -14.38f), new(15.03f, -9.31f), new(17.23f, -7.13f), new(18.04f, -6.04f), new(18.73f, -4.19f), new(20.11f, -4f), new(20.48f, -1.01f), new(20.29f, 2.95f), new(19.26f, 2.95f), new(17.13f, 4.43f), new(17.32f, 5.9f), new(17.99f, 6.36f), new(18.45f, 7.27f), new(16.76f, 9.23f), new(16.04f, 10.7f), new(13.71f, 14.31f), new(5.17f, 19.83f), new(1.87f, 20.2f), new(-0.69f, 20.2f), new(-2.25f, 19.94f), new(-9.66f, 18.08f), new(-12.01f, 16.56f), new(-12.96f, 15.14f), new(-14.06f, 14.86f), new(-14.29f, 13.95f), new(-14.87f, 13.95f), new(-16.3f, 12.42f), new(-17.84f, 10.1f), new(-19.19f, 7.19f), new(-18.46f, 7.05f), new(-18.57f, 6.45f), new(-19.46f, 6.45f), new(-20.28f, 3.01f), new(-20.48f, 1.01f), new(-20.48f, -1.01f), new(-19.98f, -4.57f), new(-19.53f, -4.7f), new(-18.61f, -7.51f), new(-16.78f, -10.64f), new(-15.9f, -11.3f), new(-15.9f, -11.96f), new(-14.76f, -12.18f), new(-14.95f, -12.95f), new(-14.23f, -13.68f), new(-12.23f, -15.17f), new(-10.93f, -16.74f), new(-8.1f, -17.51f), new(-5.52f, -18.91f), new(-5.18f, -19.61f)])]));
+}
