@@ -40,7 +40,7 @@ class D121LocksmithStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", PrimaryActorOID = (uint)OID.Locksmith, GroupType = BossModuleInfo.GroupType.CFC, GroupID = 5, NameID = 1534)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus) & Nonu", PrimaryActorOID = (uint)OID.Locksmith, GroupType = BossModuleInfo.GroupType.CFC, GroupID = 5, NameID = 1534)]
 public class D121Locksmith(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     private static readonly WPos ArenaCenter = new(36.69f, 6f);

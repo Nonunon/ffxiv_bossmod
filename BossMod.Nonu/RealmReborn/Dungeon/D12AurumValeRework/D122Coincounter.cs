@@ -46,7 +46,7 @@ class D122CoincounterStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", PrimaryActorOID = (uint)OID.Coincounter, GroupType = BossModuleInfo.GroupType.CFC, GroupID = 5, NameID = 1533)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus) & Nonu", PrimaryActorOID = (uint)OID.Coincounter, GroupType = BossModuleInfo.GroupType.CFC, GroupID = 5, NameID = 1533)]
 public class D122Coincounter(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     private static readonly WPos ArenaCenter = new(-149.88f, -141.28f);
