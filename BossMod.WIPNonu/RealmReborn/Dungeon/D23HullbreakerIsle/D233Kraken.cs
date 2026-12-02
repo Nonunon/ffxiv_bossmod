@@ -71,7 +71,7 @@ static class Platforms
     }
 }
 
-// Tracks which spouts are ready and walks the AI to one when a component asks for another platform
+// Tracks which spouts are ready and walks the AI onto one when a component asks for another platform
 class Spouts(BossModule module) : BossComponent(module)
 {
     private readonly HashSet<uint> _ready = [];
@@ -125,9 +125,7 @@ class Spouts(BossModule module) : BossComponent(module)
             return;
         if (Route(from, to) is { } spout)
         {
-            hints.GoalZones.Add(AIHints.GoalSingleTarget(spout.Pos, 0.8f, 10));
-            if (WorldState.Actors.FirstOrDefault(a => a.OID == spout.Oid && a.IsTargetable) is { } obj)
-                hints.InteractWithTarget = obj;
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(spout.Pos, 0.8f, 10)); // stepping on it is enough (Nonu)
         }
     }
 
@@ -367,12 +365,33 @@ class FollowTarget(BossModule module) : BossComponent(module)
     }
 }
 
+// The tentacle's grab (2026-12-01 run, the Red Mage and then the Sage, 12.5y and 7.9y from it, neither the tank): Wallop (2219)
+// stuns them, the tentacle sinks (timeline 008C), comes up in the water between the platforms 5.6-5.8s later and Seizes them
+// (Fetters, pulled out to it), then Hurls them 4.1s after that onto another platform (the south one both times). Nothing to dodge
+// once stunned, so it's a callout from the stun until they land
 class TentacleGrab(BossModule module) : BossComponent(module)
 {
+    private Actor? _grabbed;
+    private DateTime _until;
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.TentacleWallop:
+                _grabbed = WorldState.Actors.Find(spell.MainTargetID);
+                _until = WorldState.FutureTime(13);
+                break;
+            case AID.Hurl:
+                _until = WorldState.FutureTime(2.5f);
+                break;
+        }
+    }
+
     public override void AddGlobalHints(GlobalHints hints)
     {
-        if (Raid.WithoutSlot().FirstOrDefault(p => p.FindStatus(SID.Fetters) != null) is { } held)
-            hints.Add($"Tentacle has {held.Name}: about to throw them");
+        if (_grabbed != null && WorldState.CurrentTime < _until)
+            hints.Add($"Tentacle grabbed {_grabbed.Name}: it throws them to another platform");
     }
 }
 
