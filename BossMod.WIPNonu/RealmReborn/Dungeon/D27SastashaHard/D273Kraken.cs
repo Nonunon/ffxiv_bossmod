@@ -124,11 +124,12 @@ class WorldsEnd(BossModule module) : Components.CastCounter(module, AID.WorldsEn
             Arena.Actor(s.Spout, ArenaColor.Danger, true);
     }
 }
-// kill the arms, ignore the tentacles (wiki). A tentacle Water Cannons the tank every ~3s and now and then grabs the player nearest
-// it (Wallop stun, Strangle, Seize, Hurl, which threw Nonu off the deck in a solo run): seen at 7.6 to 20.5y, the nearest player
-// every time (2026-12-02 party run: the White Mage twice at 15.7 and 19y), so there's no safe distance to draw. Same 2589 HP as an arm.
-class Arms(BossModule module) : Components.Adds(module, (uint)OID.KrakensArm, 1);
-class Tentacles(BossModule module) : Components.AddsPointless(module, (uint)OID.Tentacle);
+// Kill order (Nonu, 2026-12-02): arms, then tentacles, then the Kraken. The wiki says ignore the tentacles, but a tentacle Water
+// Cannons the tank every ~3s and now and then grabs the player nearest it (Wallop stun, Strangle, Seize, Hurl, which threw Nonu
+// off the deck in a solo run): seen at 7.6 to 20.5y, the nearest player every time (2026-12-02 party run: the White Mage twice at
+// 15.7 and 19y), so there's no safe distance to draw. Same 2589 HP as an arm, and a dead one stays dead until the next wave.
+class Arms(BossModule module) : Components.Adds(module, (uint)OID.KrakensArm, 2);
+class Tentacles(BossModule module) : Components.Adds(module, (uint)OID.Tentacle, 1);
 
 // Ink Jet blinds whoever it hits (571): cleanse it (wiki)
 class Blind(BossModule module) : BossComponent(module)
