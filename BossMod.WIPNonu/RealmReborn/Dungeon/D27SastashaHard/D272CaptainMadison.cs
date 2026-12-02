@@ -22,7 +22,7 @@ public enum AID : uint
     Bloodstain = 1099, // CaptainsGuard->self, 2.5s cast, range 5 circle
     Rive = 1299, // CaptainsBoy->self, 2.5s cast, range 30+R width 2 rect
     Hornswaggle = 3062, // Boss->self, no cast, range 5+R cone
-    WalkThePlank = 3067, // Boss->self, no cast, range 8+R circle, stuns; Scuttle follows ~2.2s later
+    WalkThePlank = 3067, // Boss->self, no cast, range 8+R circle, stuns; Scuttle follows ~2.2s later (solo runs only so far)
     Scuttle = 3063, // Boss->location, no cast, jumps there; Keelhaul follows 1.2s later
     Keelhaul = 3064, // Boss->self, no cast, range 12+R cone, along the jump; knocks back
     Aim = 3065, // Boss->self, no cast, single-target, then a marker and Musket
@@ -45,26 +45,38 @@ class Slaves(BossModule module) : Components.Adds(module, (uint)OID.CaptainsSlav
 }
 class Crew(BossModule module) : Components.AddsMulti(module, [(uint)OID.CaptainsGuard, (uint)OID.CaptainsBoy, (uint)OID.CaptainsLeech], 1);
 
-// Walk the Plank (no cast, 8+R circle round him, hits 4.4-6.1y, stunned Nonu twice) opens his charge loop: ~2.2s later Scuttle jumps
-// him at a player, and 1.2-1.7s after landing Keelhaul hits that player with a cone from the landing spot. The cone turns to follow
-// its target (Scuttle facing 121/-149/140 became Keelhaul 176/-93/0; only a stunned target kept it where it was; 2026-11-30 solo
-// PLD run), so it's drawn from the landing spot at the charged player's current position, 14y and 120 degrees, plus a 3y circle on
-// the landing spot (the player he lands on is hit from any side). The charged player is the one nearest where he lands.
+// Walk the Plank (no cast, 8+R circle round him, hits 4.4-6.1y, stuns) opened his charge loop in all four solo runs and never in
+// the two party runs. Then Scuttle jumps him at a player, and 1.2-1.7s after landing Keelhaul hits that player with a cone from the
+// landing spot. If he lands beside the player the cone turns toward them (Scuttle facing 121/-149/140 became Keelhaul 176/-93/0,
+// 2026-11-30 solo PLD run); in the 2026-12-02 party run he twice landed exactly on the White Mage and Keelhaul kept the jump's
+// facing (131 and 112). Drawn 14y and 120 degrees plus a 3y circle on the landing spot. The charged player (nearest the landing
+// spot) can't get out in time, so for them it's an outline like a cleave; everyone else gets it filled (in one of 13 casts it
+// also hit two players beside the target).
 class Keelhaul(BossModule module) : Components.GenericAOEs(module, AID.Keelhaul)
 {
     private static readonly AOEShapeCone _shape = new(14, 60.Degrees());
     private static readonly AOEShapeCircle _landing = new(3);
-    private (WPos Spot, Actor? Target, DateTime At)? _next;
+    private (WPos Spot, Angle Jump, Actor? Target, DateTime At)? _next;
     private DateTime _plank;
+
+    private Angle Direction(WPos spot, Angle jump, Actor? target)
+        => target != null && !target.Position.InCircle(spot, 1) ? Angle.FromDirection(target.Position - spot) : jump;
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
-        if (_next is not var (spot, target, at))
+        if (_next is not var (spot, jump, target, at) || target == actor)
             yield break;
-        var dir = target != null && !target.Position.AlmostEqual(spot, 0.5f) ? Angle.FromDirection(target.Position - spot) : default;
-        if (target != null)
-            yield return new(_shape, spot, dir, at);
+        yield return new(_shape, spot, Direction(spot, jump, target), at);
         yield return new(_landing, spot, default, at);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (_next is var (spot, jump, target, _) && target == pc)
+        {
+            _shape.Outline(Arena, spot, Direction(spot, jump, target), ArenaColor.Danger);
+            _landing.Outline(Arena, spot, default, ArenaColor.Danger);
+        }
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -76,7 +88,7 @@ class Keelhaul(BossModule module) : Components.GenericAOEs(module, AID.Keelhaul)
                 break;
             case AID.Scuttle:
                 var target = Raid.WithoutSlot().MinBy(p => (p.Position - spell.TargetXZ).LengthSq());
-                _next = (spell.TargetXZ, target, WorldState.FutureTime(1.3f));
+                _next = (spell.TargetXZ, spell.Rotation, target, WorldState.FutureTime(1.3f));
                 break;
             case AID.Keelhaul:
                 ++NumCasts;
@@ -89,6 +101,8 @@ class Keelhaul(BossModule module) : Components.GenericAOEs(module, AID.Keelhaul)
     {
         if (_next == null && (WorldState.CurrentTime - _plank).TotalSeconds < 2.5)
             hints.Add("Walk the Plank: he charges someone next");
+        else if (_next is var (_, _, target, _) && target != null)
+            hints.Add($"Keelhaul on {target.Name}");
     }
 }
 
@@ -128,7 +142,7 @@ class D272CaptainMadisonStates : StateMachineBuilder
             .ActivateOnEnter<Crew>()
             .ActivateOnEnter<Keelhaul>()
             .ActivateOnEnter<Musket>()
-            .Raw.Update = () => module.PrimaryActor.IsDeadOrDestroyed || ((D272CaptainMadison)module).DoneElsewhere;
+            .Raw.Update = () => module.PrimaryActor.IsDeadOrDestroyed && !((D272CaptainMadison)module).CrewLeft || ((D272CaptainMadison)module).DoneElsewhere;
     }
 }
 
@@ -144,6 +158,10 @@ public class D272CaptainMadison(ModuleInit init) : BossModule(init, new(-103.7f,
     // ends, but only if it was active on an earlier update, so for a copy outside his room the module starts and ends one frame later.
     private bool Elsewhere => !PrimaryActor.IsTargetable && !PrimaryActor.Position.InCircle(Center, 60);
     private DateTime _startedElsewhere;
+    // At low HP he runs off: this copy is removed and a fleeing one walks out of the room, while his last crew wave and the Slaves
+    // fight on for up to ~22s (2026-12-02 party run). Ending the fight with him dropped them from the radar (Nonu), so it ends when
+    // they're gone too.
+    public bool CrewLeft => Enemies(OID.CaptainsGuard).Concat(Enemies(OID.CaptainsBoy)).Concat(Enemies(OID.CaptainsLeech)).Concat(Enemies(OID.CaptainsSlave)).Any(e => !e.IsDead);
     public bool DoneElsewhere => Elsewhere && _startedElsewhere != default && WorldState.CurrentTime > _startedElsewhere;
 
     protected override bool CheckPull()
