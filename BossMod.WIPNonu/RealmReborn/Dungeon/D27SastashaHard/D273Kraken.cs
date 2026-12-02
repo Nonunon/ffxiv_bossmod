@@ -64,7 +64,19 @@ class ArmAttacks(BossModule module) : Components.GenericAOEs(module)
         }
     }
 }
-class StrangerTides(BossModule module) : Components.CastHint(module, AID.StrangerTides, "New arms and tentacles or Waterspouts soon");
+// Waterspouts come only when last wave's adds are still up at Stranger Tides: one per arm left (two arms, two spouts; one arm, one
+// spout; none, a plain wave), in all 10 casts over five runs (2026-11-30 and 2026-12-02). "One per add beyond two" fits as well.
+class StrangerTides(BossModule module) : Components.CastHint(module, AID.StrangerTides, "")
+{
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (Active)
+        {
+            var arms = Module.Enemies(OID.KrakensArm).Count(a => !a.IsDead);
+            hints.Add(arms > 0 ? $"New wave soon; {arms} arm{(arms > 1 ? "s" : "")} still up, expect Waterspouts" : "New wave soon");
+        }
+    }
+}
 
 // Stranger Tides sometimes drops two Waterspouts on a player instead of a wave: they appear 0.8-1.1s after the cast, where that
 // player stands (0-3.7y off), and each bursts with World's End 1.7-1.9s later. Every burst in the three solo runs hit, at 2.8 to
@@ -112,26 +124,11 @@ class WorldsEnd(BossModule module) : Components.CastCounter(module, AID.WorldsEn
             Arena.Actor(s.Spout, ArenaColor.Danger, true);
     }
 }
-// kill the arms, ignore the tentacles (wiki)
+// kill the arms, ignore the tentacles (wiki). A tentacle Water Cannons the tank every ~3s and now and then grabs the player nearest
+// it (Wallop stun, Strangle, Seize, Hurl, which threw Nonu off the deck in a solo run): seen at 7.6 to 20.5y, the nearest player
+// every time (2026-12-02 party run: the White Mage twice at 15.7 and 19y), so there's no safe distance to draw. Same 2589 HP as an arm.
 class Arms(BossModule module) : Components.Adds(module, (uint)OID.KrakensArm, 1);
 class Tentacles(BossModule module) : Components.AddsPointless(module, (uint)OID.Tentacle);
-
-// A tentacle grabs whoever comes close: Wallop (stun) at 7.5-7.6y in both runs, then Strangle, Seize (Fetters) and Hurl, which
-// threw Nonu off the deck north-west (2026-11-30 solo run). They're ignored anyway, so the AI keeps 9y off live ones.
-class TentacleReach(BossModule module) : BossComponent(module)
-{
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        foreach (var t in Module.Enemies(OID.Tentacle).Where(t => !t.IsDead))
-            hints.AddForbiddenZone(ShapeDistance.Circle(t.Position, 9));
-    }
-
-    public override void DrawArenaForeground(int pcSlot, Actor pc)
-    {
-        foreach (var t in Module.Enemies(OID.Tentacle).Where(t => !t.IsDead))
-            Arena.AddCircle(t.Position, 9, ArenaColor.Danger);
-    }
-}
 
 // Ink Jet blinds whoever it hits (571): cleanse it (wiki)
 class Blind(BossModule module) : BossComponent(module)
@@ -156,7 +153,6 @@ class D273KrakenStates : StateMachineBuilder
             .ActivateOnEnter<WorldsEnd>()
             .ActivateOnEnter<Arms>()
             .ActivateOnEnter<Tentacles>()
-            .ActivateOnEnter<TentacleReach>()
             .ActivateOnEnter<Blind>();
     }
 }
