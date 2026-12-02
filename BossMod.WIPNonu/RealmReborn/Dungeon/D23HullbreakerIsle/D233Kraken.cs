@@ -36,9 +36,11 @@ public enum IconID : uint
     WorldsEnd = 7, // player
 }
 
-// The four platforms (vnavmesh, 2026-12-01 mesh) and the twelve spouts. Walking onto a ready spout launches you ~36y onto another
-// platform in ~2.5s and adds a Suppuration stack. A spout reloads after use (EAnim 00400080, then 00040008 7-15s later); they all
-// come on (00040008) when the first arm dies. Destinations from the 2026-12-01 run (S-W from the spout's facing; never used)
+// The four platforms (vnavmesh, 2026-12-01 mesh) and the twelve spouts. Walking onto a spout launches you ~36y onto another
+// platform in ~2.5s and adds a Suppuration stack. They all come on (EAnim 00040008) when the first arm dies. After a jump a spout
+// plays 00400080 and 00040008 again ~7s later, but that's only the animation: in the second run three players went off one spout
+// within 0.9s, and jumps from spouts still in 00400080 landed in the usual place with the usual single stack (no EAnim at all).
+// Destinations from both 2026-12-01 runs (W-S seen in the second)
 static class Platforms
 {
     public static readonly WPos[] Centers = [new(-345.3f, 7.5f), new(-323.8f, 36.3f), new(-359.8f, 57.2f), new(-378.2f, 25.3f)]; // N, E, S, W
@@ -71,25 +73,19 @@ static class Platforms
     }
 }
 
-// Tracks which spouts are ready and walks the AI onto one when a component asks for another platform
+// Tracks whether the spouts are on and walks the AI onto one when a component asks for another platform
 class Spouts(BossModule module) : BossComponent(module)
 {
-    private readonly HashSet<uint> _ready = [];
+    private bool _on;
     private readonly DateTime[] _landed = new DateTime[PartyState.MaxPartySize];
     private readonly int[] _lastPlatform = [-1, -1, -1, -1, -1, -1, -1, -1];
     public readonly int[] Wanted = [-1, -1, -1, -1, -1, -1, -1, -1]; // platform each player should go to, set by other components
     public readonly bool[] Urgent = new bool[PartyState.MaxPartySize]; // skip the post-landing pause (World's End)
 
-    public bool Ready(uint oid) => _ready.Contains(oid);
-
     public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
-        if (!Platforms.Spouts.ContainsKey(actor.OID))
-            return;
-        if (state == 0x00040008)
-            _ready.Add(actor.OID);
-        else if (state == 0x00400080)
-            _ready.Remove(actor.OID);
+        if (state == 0x00040008 && Platforms.Spouts.ContainsKey(actor.OID))
+            _on = true;
     }
 
     public override void Update()
@@ -105,7 +101,7 @@ class Spouts(BossModule module) : BossComponent(module)
         }
     }
 
-    public (uint Oid, WPos Pos)? Route(int from, int to) => Platforms.Spouts.Where(kv => kv.Value.To == to && Platforms.Of(kv.Value.Pos) == from && Ready(kv.Key)).Select(kv => ((uint, WPos)?)(kv.Key, kv.Value.Pos)).FirstOrDefault();
+    public (uint Oid, WPos Pos)? Route(int from, int to) => Platforms.Spouts.Where(kv => kv.Value.To == to && Platforms.Of(kv.Value.Pos) == from && _on).Select(kv => ((uint, WPos)?)(kv.Key, kv.Value.Pos)).FirstOrDefault();
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
@@ -134,7 +130,7 @@ class Spouts(BossModule module) : BossComponent(module)
         var to = Wanted[pcSlot];
         var route = to >= 0 ? Route(Platforms.Of(pc.Position), to) : null;
         foreach (var (oid, s) in Platforms.Spouts)
-            Arena.AddCircle(s.Pos, 1, route?.Oid == oid ? ArenaColor.Safe : Ready(oid) ? ArenaColor.Object : ArenaColor.Border);
+            Arena.AddCircle(s.Pos, 1, route?.Oid == oid ? ArenaColor.Safe : _on ? ArenaColor.Object : ArenaColor.Border);
     }
 }
 
