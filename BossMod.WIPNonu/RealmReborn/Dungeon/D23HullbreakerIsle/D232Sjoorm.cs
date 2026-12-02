@@ -33,8 +33,11 @@ class SpittleSplatter(BossModule module) : Components.StandardAOEs(module, AID.S
 // Tunnel: 3.9-4.0s after the dive a trail of 4y Waterwhirls starts exactly where he dove and runs in a straight line, a 3.1-3.5y step
 // every 0.5s, toward where the player farthest from him stood at the dive (within 1 degree, all five tunnels in four logs); it
 // doesn't follow them after that. It stops once the next step would pass ~15y from the middle (last whirls 13.5-14.4y out) and he
-// comes up one step past the end with Surface Breach (11y) 1.2s after the last. Once (first log) the trail went one step further,
-// turned round and ran back across to the far wall, so the drawing always runs from the trail's head the way it's going.
+// comes up one step past the end with Surface Breach (11y) 1.2s after the last. Sometimes (once in the first log, twice in the fourth,
+// unsynced) a whirl lands there instead of the breach (16.8-17.9y out) and 0.5s later the trail heads off again toward the player
+// then farthest from that spot (within 1 degree all three times; once straight back, once along the wall into the Paladin), to the
+// far wall and another breach. Whether it turns can't be told in advance, so the breach is drawn and the turn is picked up from that
+// extra whirl. Drawn as the row of 4y circles still to come, each with its own time (Nonu: a line looked goofy).
 // Whirlpool: 12.0s after the dive (both logs) it hits everyone not in a Nykk bubble and pulls them in; he comes up in the middle
 // (-80,-124.5) 3.2s later with Surface Breach. A Nykk traps whoever comes within ~3.7y for 8s (Riptide, then Watery Grave 1.4s
 // later), so the AI walks into a free Nykk from 3.5s after the dive (bubbled ~5s in, out ~13s in) and keeps 4.5y off them otherwise.
@@ -60,6 +63,10 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
 
     private bool WhirlpoolNext => _whirlpoolAt != default;
     private bool InBubble(Actor p) => p.FindStatus(SID.WateryGrave) != null;
+    // still in the bubble when the middle breach lands: Nonu's bubble (Watery Grave 8s) popped 0.6s before it in the fourth run and
+    // the breach hit them at 9.8y
+    private bool BubbledAt(Actor p, DateTime at) => p.FindStatus(SID.WateryGrave) is { } s && s.ExpireAt > at;
+    private static readonly AOEShapeCircle _whirl = new(WhirlRadius);
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
@@ -68,20 +75,20 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
             // the rest of the trail, from the next whirl to the last one inside the circle, then the breach one step past it
             var head = _trailHead ?? _trailFrom - _trailDir * _trailStep;
             var next = _trailHead == null ? _diveAt.AddSeconds(4) : _trailAt.AddSeconds(0.5f);
+            var dir = _trailDir;
+            // a whirl past the end: it's turning, toward whoever is farthest from there
+            if ((head - _arena).LengthSq() > (TrailRadius + 1) * (TrailRadius + 1) && Raid.WithoutSlot().MaxBy(p => (p.Position - head).LengthSq()) is { } far)
+                dir = (far.Position - head).Normalized();
             var steps = 0;
-            while (steps < 20 && (head + _trailDir * (_trailStep * (steps + 1)) - _arena).LengthSq() < TrailRadius * TrailRadius)
-                ++steps;
-            var end = head + _trailDir * (_trailStep * (steps + 1));
-            if (steps > 0)
+            while (steps < 20 && (head + dir * (_trailStep * (steps + 1)) - _arena).LengthSq() < TrailRadius * TrailRadius)
             {
-                var first = head + _trailDir * _trailStep;
-                var length = _trailStep * (steps - 1);
-                yield return new(new AOEShapeRect(length + WhirlRadius, WhirlRadius, WhirlRadius), first, Angle.FromDirection(_trailDir), next);
+                ++steps;
+                yield return new(_whirl, head + dir * (_trailStep * steps), default, next.AddSeconds(0.5f * (steps - 1)));
             }
-            yield return new(_breach, end, default, next.AddSeconds(0.5f * Math.Max(steps - 1, 0) + 1.2f));
+            yield return new(_breach, head + dir * (_trailStep * (steps + 1)), default, next.AddSeconds(0.5f * Math.Max(steps - 1, 0) + 1.2f));
         }
         if (_breachAt != default)
-            yield return new(_breach, _middle, default, _breachAt, Risky: !InBubble(actor));
+            yield return new(_breach, _middle, default, _breachAt, Risky: !BubbledAt(actor, _breachAt));
     }
 
     public override void OnActorPlayActionTimelineEvent(Actor actor, ushort id)
@@ -144,12 +151,13 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
             hints.Add("Tunnel: a straight trail toward the farthest player, Surface Breach where it ends");
     }
 
-    // the Nykk closest to me that nobody else is standing in or trapped by
+    // the Nykk closest to me that nobody else is standing in or trapped by; a corner one (14y out) beats a side one (10y), which the
+    // middle breach (11y) still covers after the bubble pops
     private Actor? FreeNykk(Actor actor)
     {
         var others = Raid.WithoutSlot().Where(p => p != actor).ToList();
         return Module.Enemies(OID.Nykk).Where(n => !n.IsDead && !_nykkTarget.ContainsKey(n.InstanceID) && !others.Any(p => p.Position.InCircle(n.Position, 2.5f)))
-            .MinBy(n => (n.Position - actor.Position).LengthSq());
+            .OrderBy(n => n.Position.InCircle(_middle, _breach.Radius + 1)).ThenBy(n => (n.Position - actor.Position).LengthSq()).FirstOrDefault();
     }
 
     private bool WantBubble => WhirlpoolNext && WorldState.CurrentTime >= _diveAt.AddSeconds(3.5f);
