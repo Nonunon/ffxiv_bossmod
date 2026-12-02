@@ -32,12 +32,15 @@ class SpittleSplatter(BossModule module) : Components.StandardAOEs(module, AID.S
 // Sjoorm dives (action timeline 0D6C, untargetable) and alternates, in both logs: first a tunnel, then a Whirlpool, then a tunnel.
 // Tunnel: 3.9-4.0s after the dive a trail of 4y Waterwhirls starts exactly where he dove and runs in a straight line, a 3.1-3.5y step
 // every 0.5s, toward where the player farthest from him stood at the dive (within 1 degree, all five tunnels in four logs); it
-// doesn't follow them after that. It stops once the next step would pass ~15y from the middle (last whirls 13.5-14.4y out) and he
-// comes up one step past the end with Surface Breach (11y) 1.2s after the last. Sometimes (once in the first log, twice in the fourth,
-// unsynced) a whirl lands there instead of the breach (16.8-17.9y out) and 0.5s later the trail heads off again toward the player
-// then farthest from that spot (within 1 degree all three times; once straight back, once along the wall into the Paladin), to the
-// far wall and another breach. Whether it turns can't be told in advance, so the breach is drawn and the turn is picked up from that
-// extra whirl. Drawn as the row of 4y circles still to come, each with its own time (Nonu: a line looked goofy).
+// doesn't follow them after that. It goes by the wall straight ahead, not the distance from the middle: in 14 trail legs over five
+// logs every whirl had 3.4y+ of wall ahead of it and the would-be next one 3.0y or less (the second-to-last 6.5y+), and he comes up
+// one step past the last whirl (0.4-3y short of the wall) with Surface Breach (11y) 1.2s after it; drawn 1.7y short of the wall, so
+// it holds still. Sometimes (four times in three logs) a whirl lands there instead of the breach, 1.2s after the last (whirls are
+// 0.5s apart, so that gap is the tell), and 0.5s later the trail heads off again toward the player farthest from that spot (within
+// 1 degree each time; straight back, or along the wall into the Paladin), to another wall and another breach. A turn can't be told
+// in advance, so the breach is drawn and the new leg is aimed when that late whirl lands. Drawn as the row of 4y circles still to
+// come, each with its own time (Nonu: a line looked goofy). The fifth run caught the old 16y-from-the-middle turn test drawing a
+// third leg off a last whirl 16.0y out.
 // Whirlpool: 12.0s after the dive (both logs) it hits everyone not in a Nykk bubble and pulls them in; he comes up in the middle
 // (-80,-124.5) 3.2s later with Surface Breach. A Nykk (shown to players as a bubble) traps whoever comes within ~3.7y: Riptide, then
 // Watery Grave 1.4s later (that cast already saves you from the Whirlpool), the status 0.6s after it for 7.9s, so you're out ~10s
@@ -49,8 +52,8 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly AOEShapeCircle _breach = new(11);
     private static readonly WPos _middle = new(-80, -124.5f);
-    private static readonly WPos _arena = new(-79.6f, -124.2f);
-    private const float TrailRadius = 15; // whirls stay inside this circle round the middle
+    private const float WallAhead = 3.2f; // a whirl needs this much wall straight ahead of it
+    private const float BreachAhead = 1.7f;
     private const float WhirlRadius = 4;
     private int _dives;
     private DateTime _diveAt;
@@ -75,35 +78,40 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
     {
         if (_tunnel)
         {
-            // the rest of the trail, from the next whirl to the last one inside the circle, then the breach one step past it
+            // the rest of the trail, every whirl with enough wall ahead of it, then the breach just short of the wall
             var head = _trailHead ?? _trailFrom - _trailDir * _trailStep;
             var next = _trailHead == null ? _diveAt.AddSeconds(4) : _trailAt.AddSeconds(0.5f);
-            var dir = _trailDir;
-            // a whirl past the end: it's turning, toward whoever is farthest from there
-            if ((head - _arena).LengthSq() > (TrailRadius + 1) * (TrailRadius + 1) && Raid.WithoutSlot().MaxBy(p => (p.Position - head).LengthSq()) is { } far)
-                dir = (far.Position - head).Normalized();
             var steps = 0;
-            while (steps < 20 && (head + dir * (_trailStep * (steps + 1)) - _arena).LengthSq() < TrailRadius * TrailRadius)
+            while (steps < 20 && Ahead(head + _trailDir * (_trailStep * (steps + 1)), _trailDir) >= WallAhead)
             {
                 ++steps;
-                yield return new(_whirl, head + dir * (_trailStep * steps), default, next.AddSeconds(0.5f * (steps - 1)));
+                yield return new(_whirl, head + _trailDir * (_trailStep * steps), default, next.AddSeconds(0.5f * (steps - 1)));
             }
-            yield return new(_breach, BreachSpot(head, dir), default, next.AddSeconds(0.5f * Math.Max(steps - 1, 0) + 1.2f));
+            yield return new(_breach, head + _trailDir * Math.Max(0, Ahead(head, _trailDir) - BreachAhead), default, next.AddSeconds(0.5f * Math.Max(steps - 1, 0) + 1.2f));
         }
         if (_breachAt != default)
             yield return new(_breach, _middle, default, _breachAt, Risky: !BubbledAt(actor, _breachAt));
     }
 
-    // he comes up 16.6-18.2y from the middle (eight breaches and turn whirls, four logs) wherever the steps fall, so the breach is drawn
-    // where the trail's line crosses 17.3y: it no longer jumps about as the step length firms up (Nonu)
-    private static WPos BreachSpot(WPos from, WDir dir)
+    // distance from p along dir to the wall of the room's floor
+    private static float Ahead(WPos p, WDir dir)
     {
-        const float r = 17.3f;
-        var off = from - _arena;
-        var b = off.Dot(dir);
-        var c = off.LengthSq() - r * r;
-        var disc = b * b - c;
-        return disc < 0 ? from : from + dir * Math.Max(0, -b + MathF.Sqrt(disc));
+        var best = float.MaxValue;
+        var o = D232Sjoorm.Floor;
+        for (int i = 0, j = o.Length - 1; i < o.Length; j = i++)
+        {
+            var a = D232Sjoorm.ArenaCenter + o[j];
+            var e = o[i] - o[j];
+            var den = dir.Cross(e);
+            if (Math.Abs(den) < 1e-6f)
+                continue;
+            var ap = a - p;
+            var t = ap.Cross(e) / den;
+            var u = ap.Cross(dir) / den;
+            if (t >= 0 && u >= 0 && u <= 1)
+                best = Math.Min(best, t);
+        }
+        return best == float.MaxValue ? 0 : best;
     }
 
     public override void OnActorPlayActionTimelineEvent(Actor actor, ushort id)
@@ -134,7 +142,13 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
         {
             case AID.Waterwhirl:
                 var pos = spell.TargetXZ;
-                if (_trailHead is { } prev && (pos - prev).LengthSq() > 1)
+                if (_trailHead is { } last && WorldState.CurrentTime > _trailAt.AddSeconds(0.9f))
+                {
+                    // a late whirl at the wall: it's turning, toward whoever is farthest from here now
+                    if (Raid.WithoutSlot().MaxBy(p => (p.Position - pos).LengthSq()) is { } far && far.Position != pos)
+                        _trailDir = (far.Position - pos).Normalized();
+                }
+                else if (_trailHead is { } prev && (pos - prev).LengthSq() > 1)
                 {
                     _trailDir = (pos - prev).Normalized();
                     _trailStep = (pos - prev).Length();
@@ -232,9 +246,12 @@ class D232SjoormStates : StateMachineBuilder
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 23, NameID = 2903, Incomplete = true)]
 public class D232Sjoorm(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
-    // vnavmesh floor (2026-12-01 mesh), inflated 0.5, cut at 20.5y where the east (entrance) and west corridors start
-    // The east side is shut further in during the fight: Nonu ran along it in the fifth run and stopped at x -61.3 from z -128.9 to
-    // -120.5, so it's cut back to there (was out to -59.1)
-    private static readonly WPos ArenaCenter = new(-79.6f, -124.2f);
+    // vnavmesh floor (2026-12-01 mesh), inflated 0.5, cut at 20.5y where the east (entrance) and west corridors start. The east side
+    // is shut further in during the fight: Nonu ran along it in the fifth run and stopped at x -61.3 from z -128.9 to -120.5, so it's
+    // cut back to there (was out to -59.1)
+    public static readonly WPos ArenaCenter = new(-79.6f, -124.2f);
+    // the room's whole floor, the entrance mouth included: the tunnel trail measures its wall against this (the fifth run's eastbound
+    // leg had 5.4y of this ahead of its last whirl but only 3.2y of the shut fight wall)
+    public static readonly WDir[] Floor = [new(-0.65f, -18.8f), new(3.4f, -19.31f), new(9.57f, -17.25f), new(11.21f, -16.16f), new(11.71f, -15.41f), new(13.26f, -14.38f), new(15.03f, -9.31f), new(17.23f, -7.13f), new(18.04f, -6.04f), new(18.73f, -4.19f), new(20.11f, -4f), new(20.48f, -1.01f), new(20.29f, 2.95f), new(19.26f, 2.95f), new(17.13f, 4.43f), new(17.32f, 5.9f), new(17.99f, 6.36f), new(18.45f, 7.27f), new(16.76f, 9.23f), new(16.04f, 10.7f), new(13.71f, 14.31f), new(5.17f, 19.83f), new(1.87f, 20.2f), new(-0.69f, 20.2f), new(-2.25f, 19.94f), new(-9.66f, 18.08f), new(-12.01f, 16.56f), new(-12.96f, 15.14f), new(-14.06f, 14.86f), new(-14.29f, 13.95f), new(-14.87f, 13.95f), new(-16.3f, 12.42f), new(-17.84f, 10.1f), new(-19.19f, 7.19f), new(-18.46f, 7.05f), new(-18.57f, 6.45f), new(-19.46f, 6.45f), new(-20.28f, 3.01f), new(-20.48f, 1.01f), new(-20.48f, -1.01f), new(-19.98f, -4.57f), new(-19.53f, -4.7f), new(-18.61f, -7.51f), new(-16.78f, -10.64f), new(-15.9f, -11.3f), new(-15.9f, -11.96f), new(-14.76f, -12.18f), new(-14.95f, -12.95f), new(-14.23f, -13.68f), new(-12.23f, -15.17f), new(-10.93f, -16.74f), new(-8.1f, -17.51f), new(-5.52f, -18.91f), new(-5.18f, -19.61f)];
     private static readonly ArenaBoundsCustom ArenaShape = new(21, new([new RelPolygonWithHoles([new(-0.65f, -18.8f), new(3.4f, -19.31f), new(9.57f, -17.25f), new(11.21f, -16.16f), new(11.71f, -15.41f), new(13.26f, -14.38f), new(15.03f, -9.31f), new(17.23f, -7.13f), new(18.04f, -6.04f), new(18.25f, -4.19f), new(18.25f, 2.95f), new(17.13f, 4.43f), new(17.32f, 5.9f), new(17.99f, 6.36f), new(18.45f, 7.27f), new(16.76f, 9.23f), new(16.04f, 10.7f), new(13.71f, 14.31f), new(5.17f, 19.83f), new(1.87f, 20.2f), new(-0.69f, 20.2f), new(-2.25f, 19.94f), new(-9.66f, 18.08f), new(-12.01f, 16.56f), new(-12.96f, 15.14f), new(-14.06f, 14.86f), new(-14.29f, 13.95f), new(-14.87f, 13.95f), new(-16.3f, 12.42f), new(-17.84f, 10.1f), new(-19.19f, 7.19f), new(-18.46f, 7.05f), new(-18.57f, 6.45f), new(-19.46f, 6.45f), new(-20.28f, 3.01f), new(-20.48f, 1.01f), new(-20.48f, -1.01f), new(-19.98f, -4.57f), new(-19.53f, -4.7f), new(-18.61f, -7.51f), new(-16.78f, -10.64f), new(-15.9f, -11.3f), new(-15.9f, -11.96f), new(-14.76f, -12.18f), new(-14.95f, -12.95f), new(-14.23f, -13.68f), new(-12.23f, -15.17f), new(-10.93f, -16.74f), new(-8.1f, -17.51f), new(-5.52f, -18.91f), new(-5.18f, -19.61f)])]));
 }
