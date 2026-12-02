@@ -30,8 +30,11 @@ class Upwell(BossModule module) : Components.StandardAOEs(module, AID.Upwell, ne
 class SpittleSplatter(BossModule module) : Components.StandardAOEs(module, AID.SpittleSplatter, 8);
 
 // Sjoorm dives (action timeline 0D6C, untargetable) and alternates, in both logs: first a tunnel, then a Whirlpool, then a tunnel.
-// Tunnel: ~4s after the dive a trail of 4y Waterwhirls runs from where he dove, a 3.2y step every 0.5s, toward a player (it turned
-// round once to follow someone), and he comes up one step past its end with Surface Breach (11y) 1.2s after the last.
+// Tunnel: 3.9-4.0s after the dive a trail of 4y Waterwhirls starts exactly where he dove and runs in a straight line, a 3.1-3.5y step
+// every 0.5s, toward where the player farthest from him stood at the dive (within 1 degree, all five tunnels in four logs); it
+// doesn't follow them after that. It stops once the next step would pass ~15y from the middle (last whirls 13.5-14.4y out) and he
+// comes up one step past the end with Surface Breach (11y) 1.2s after the last. Once (first log) the trail went one step further,
+// turned round and ran back across to the far wall, so the drawing always runs from the trail's head the way it's going.
 // Whirlpool: 12.0s after the dive (both logs) it hits everyone not in a Nykk bubble and pulls them in; he comes up in the middle
 // (-80,-124.5) 3.2s later with Surface Breach. A Nykk traps whoever comes within ~3.7y for 8s (Riptide, then Watery Grave 1.4s
 // later), so the AI walks into a free Nykk from 3.5s after the dive (bubbled ~5s in, out ~13s in) and keeps 4.5y off them otherwise.
@@ -39,15 +42,20 @@ class SpittleSplatter(BossModule module) : Components.StandardAOEs(module, AID.S
 class Burrow(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly AOEShapeCircle _breach = new(11);
-    private static readonly AOEShapeCircle _whirl = new(4);
     private static readonly WPos _middle = new(-80, -124.5f);
+    private static readonly WPos _arena = new(-79.6f, -124.2f);
+    private const float TrailRadius = 15; // whirls stay inside this circle round the middle
+    private const float WhirlRadius = 4;
     private int _dives;
     private DateTime _diveAt;
     private DateTime _whirlpoolAt;
     private DateTime _breachAt; // middle Surface Breach after a Whirlpool
-    private WPos? _trailHead;
-    private WDir _trailStep;
-    private DateTime _trailAt;
+    private WPos? _trailHead; // last Waterwhirl
+    private WPos _trailFrom; // where he dove
+    private WDir _trailDir; // unit direction the trail is going
+    private float _trailStep = 3.2f;
+    private DateTime _trailAt; // last Waterwhirl
+    private bool _tunnel; // a tunnel is under way (dive to Surface Breach)
     private readonly Dictionary<ulong, ulong> _nykkTarget = []; // Nykk -> the player it grabbed
 
     private bool WhirlpoolNext => _whirlpoolAt != default;
@@ -55,10 +63,22 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
-        if (_trailHead is { } head && WorldState.CurrentTime < _trailAt.AddSeconds(1.5f))
+        if (_tunnel)
         {
-            yield return new(_whirl, head + _trailStep, default, _trailAt.AddSeconds(0.5f));
-            yield return new(_breach, head + _trailStep, default, _trailAt.AddSeconds(1.2f), Risky: false);
+            // the rest of the trail, from the next whirl to the last one inside the circle, then the breach one step past it
+            var head = _trailHead ?? _trailFrom - _trailDir * _trailStep;
+            var next = _trailHead == null ? _diveAt.AddSeconds(4) : _trailAt.AddSeconds(0.5f);
+            var steps = 0;
+            while (steps < 20 && (head + _trailDir * (_trailStep * (steps + 1)) - _arena).LengthSq() < TrailRadius * TrailRadius)
+                ++steps;
+            var end = head + _trailDir * (_trailStep * (steps + 1));
+            if (steps > 0)
+            {
+                var first = head + _trailDir * _trailStep;
+                var length = _trailStep * (steps - 1);
+                yield return new(new AOEShapeRect(length + WhirlRadius, WhirlRadius, WhirlRadius), first, Angle.FromDirection(_trailDir), next);
+            }
+            yield return new(_breach, end, default, next.AddSeconds(0.5f * Math.Max(steps - 1, 0) + 1.2f));
         }
         if (_breachAt != default)
             yield return new(_breach, _middle, default, _breachAt, Risky: !InBubble(actor));
@@ -72,7 +92,18 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
         _diveAt = WorldState.CurrentTime;
         _trailHead = null;
         if (_dives % 2 == 0)
+        {
             _whirlpoolAt = WorldState.FutureTime(12);
+            return;
+        }
+        // a tunnel: aimed at the player farthest from him right now
+        _trailFrom = actor.Position;
+        _trailStep = 3.2f;
+        if (Raid.WithoutSlot().MaxBy(p => (p.Position - actor.Position).LengthSq()) is { } far && far.Position != actor.Position)
+        {
+            _trailDir = (far.Position - actor.Position).Normalized();
+            _tunnel = true;
+        }
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -81,12 +112,14 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
         {
             case AID.Waterwhirl:
                 var pos = spell.TargetXZ;
-                if (_trailHead is { } prev && WorldState.CurrentTime < _trailAt.AddSeconds(1.5f))
-                    _trailStep = pos - prev;
-                else
-                    _trailStep = default;
+                if (_trailHead is { } prev && (pos - prev).LengthSq() > 1)
+                {
+                    _trailDir = (pos - prev).Normalized();
+                    _trailStep = (pos - prev).Length();
+                }
                 _trailHead = pos;
                 _trailAt = WorldState.CurrentTime;
+                _tunnel = true;
                 break;
             case AID.Whirlpool:
                 _whirlpoolAt = default;
@@ -94,6 +127,7 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
                 break;
             case AID.SurfaceBreach:
                 _trailHead = null;
+                _tunnel = false;
                 _breachAt = default;
                 break;
             case AID.WateryGrave:
@@ -107,7 +141,7 @@ class Burrow(BossModule module) : Components.GenericAOEs(module)
         if (WhirlpoolNext)
             hints.Add("Whirlpool next: get into a bubble (walk into a Nykk)");
         else if (_diveAt != default && WorldState.CurrentTime < _diveAt.AddSeconds(10) && _dives % 2 == 1)
-            hints.Add("Tunnel: the trail chases someone, keep moving");
+            hints.Add("Tunnel: a straight trail toward the farthest player, Surface Breach where it ends");
     }
 
     // the Nykk closest to me that nobody else is standing in or trapped by
