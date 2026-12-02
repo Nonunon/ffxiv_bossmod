@@ -204,11 +204,14 @@ class ArmWallop(BossModule module) : Components.GenericAOEs(module)
 class Clearout(BossModule module) : Components.StandardAOEs(module, AID.Clearout, new AOEShapeCone(20.2f, 90.Degrees()));
 class TentacleClearout(BossModule module) : Components.StandardAOEs(module, AID.TentacleClearout, new AOEShapeCone(20.5f, 90.Degrees()));
 
-// Ink Blot: a 5y circle, then four 3y splashes on a 5y ring round it (random turn) 4.1-5.6s later; drawn as one 8y circle until then
+// Ink Blot: the Kraken (off the arena) casts a 5y circle, then four 3y splashes land on a 5y ring round it, the first 4.1-4.2s after
+// the blot and the rest 0.5s apart, each 90 degrees on from the last, always the same way round (all 8 in four logs). The first's
+// turn is random, so until it lands it's a 2-8y ring (the middle is safe once the blot's gone); after it the other three are exact
 class InkBlot(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly AOEShapeCircle _blot = new(5);
-    private static readonly AOEShapeCircle _splash = new(8);
+    private static readonly AOEShapeDonut _ring = new(2, 8);
+    private static readonly AOEShapeCircle _splash = new(3);
     private readonly List<AOEInstance> _aoes = [];
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoes;
@@ -221,14 +224,36 @@ class InkBlot(BossModule module) : Components.GenericAOEs(module)
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        if ((AID)spell.Action.ID == AID.InkBlot)
+        switch ((AID)spell.Action.ID)
         {
-            _aoes.RemoveAll(a => a.Shape == _blot && a.Origin.AlmostEqual(spell.TargetXZ, 1));
-            _aoes.Add(new(_splash, spell.TargetXZ, default, WorldState.FutureTime(4.1f)));
+            case AID.InkBlot:
+                _aoes.RemoveAll(a => a.Shape == _blot && a.Origin.AlmostEqual(spell.TargetXZ, 1));
+                _aoes.Add(new(_ring, spell.TargetXZ, default, WorldState.FutureTime(4.1f)));
+                break;
+            case AID.InkBlotSplash:
+                var pos = spell.TargetXZ;
+                // a splash already predicted: it's landed
+                var known = _aoes.FindIndex(a => a.Shape == _splash && a.Origin.InCircle(pos, 1.5f));
+                if (known >= 0)
+                {
+                    _aoes.RemoveAt(known);
+                    break;
+                }
+                // the first one: swap the ring for the other three
+                var ring = _aoes.FindIndex(a => a.Shape == _ring && a.Origin.InCircle(pos, 6.5f));
+                if (ring >= 0)
+                {
+                    var center = _aoes[ring].Origin;
+                    _aoes.RemoveAt(ring);
+                    var first = Angle.FromDirection(pos - center);
+                    for (int i = 1; i < 4; ++i)
+                        _aoes.Add(new(_splash, center + (first + (90 * i).Degrees()).ToDirection() * 5, default, WorldState.FutureTime(0.5f * i)));
+                }
+                break;
         }
     }
 
-    public override void Update() => _aoes.RemoveAll(a => a.Shape == _splash && WorldState.CurrentTime > a.Activation.AddSeconds(1.8f));
+    public override void Update() => _aoes.RemoveAll(a => a.Shape != _blot && WorldState.CurrentTime > a.Activation.AddSeconds(1.5f));
 }
 
 // World's End: icon 7 on a player, a Waterspout drops on them 10.2s later and bursts 9.2-10.9s after that, far wider than its 24y
