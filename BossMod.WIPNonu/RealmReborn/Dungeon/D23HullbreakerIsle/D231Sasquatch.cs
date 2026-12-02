@@ -72,7 +72,8 @@ class Streak(BossModule module) : Components.GenericBaitAway(module, AID.Streak)
 // Banana Tree drops a banana; 2.0s later he stops (both logs) and walks over to eat it, +1 Damage Up (443) per banana. Every extra
 // banana is another permanent stack: one tree per Chest Thump phase (Nonu). In the 2026-12-01 run three trees were shaken within
 // 10s for 3 stacks, in the Reborn run two (the second after he'd already stopped). The AI shakes a tree only while he's thumping
-// and no banana is down, and only the player nearest an available tree (not the tank), so every client picks the same one.
+// and no banana is down, and only the player nearest an available tree (tank included), so every client picks the same one.
+// Shaking comes first, then the Smallfoot Sifakas (priority 1), then him (Nonu).
 class Bananas(BossModule module) : BossComponent(module)
 {
     private static readonly uint[] _trees = [(uint)OID.BananaTree1, (uint)OID.BananaTree2, (uint)OID.BananaTree3, (uint)OID.BananaTree4, (uint)OID.BananaTree5, (uint)OID.BananaTree6];
@@ -83,16 +84,11 @@ class Bananas(BossModule module) : BossComponent(module)
     private IEnumerable<Actor> Trees => WorldState.Actors.Where(a => _trees.Contains(a.OID) && a.IsTargetable);
     private IEnumerable<Actor> BananasDown => WorldState.Actors.Where(a => _down.Contains(a.InstanceID));
 
-    // the one player who should shake: nearest to an available tree, tanks left out while anyone else is alive
+    // the one player who should shake: whoever is nearest an available tree, the tank included (Nonu: the banana comes first)
     private Actor? Shaker()
     {
         var trees = Trees.ToList();
-        if (trees.Count == 0)
-            return null;
-        var candidates = Raid.WithoutSlot().Where(p => p.Role != Role.Tank).ToList();
-        if (candidates.Count == 0)
-            candidates = [.. Raid.WithoutSlot()];
-        return candidates.MinBy(p => trees.Min(t => (t.Position - p.Position).LengthSq()));
+        return trees.Count == 0 ? null : Raid.WithoutSlot().MinBy(p => trees.Min(t => (t.Position - p.Position).LengthSq()));
     }
 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
@@ -108,17 +104,15 @@ class Bananas(BossModule module) : BossComponent(module)
     public override void AddGlobalHints(GlobalHints hints)
     {
         if (Thumping && _down.Count == 0)
-            hints.Add("Chest Thump: shake ONE banana tree");
+            hints.Add("Shake a banana tree!");
         if (Module.PrimaryActor.FindStatus(SID.DamageUp) is { } up)
             hints.Add($"Sasquatch has eaten {up.Extra} banana{(up.Extra == 1 ? "" : "s")}");
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (_down.Count > 0 || !Thumping)
-            hints.Add("Don't shake a tree: every banana is a damage up for him", false);
-        else if (actor == Shaker())
-            hints.Add("You're nearest: shake the closest banana tree!");
+        if (_down.Count > 0)
+            hints.Add("Banana's down: don't shake another tree", false);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
