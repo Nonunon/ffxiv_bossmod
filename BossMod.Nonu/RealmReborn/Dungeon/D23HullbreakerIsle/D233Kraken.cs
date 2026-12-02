@@ -478,7 +478,7 @@ class D233KrakenStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 23, NameID = 2904, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 23, NameID = 2904)]
 public class D233Kraken(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // four platforms from the vnavmesh floor at y 1.9 (2026-12-01 mesh), inflated 0.5; the east one's north-east spur (the way in,

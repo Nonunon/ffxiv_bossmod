@@ -243,7 +243,7 @@ class D232SjoormStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 23, NameID = 2903, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 23, NameID = 2903)]
 public class D232Sjoorm(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // vnavmesh floor (2026-12-01 mesh), inflated 0.5, cut at 20.5y where the east (entrance) and west corridors start. The east side

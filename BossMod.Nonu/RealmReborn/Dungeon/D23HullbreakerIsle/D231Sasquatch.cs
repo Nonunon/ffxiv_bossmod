@@ -178,7 +178,7 @@ class D231SasquatchStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 23, NameID = 2901, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 23, NameID = 2901)]
 public class D231Sasquatch(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // vnavmesh floor (2026-12-01 mesh), inflated 0.5, cut at 23y where the entrance (south) and exit (north) corridors start; the
