@@ -373,16 +373,25 @@ class WorldsEnd(BossModule module) : Components.GenericAOEs(module, AID.WorldsEn
     }
 }
 
-// melee jobs follow their target onto its platform (ranged reach 25y, so they rarely need to)
+// melee jobs follow their target onto its platform (ranged reach 25y, so they rarely need to). The game won't target an arm much past
+// ~40y (third run: Nonu's Machinist sat on the south platform with no target for 10s, every live arm 48-69y off, and got one back at
+// 40y), so with no target it heads for the nearest live arm or tentacle, which is what auto-target picks once it's in range
 class FollowTarget(BossModule module) : BossComponent(module)
 {
+    private Actor? Target(Actor p)
+    {
+        if (WorldState.Actors.Find(p.TargetID) is { } t && !t.IsAlly && t != Module.PrimaryActor && !t.IsDead)
+            return t;
+        return Module.Enemies(OID.KrakensArm).Concat(Module.Enemies(OID.Tentacle)).Where(e => e.IsTargetable && !e.IsDead).MinBy(e => (e.Position - p.Position).LengthSq());
+    }
+
     public override void Update()
     {
         if (Module.FindComponent<Spouts>() is not { } spouts)
             return;
         foreach (var (i, p) in Raid.WithSlot())
         {
-            if (spouts.Urgent[i] || WorldState.Actors.Find(p.TargetID) is not { } target || target.IsAlly || target == Module.PrimaryActor)
+            if (spouts.Urgent[i] || Target(p) is not { } target)
             {
                 if (!spouts.Urgent[i])
                     spouts.Wanted[i] = -1;
