@@ -3,35 +3,164 @@ namespace BossMod.RealmReborn.Dungeon.D23HullbreakerIsle.D231Sasquatch;
 public enum OID : uint
 {
     Boss = 0xB98, // R3.000, x1
-    SmallfootSifaka = 0xB99, // R0.840, x2
+    SmallfootSifaka = 0xB99, // R0.840, x2, spawn ~15s into the fight
+    BananaTree1 = 0x1E945E, // R2.000, six Wild Banana Trees round the room's edge, targetable during the fight
+    BananaTree2 = 0x1E945F,
+    BananaTree3 = 0x1E9460,
+    BananaTree4 = 0x1E9461,
+    BananaTree5 = 0x1E9466,
+    BananaTree6 = 0x1E9467,
+    Banana1 = 0x1E9462, // R0.500, one under each tree: EAnim 00010002 when the tree is shaken (a banana on the ground), 00040008 once eaten
+    Banana2 = 0x1E9463,
+    Banana3 = 0x1E9464,
+    Banana4 = 0x1E9465,
+    Banana5 = 0x1E9468,
+    Banana6 = 0x1E9469,
 }
 
 public enum AID : uint
 {
     AutoAttack = 870, // Boss->player, no cast, single-target
     AutoAttack1 = 872, // SmallfootSifaka->player, no cast, single-target
-    RipeBanana = 2204, // Boss->self, no cast, single-target
-    Browbeat = 2205, // Boss->player, no cast, single-target
-    ChestThump = 2207, // Boss->self, no cast, range 50+R circle
+    RipeBanana = 2204, // Boss->self, no cast, single-target, eats a banana: Damage Up (443) +1 stack
+    Browbeat = 2205, // Boss->player, no cast, single-target, tankbuster
+    StoolPelt = 2206, // Boss->location, 2.5s cast, range 5 circle
+    ChestThump = 2207, // Boss->self, no cast, range 50+R circle, raidwide + Vulnerability Up (202), every ~6s until a banana drops
+    Streak = 2208, // Boss->player, no cast, width 6 rect charge, 4.4s after icon 1
+}
+
+public enum SID : uint
+{
+    VulnerabilityDown = 350, // boss, while he beats his chest (Chest Thump phase)
+    DamageUp = 443, // boss, a stack per banana eaten
 }
 
 public enum IconID : uint
 {
-    Icon1 = 1, // player
+    Streak = 1, // player
 }
 
-// TODO: Icon1 (1 marks) not followed by a known action on the marked player
+class StoolPelt(BossModule module) : Components.StandardAOEs(module, AID.StoolPelt, 5);
 
-class SmallfootSifakaAdds(BossModule module) : Components.Adds(module, (uint)OID.SmallfootSifaka);
+// Icon 1 on a player, 4.4s later he charges them (Streak, 6 wide). It hit the marked Red Mage at 18y and the Paladin on the way
+class Streak(BossModule module) : Components.GenericBaitAway(module, AID.Streak)
+{
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (iconID == (uint)IconID.Streak)
+            CurrentBaits.Add(new(Module.PrimaryActor, actor, new AOEShapeRect(0, 3), WorldState.FutureTime(4.4f)));
+    }
+
+    public override void Update()
+    {
+        foreach (ref var b in CurrentBaits.AsSpan())
+            if (b.Shape is AOEShapeRect shape)
+                b.Shape = shape with { LengthFront = (b.Target.Position - b.Source.Position).Length() };
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            CurrentBaits.Clear();
+        }
+    }
+}
+
+// Chest Thump: he beats his chest (model state 4, Vulnerability Down on him) and repeats a raidwide every ~6s. Shaking a Wild
+// Banana Tree drops a banana; 2.0s later he stops (both logs) and walks over to eat it, +1 Damage Up (443) per banana. Every extra
+// banana is another permanent stack: one tree per Chest Thump phase (Nonu). In the 2026-12-01 run three trees were shaken within
+// 10s for 3 stacks, in the Reborn run two (the second after he'd already stopped). The AI shakes a tree only while he's thumping
+// and no banana is down, and only the player nearest an available tree (not the tank), so every client picks the same one.
+class Bananas(BossModule module) : BossComponent(module)
+{
+    private static readonly uint[] _trees = [(uint)OID.BananaTree1, (uint)OID.BananaTree2, (uint)OID.BananaTree3, (uint)OID.BananaTree4, (uint)OID.BananaTree5, (uint)OID.BananaTree6];
+    private static readonly uint[] _bananas = [(uint)OID.Banana1, (uint)OID.Banana2, (uint)OID.Banana3, (uint)OID.Banana4, (uint)OID.Banana5, (uint)OID.Banana6];
+    private readonly HashSet<ulong> _down = [];
+
+    private bool Thumping => Module.PrimaryActor.FindStatus(SID.VulnerabilityDown) != null;
+    private IEnumerable<Actor> Trees => WorldState.Actors.Where(a => _trees.Contains(a.OID) && a.IsTargetable);
+    private IEnumerable<Actor> BananasDown => WorldState.Actors.Where(a => _down.Contains(a.InstanceID));
+
+    // the one player who should shake: nearest to an available tree, tanks left out while anyone else is alive
+    private Actor? Shaker()
+    {
+        var trees = Trees.ToList();
+        if (trees.Count == 0)
+            return null;
+        var candidates = Raid.WithoutSlot().Where(p => p.Role != Role.Tank).ToList();
+        if (candidates.Count == 0)
+            candidates = [.. Raid.WithoutSlot()];
+        return candidates.MinBy(p => trees.Min(t => (t.Position - p.Position).LengthSq()));
+    }
+
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        if (!_bananas.Contains(actor.OID))
+            return;
+        if (state == 0x00010002)
+            _down.Add(actor.InstanceID);
+        else if (state == 0x00040008)
+            _down.Remove(actor.InstanceID);
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (Thumping && _down.Count == 0)
+            hints.Add("Chest Thump: shake ONE banana tree");
+        if (Module.PrimaryActor.FindStatus(SID.DamageUp) is { } up)
+            hints.Add($"Sasquatch has eaten {up.Extra} banana{(up.Extra == 1 ? "" : "s")}");
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (_down.Count > 0 || !Thumping)
+            hints.Add("Don't shake a tree: every banana is a damage up for him", false);
+        else if (actor == Shaker())
+            hints.Add("You're nearest: shake the closest banana tree!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (!Thumping || _down.Count > 0 || actor != Shaker())
+            return;
+        if (Trees.MinBy(t => (t.Position - actor.Position).LengthSq()) is { } tree)
+        {
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(tree.Position, 3, 5));
+            hints.InteractWithTarget = tree;
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        var mine = Thumping && _down.Count == 0 && pc == Shaker();
+        foreach (var t in Trees)
+            Arena.AddCircle(t.Position, 2, mine ? ArenaColor.Safe : ArenaColor.Object);
+        foreach (var b in BananasDown)
+            Arena.AddCircle(b.Position, 1, ArenaColor.Danger);
+    }
+}
+
+class SmallfootSifakaAdds(BossModule module) : Components.Adds(module, (uint)OID.SmallfootSifaka, 1);
 
 class D231SasquatchStates : StateMachineBuilder
 {
     public D231SasquatchStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<StoolPelt>()
+            .ActivateOnEnter<Streak>()
+            .ActivateOnEnter<Bananas>()
             .ActivateOnEnter<SmallfootSifakaAdds>();
     }
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 23, NameID = 2901, Incomplete = true)]
-public class D231Sasquatch(ModuleInit init) : BossModule(init, new(210.4f, -9.3f), new ArenaBoundsCircle(18)); // TODO: arena from where players stood, not traced
+public class D231Sasquatch(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
+{
+    // vnavmesh floor (2026-12-01 mesh), inflated 0.5, cut at 23y where the entrance (south) and exit (north) corridors start; the
+    // six banana trees stand just outside its edge
+    private static readonly WPos ArenaCenter = new(220, -12);
+    private static readonly ArenaBoundsCustom ArenaShape = new(24, new([new RelPolygonWithHoles([new(2.25f, -22.89f), new(4.49f, -22.56f), new(6.68f, -22.01f), new(9.32f, -21.03f), new(11.75f, -19.77f), new(13.7f, -18.47f), new(15.45f, -17.04f), new(17.42f, -15.02f), new(18.8f, -13.24f), new(20.07f, -11.21f), new(21.75f, -4.06f), new(21.75f, 4.56f), new(20.09f, 11.17f), new(19.58f, 12.04f), new(19.03f, 12.42f), new(16.46f, 15f), new(15.25f, 15f), new(15.25f, 15.98f), new(11.65f, 19.06f), new(11.22f, 20.07f), new(9.32f, 21.03f), new(7.21f, 21.84f), new(4.49f, 22.56f), new(2.82f, 22.83f), new(0f, 23f), new(-2.25f, 22.89f), new(-4.49f, 22.56f), new(-7.75f, 21.66f), new(-12.44f, 19.33f), new(-14.5f, 17.46f), new(-14.5f, 16.42f), new(-15.75f, 16.22f), new(-19.43f, 12.3f), new(-20.21f, 10.96f), new(-22f, 3.81f), new(-22f, 0.64f), new(-21.25f, 0.39f), new(-21.25f, -0.14f), new(-22f, -0.39f), new(-22f, -3.81f), new(-20.1f, -11.16f), new(-19.53f, -12.13f), new(-17.75f, -13.7f), new(-14.34f, -14.67f), new(-12.99f, -17.14f), new(-12.85f, -19.06f), new(-9.32f, -21.03f), new(-7.21f, -21.84f), new(-4.49f, -22.56f), new(-2.82f, -22.83f), new(0f, -23f)])]));
+}
