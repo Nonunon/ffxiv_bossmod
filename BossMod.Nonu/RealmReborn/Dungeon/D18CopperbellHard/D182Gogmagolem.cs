@@ -161,7 +161,7 @@ class WaymakerBomb(BossModule module) : Components.GenericAOEs(module, AID.Burst
             var spot = Ahead();
             hints.GoalZones.Add(AIHints.GoalProximity(spot, 2, 10));
             if (Left <= 2.5f || Left <= 4.5f && actor.Position.InCircle(spot, 2.5f) && !InFire(actor.Position))
-                SetDown.Push(hints, actor);
+                hints.ActionsToExecute.Push(ActionDefinitions.IDGeneralSetDown, actor, ActionQueue.Priority.High);
             return;
         }
         if (Left < 6 || Raid.WithoutSlot().Any(p => p.FindStatus(SID.Carrying) != null))

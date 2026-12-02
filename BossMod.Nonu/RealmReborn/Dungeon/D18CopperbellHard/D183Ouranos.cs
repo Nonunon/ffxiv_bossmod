@@ -232,7 +232,7 @@ class Fodder(BossModule module) : BossComponent(module)
             var spot = _spot ??= FeedSpot(actor);
             hints.GoalZones.Add(AIHints.GoalProximity(spot, 2, 10));
             if (actor.Position.InCircle(spot, 2.5f))
-                SetDown.Push(hints, actor);
+                hints.ActionsToExecute.Push(ActionDefinitions.IDGeneralSetDown, actor, ActionQueue.Priority.High);
             return;
         }
         if (!Searching || Raid.WithoutSlot().Any(p => p.FindStatus(SID.Carrying) != null))
