@@ -136,7 +136,7 @@ class D272CaptainMadisonStates : StateMachineBuilder
 }
 
 // ported from BossModReborn (Zaventh); 0 errors on the 2026-11-30 PLD run, everyone inside the rectangle
-[ModuleInfo(Contributors = "Zaventh, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 28, NameID = 3015)]
+[ModuleInfo(Contributors = "Zaventh & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 28, NameID = 3015)]
 // Nonu's wall run (2026-11-30 solo WHM): player centres stopped at x -121.3/-86.1 and z 114.5/153.7 all along each wall, so the
 // walls are 0.5y further out; the old (-103,136) 36x40 sat ~2y north (unreachable strip north, AI pushed in from the south wall)
 public class D272CaptainMadison(ModuleInit init) : BossModule(init, new(-103.7f, 134.1f), new ArenaBoundsRect(18.1f, 20.1f))
