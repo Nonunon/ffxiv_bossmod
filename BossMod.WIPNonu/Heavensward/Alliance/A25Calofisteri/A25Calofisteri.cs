@@ -122,12 +122,10 @@ class FeintParticleBeam(BossModule module) : Components.StandardChasingAOEs(modu
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         base.OnEventCast(caster, spell);
+        // Mana Drain can land mid-cast: the opening hit still fires, nothing follows it
         if (spell.Action.ID is (uint)AID.ManaDrain or (uint)AID.DancingMad1)
-        {
-            Chasers.Clear();
-            ExcludedTargets = default;
-            NumCasts = 0;
-        }
+            foreach (var c in Chasers)
+                c.NumRemaining = Math.Min(c.NumRemaining, 1);
     }
 }
 class Penetration(BossModule module) : Components.CastGaze(module, AID.Penetration);
