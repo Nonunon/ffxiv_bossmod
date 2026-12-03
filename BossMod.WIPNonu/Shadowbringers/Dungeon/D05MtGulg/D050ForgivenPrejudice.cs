@@ -48,5 +48,10 @@ public class D050ForgivenPrejudice(ModuleInit init) : SimpleBossModule(init)
         Arena.Actors(Enemies(OID.ForgivenApathy), ArenaColor.Enemy);
     }
 
-    protected override bool CheckPull() => Pack.Any(oid => Enemies(oid).Any(e => e.InCombat));
+    private bool PackInCombat() => Pack.Any(oid => Enemies(oid).Any(e => e.InCombat));
+
+    protected override bool CheckPull() => PackInCombat();
+
+    // reset must mirror the pull: SimpleBossModule resets when the primary leaves combat, which would reload and re-pull every frame while only adds fight
+    public override bool CheckReset() => !PackInCombat();
 }
