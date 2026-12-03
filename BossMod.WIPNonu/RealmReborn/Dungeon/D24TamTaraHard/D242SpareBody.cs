@@ -24,12 +24,18 @@ public enum AID : uint
 
 class Cloudcover(BossModule module) : Components.StandardAOEs(module, AID.Cloudcover, 6);
 
+// untargetable mines that drift a few yards and burst when a player comes within ~2y; nothing else sets them off
+class NamelessSpirit(BossModule module) : Components.Voidzone(module, 6, OID.NamelessSpirit, moveHintLength: 2);
+class NamelessSoul(BossModule module) : Components.Voidzone(module, 12, OID.NamelessSoul, moveHintLength: 2);
+
 class D242SpareBodyStates : StateMachineBuilder
 {
     public D242SpareBodyStates(BossModule module) : base(module)
     {
         TrivialPhase()
-            .ActivateOnEnter<Cloudcover>();
+            .ActivateOnEnter<Cloudcover>()
+            .ActivateOnEnter<NamelessSpirit>()
+            .ActivateOnEnter<NamelessSoul>();
     }
 }
 
