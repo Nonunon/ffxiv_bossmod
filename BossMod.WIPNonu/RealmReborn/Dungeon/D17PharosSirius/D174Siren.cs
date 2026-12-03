@@ -37,7 +37,9 @@ class SongOfTorment(BossModule module) : Components.CastHint(module, AID.SongOfT
 class LunaticVoice(BossModule module) : Components.RaidwideCast(module, AID.LunaticVoice);
 class LunaticVoiceInterrupt(BossModule module) : Components.CastInterruptHint(module, AID.LunaticVoice); // healing down on everyone, the wiki says interrupt it
 class Wallop(BossModule module) : Components.StandardAOEs(module, AID.Wallop, new AOEShapeRect(3.75f, 1.5f));
-class Zombies(BossModule module) : Components.AddsMulti(module, [(uint)OID.ZombieStormPrivate, (uint)OID.ZombieStormSergeant]);
+class Privates(BossModule module) : Components.Adds(module, (uint)OID.ZombieStormPrivate, 1);
+// a Sergeant that reaches someone binds them until it dies, so it goes first
+class Sergeants(BossModule module) : Components.Adds(module, (uint)OID.ZombieStormSergeant, 2);
 
 class D174SirenStates : StateMachineBuilder
 {
@@ -51,7 +53,8 @@ class D174SirenStates : StateMachineBuilder
             .ActivateOnEnter<LunaticVoice>()
             .ActivateOnEnter<LunaticVoiceInterrupt>()
             .ActivateOnEnter<Wallop>()
-            .ActivateOnEnter<Zombies>();
+            .ActivateOnEnter<Privates>()
+            .ActivateOnEnter<Sergeants>();
     }
 }
 

@@ -5,9 +5,9 @@ public enum OID : uint
     Boss = 0x8FB, // R0.750, x1
     ZombieWarHound = 0x8FC, // R1.650, x3
     CorruptedCrystal = 0x1B2, // R0.500, x18
-    VoidZone1 = 0x1E9058, // R0.500, EventObj type, puddle a crystalline shower leaves, grows to 9
-    VoidZone2 = 0x1E9059, // R0.500, EventObj type, grows to 12
-    VoidZone3 = 0x1E905A, // R0.500, EventObj type, grows to 15
+    VoidZone1 = 0x1E9058, // R0.500, EventObj type, puddle a crystalline shower leaves, first stage, hits ~9
+    VoidZone2 = 0x1E9059, // R0.500, EventObj type, second stage, hits ~11
+    VoidZone3 = 0x1E905A, // R0.500, EventObj type, third stage, hits ~14
 }
 
 public enum AID : uint

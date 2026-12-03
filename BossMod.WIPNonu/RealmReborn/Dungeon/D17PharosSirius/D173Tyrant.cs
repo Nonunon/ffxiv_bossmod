@@ -23,7 +23,7 @@ public enum SID : uint
 
 class AeroBlast(BossModule module) : Components.RaidwideCast(module, AID.AeroBlast);
 class Bombination(BossModule module) : Components.StandardAOEs(module, AID.Bombination, 10); // 6 + his 4y hitbox
-class ZombieSailor(BossModule module) : Components.Adds(module, (uint)OID.ZombieSailor);
+class ZombieSailor(BossModule module) : Components.Adds(module, (uint)OID.ZombieSailor, 1);
 
 class D173TyrantStates : StateMachineBuilder
 {
