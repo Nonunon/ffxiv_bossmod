@@ -20,24 +20,55 @@ public enum AID : uint
 
 public enum IconID : uint
 {
-    Icon189 = 189, // player
+    RottingArrow = 189, // player
 }
 
 class Tantrum(BossModule module) : Components.RaidwideCast(module, AID.Tantrum);
 
-// TODO: Icon189 -> SpontaneousCombustion (cast type 5, range 60): 1/2 marks, 1.1s later, 4 hit, 1 marked at once
+// the Best Men and Bridesmaids chase a player; each one killed explodes (Spontaneous Combustion) and stacks Vulnerability Up on
+// everyone (4-5 stacks in both logs, all from party AOEs), so nobody attacks them: the boss's Rotting Arrow clears them (wiki)
+class BestMen(BossModule module) : BossComponent(module)
+{
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var e in Module.Enemies(OID.BestMan).Concat(Module.Enemies(OID.BestMan1)))
+            hints.SetPriority(e, AIHints.Enemy.PriorityForbidden);
+    }
 
-class BestManAdds(BossModule module) : Components.Adds(module, (uint)OID.BestMan);
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        Arena.Actors(Module.Enemies(OID.BestMan), ArenaColor.Object);
+        Arena.Actors(Module.Enemies(OID.BestMan1), ArenaColor.Object);
+    }
+}
+
+// Icon 189 marks a player for Rotting Arrow, a 10y circle on them 4.3-4.5s later (4 of 4); the marked player takes it into the
+// horde so it kills them, the others stay out of it
+class RottingArrow(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.RottingArrow, AID.RottingArrow, 10, 4.4f)
+{
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (!IsSpreadTarget(actor))
+            return;
+        var horde = Module.Enemies(OID.BestMan).Concat(Module.Enemies(OID.BestMan1)).Where(e => !e.IsDead).ToList();
+        if (horde.Count == 0)
+            return;
+        var center = new WPos(horde.Average(e => e.Position.X), horde.Average(e => e.Position.Z));
+        hints.GoalZones.Add(AIHints.GoalSingleTarget(center, 4, 2));
+    }
+}
 
 class D241LiavinneStates : StateMachineBuilder
 {
     public D241LiavinneStates(BossModule module) : base(module)
     {
         TrivialPhase()
-            .ActivateOnEnter<BestManAdds>()
+            .ActivateOnEnter<BestMen>()
+            .ActivateOnEnter<RottingArrow>()
             .ActivateOnEnter<Tantrum>();
     }
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 24, NameID = 2852, Incomplete = true)]
-public class D241Liavinne(ModuleInit init) : BossModule(init, new(38.2f, 91.9f), new ArenaBoundsCircle(16)); // TODO: arena from where players stood, not traced
+public class D241Liavinne(ModuleInit init) : BossModule(init, new(33.4f, 90.7f), new ArenaBoundsRect(19.7f, 19.7f, 38.7f.Degrees(), 27.9f)); // navmesh: a 39.4y square room turned 38.7 degrees
