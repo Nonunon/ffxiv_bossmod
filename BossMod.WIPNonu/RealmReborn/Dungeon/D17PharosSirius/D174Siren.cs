@@ -30,10 +30,12 @@ public enum SID : uint
 }
 
 class DeathlyCadenza(BossModule module) : Components.StandardAOEs(module, AID.DeathlyCadenza, new AOEShapeDonut(4.5f, 30)); // safe at 4.5 in the logs, hit at 9.7
-class FeralLunge(BossModule module) : Components.StandardAOEs(module, AID.FeralLunge, new AOEShapeRect(50, 6));
+// she lunges from ~26y out, so 50 stops short of the far wall; drawn long enough to always reach it
+class FeralLunge(BossModule module) : Components.StandardAOEs(module, AID.FeralLunge, new AOEShapeRect(60, 6));
 class DeathlyVerse(BossModule module) : Components.CastHint(module, AID.DeathlyVerse, "Heal the Siren Song target to full, or they get confused");
 class SongOfTorment(BossModule module) : Components.CastHint(module, AID.SongOfTorment, "Esuna the tank's bleed");
 class LunaticVoice(BossModule module) : Components.RaidwideCast(module, AID.LunaticVoice);
+class LunaticVoiceInterrupt(BossModule module) : Components.CastInterruptHint(module, AID.LunaticVoice); // healing down on everyone, the wiki says interrupt it
 class Wallop(BossModule module) : Components.StandardAOEs(module, AID.Wallop, new AOEShapeRect(3.75f, 1.5f));
 class Zombies(BossModule module) : Components.AddsMulti(module, [(uint)OID.ZombieStormPrivate, (uint)OID.ZombieStormSergeant]);
 
@@ -47,11 +49,12 @@ class D174SirenStates : StateMachineBuilder
             .ActivateOnEnter<DeathlyVerse>()
             .ActivateOnEnter<SongOfTorment>()
             .ActivateOnEnter<LunaticVoice>()
+            .ActivateOnEnter<LunaticVoiceInterrupt>()
             .ActivateOnEnter<Wallop>()
             .ActivateOnEnter<Zombies>();
     }
 }
 
-// ported from BossModReborn (wen), not in any of our logs yet; BMR cuts the lanterns out of a 25y circle
+// ported from BossModReborn (wen), checked against three runs; the room is ~25.4 with lantern bumps in to ~23.9
 [ModuleInfo(Contributors = "wen, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 17, NameID = 2265, Incomplete = true)]
-public class D174Siren(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(25));
+public class D174Siren(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(24));
