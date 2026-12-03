@@ -97,6 +97,17 @@ class CrystallineShower(BossModule module) : Components.GenericAOEs(module, AID.
 
 // a ~19y circle around him that also knocks back; hit at 17.7, safe from ~19.3, he walks off-centre to cast it so the far side is safe
 class GigaSlash(BossModule module) : Components.StandardAOEs(module, AID.GigaSlash, 19.5f);
+
+// anyone it catches slides 10y away from him (measured in the open; stops at the wall), so when he casts it near the
+// middle and nobody can get out, at least don't stand where the push ends in a shower puddle
+class GigaSlashKnockback(BossModule module) : Components.KnockbackFromCastTarget(module, AID.GigaSlash, 10, stopAtWall: true)
+{
+    public override PointTest DestinationUnsafe(int slot, Actor actor)
+    {
+        var puddles = Module.FindComponent<CrystallineShower>()?.ActiveAOEs(slot, actor).Select(a => a.DistV).ToList();
+        return puddles is { Count: > 0 } ? ShapeDistance.Union([.. puddles]).Discretize() : PointTest.Never;
+    }
+}
 class ZombieWarHound(BossModule module) : Components.Adds(module, (uint)OID.ZombieWarHound, 1);
 
 // at 3 crystal stacks the player explodes for 6y, so they take it away from the party
@@ -124,6 +135,7 @@ class D171SymondTheUnsinkableStates : StateMachineBuilder
             .ActivateOnEnter<CorruptingSpit>()
             .ActivateOnEnter<CrystallineShower>()
             .ActivateOnEnter<GigaSlash>()
+            .ActivateOnEnter<GigaSlashKnockback>()
             .ActivateOnEnter<ZombieWarHound>()
             .ActivateOnEnter<CorruptingBurst>();
     }
