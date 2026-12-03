@@ -6,6 +6,7 @@ public enum OID : uint
     Dantalion = 0x1B2, // R0.500, x5
     NamelessSpirit = 0xBEB, // R1.000, x10
     NamelessSoul = 0xBEC, // R2.000, x2
+    PaiyoReiyo = 0xBEE, // R0.500, x1, the captive in the middle
     DefiledCoffin = 0x1E947C, // R2.000, x4, EventObj type
     TornFolio = 0x1E954E, // R0.500, x4, EventObj type
     Actor1E963D = 0x1E963D, // R0.500, x3, EventObj type
@@ -24,9 +25,30 @@ public enum AID : uint
 
 class Cloudcover(BossModule module) : Components.StandardAOEs(module, AID.Cloudcover, 6);
 
-// untargetable mines that drift a few yards and burst when a player comes within ~2y; nothing else sets them off
-class NamelessSpirit(BossModule module) : Components.Voidzone(module, 6, OID.NamelessSpirit, moveHintLength: 2);
-class NamelessSoul(BossModule module) : Components.Voidzone(module, 12, OID.NamelessSoul, moveHintLength: 2);
+// Nameless Spirits and Souls drift from portals toward Paiyo Reiyo in the middle; a player touching one (0.3-2y in both logs)
+// sets it off early (Spirit Burst 6y, Soul Burst 12y), so non-tanks run through them before they reach him (wiki)
+class CatchSpirits(BossModule module) : Components.GenericTowers(module)
+{
+    public override void Update()
+    {
+        Towers.Clear();
+        var tanks = Raid.WithSlot().WhereActor(a => a.Role == Role.Tank).Mask();
+        foreach (var s in Module.Enemies(OID.NamelessSpirit).Where(a => !a.IsDead))
+            Towers.Add(new(s.Position, 2, forbiddenSoakers: tanks));
+        foreach (var s in Module.Enemies(OID.NamelessSoul).Where(a => !a.IsDead))
+            Towers.Add(new(s.Position, 3, forbiddenSoakers: tanks));
+    }
+}
+
+// Paiyo Reiyo is a captive listed as an enemy: any damage on him makes the boss stronger, his death wipes the party
+class PaiyoReiyo(BossModule module) : BossComponent(module)
+{
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var p in Module.Enemies(OID.PaiyoReiyo))
+            hints.SetPriority(p, AIHints.Enemy.PriorityForbidden);
+    }
+}
 
 class D242SpareBodyStates : StateMachineBuilder
 {
@@ -34,10 +56,10 @@ class D242SpareBodyStates : StateMachineBuilder
     {
         TrivialPhase()
             .ActivateOnEnter<Cloudcover>()
-            .ActivateOnEnter<NamelessSpirit>()
-            .ActivateOnEnter<NamelessSoul>();
+            .ActivateOnEnter<CatchSpirits>()
+            .ActivateOnEnter<PaiyoReiyo>();
     }
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 24, NameID = 2855, Incomplete = true)]
-public class D242SpareBody(ModuleInit init) : BossModule(init, new(85.5f, -41.5f), new ArenaBoundsCircle(20)); // TODO: arena from where players stood, not traced
+public class D242SpareBody(ModuleInit init) : BossModule(init, new(88f, -41.8f), new ArenaBoundsCircle(20)); // navmesh: a 20y round room, Paiyo Reiyo near the middle
