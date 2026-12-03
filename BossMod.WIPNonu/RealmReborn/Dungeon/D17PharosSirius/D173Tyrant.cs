@@ -22,7 +22,7 @@ public enum SID : uint
 }
 
 class AeroBlast(BossModule module) : Components.RaidwideCast(module, AID.AeroBlast);
-class Bombination(BossModule module) : Components.StandardAOEs(module, AID.Bombination, 6); // TODO: plus his hitbox, not logged yet
+class Bombination(BossModule module) : Components.StandardAOEs(module, AID.Bombination, 10); // 6 + his 4y hitbox
 class ZombieSailor(BossModule module) : Components.Adds(module, (uint)OID.ZombieSailor);
 
 class D173TyrantStates : StateMachineBuilder
@@ -38,4 +38,4 @@ class D173TyrantStates : StateMachineBuilder
 
 // ported from BossModReborn (wen), not in any of our logs yet; BMR also cuts the pipes, gates and light columns out of the circle
 [ModuleInfo(Contributors = "wen, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 17, NameID = 2264, Incomplete = true)]
-public class D173Tyrant(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(20));
+public class D173Tyrant(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(19.5f));
