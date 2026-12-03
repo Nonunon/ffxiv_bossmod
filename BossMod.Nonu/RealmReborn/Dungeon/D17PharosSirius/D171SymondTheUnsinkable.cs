@@ -141,6 +141,6 @@ class D171SymondTheUnsinkableStates : StateMachineBuilder
     }
 }
 
-// mechanics ported from BossModReborn (wen); only seen in short unsynced logs here
-[ModuleInfo(Contributors = "wen, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 17, NameID = 2259, Incomplete = true)]
+// mechanics ported from BossModReborn (wen), reworked from four runs; the room is a plain ~19.6 circle
+[ModuleInfo(Contributors = "wen, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 17, NameID = 2259)]
 public class D171SymondTheUnsinkable(ModuleInit init) : BossModule(init, new(42, -56), new ArenaBoundsCircle(19.5f));

@@ -70,6 +70,6 @@ class D172ZuStates : StateMachineBuilder
     }
 }
 
-// mechanics ported from BossModReborn (wen), which also cuts the conduits and gates out of the 22y circle
-[ModuleInfo(Contributors = "wen, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 17, NameID = 2261, Incomplete = true)]
+// mechanics ported from BossModReborn (wen), checked against four runs; navmesh puts the wall at ~20.5
+[ModuleInfo(Contributors = "wen, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 17, NameID = 2261)]
 public class D172Zu(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(20.5f));

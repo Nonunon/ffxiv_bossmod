@@ -36,6 +36,6 @@ class D173TyrantStates : StateMachineBuilder
     }
 }
 
-// ported from BossModReborn (wen), not in any of our logs yet; BMR also cuts the pipes, gates and light columns out of the circle
-[ModuleInfo(Contributors = "wen, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 17, NameID = 2264, Incomplete = true)]
+// ported from BossModReborn (wen), checked against four runs; navmesh puts the wall at ~19.6 with small dents
+[ModuleInfo(Contributors = "wen, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 17, NameID = 2264)]
 public class D173Tyrant(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(19.5f));
