@@ -9,7 +9,7 @@ public enum OID : uint
     PaiyoReiyo = 0xBEE, // R0.500, x1, the captive in the middle
     DefiledCoffin = 0x1E947C, // R2.000, x4, EventObj type
     TornFolio = 0x1E954E, // R0.500, x4, EventObj type
-    Actor1E963D = 0x1E963D, // R0.500, x3, EventObj type
+    CloudcoverPuddle = 0x1E963D, // R0.500, x3, EventObj type, appears 1.5s after Cloudcover lands and bleeds for ~25s
 }
 
 public enum AID : uint
@@ -24,19 +24,23 @@ public enum AID : uint
 }
 
 class Cloudcover(BossModule module) : Components.StandardAOEs(module, AID.Cloudcover, 6);
+// the spot keeps bleeding (Bleeding 320, seen out to 5.2y) for about 25s
+class CloudcoverPuddle(BossModule module) : Components.Voidzone(module, 6, OID.CloudcoverPuddle);
 
 // Nameless Spirits and Souls drift from portals toward Paiyo Reiyo in the middle; a player touching one (0.3-2y in both logs)
-// sets it off early (Spirit Burst 6y, Soul Burst 12y), so non-tanks run through them before they reach him (wiki)
+// sets it off early (Spirit Burst 6y, Soul Burst 12y), so the party runs through them before they reach him (wiki). Anyone takes
+// a Spirit; Souls hit harder, so tanks take those while one is alive (Nonu). One Soul reached the boss in the July BMR log (Soul Charge)
 class CatchSpirits(BossModule module) : Components.GenericTowers(module)
 {
     public override void Update()
     {
         Towers.Clear();
         var tanks = Raid.WithSlot().WhereActor(a => a.Role == Role.Tank).Mask();
+        var soulTakers = tanks.Any() ? ~tanks : default;
         foreach (var s in Module.Enemies(OID.NamelessSpirit).Where(a => !a.IsDead))
-            Towers.Add(new(s.Position, 2, forbiddenSoakers: tanks));
+            Towers.Add(new(s.Position, 2));
         foreach (var s in Module.Enemies(OID.NamelessSoul).Where(a => !a.IsDead))
-            Towers.Add(new(s.Position, 3, forbiddenSoakers: tanks));
+            Towers.Add(new(s.Position, 3, forbiddenSoakers: soulTakers));
     }
 }
 
@@ -56,6 +60,7 @@ class D242SpareBodyStates : StateMachineBuilder
     {
         TrivialPhase()
             .ActivateOnEnter<Cloudcover>()
+            .ActivateOnEnter<CloudcoverPuddle>()
             .ActivateOnEnter<CatchSpirits>()
             .ActivateOnEnter<PaiyoReiyo>();
     }
