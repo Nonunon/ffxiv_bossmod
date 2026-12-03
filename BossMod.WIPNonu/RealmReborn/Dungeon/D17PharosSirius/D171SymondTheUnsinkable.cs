@@ -31,35 +31,72 @@ public enum SID : uint
 class CorruptingShot(BossModule module) : Components.StandardAOEs(module, AID.CorruptingShot, new AOEShapeRect(30.75f, 1.5f));
 class CorruptingSpit(BossModule module) : Components.StandardAOEs(module, AID.CorruptingSpit, 6);
 
-// the shower leaves a puddle that grows 9 -> 12 -> 15 over ~11s, every growth adds a crystal stack to anyone inside,
-// so the whole 15y is kept clear from the cast start until the last stage is gone (~25s)
+// the shower leaves a puddle that grows in three stages, each a new eventobj ~5s after the last (+0.7, +5.8, +10.9s after
+// the cast); each growth adds a crystal stack to anyone inside. Measured hit radii ~9, ~11 and ~14 (hit at 13.3, safe at
+// 14.4), drawn half a yard wider, and each stage is drawn 1.5s before it appears so the AI is already out when it lands
 class CrystallineShower(BossModule module) : Components.GenericAOEs(module, AID.CrystallineShower)
 {
-    private readonly List<AOEInstance> _aoes = [];
-    private static readonly AOEShapeCircle _shape = new(15);
+    private static readonly float[] _radii = [9.5f, 11.5f, 14.5f];
+    private const float StageGap = 5, Lead = 1.5f;
 
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoes;
+    private class Puddle(WPos origin, DateTime activation)
+    {
+        public WPos Origin = origin;
+        public int Stage = -1; // index of the newest stage that has appeared, -1 while the cast is still going
+        public DateTime Activation = activation; // when the current stage appeared, or when the cast finishes
+    }
+
+    private readonly List<Puddle> _puddles = [];
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        foreach (var p in _puddles)
+        {
+            var stage = Math.Max(p.Stage, 0);
+            if (p.Stage >= 0 && stage < _radii.Length - 1 && WorldState.CurrentTime >= p.Activation.AddSeconds(StageGap - Lead))
+                ++stage; // the next growth is due soon, draw it already
+            yield return new(new AOEShapeCircle(_radii[stage]), p.Origin, default, p.Activation);
+        }
+    }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         if ((AID)spell.Action.ID == AID.CrystallineShower)
-            _aoes.Add(new(_shape, spell.LocXZ, default, Module.CastFinishAt(spell)));
+            _puddles.Add(new(spell.LocXZ, Module.CastFinishAt(spell)));
+    }
+
+    public override void OnActorCreated(Actor actor)
+    {
+        var stage = (OID)actor.OID switch
+        {
+            OID.VoidZone1 => 0,
+            OID.VoidZone2 => 1,
+            OID.VoidZone3 => 2,
+            _ => -1
+        };
+        if (stage < 0)
+            return;
+        var p = _puddles.Find(p => p.Origin.InCircle(actor.Position, 3));
+        if (p == null)
+            _puddles.Add(p = new(actor.Position, WorldState.CurrentTime));
+        p.Stage = stage;
+        p.Activation = WorldState.CurrentTime;
     }
 
     public override void OnActorDestroyed(Actor actor)
     {
         if ((OID)actor.OID == OID.VoidZone3)
-            _aoes.RemoveAll(a => a.Origin.InCircle(actor.Position, 3));
+            _puddles.RemoveAll(p => p.Origin.InCircle(actor.Position, 3));
     }
 
     public override void Update()
     {
-        _aoes.RemoveAll(a => WorldState.CurrentTime > a.Activation.AddSeconds(30)); // safety net if the puddle goes unseen
+        _puddles.RemoveAll(p => WorldState.CurrentTime > p.Activation.AddSeconds(30)); // safety net if the puddle goes unseen
     }
 }
 
-// knockback, about 15y in the logs (less against a wall)
-class GigaSlash(BossModule module) : Components.KnockbackFromCastTarget(module, AID.GigaSlash, 15, stopAtWall: true);
+// a ~19y circle around him that also knocks back; hit at 17.7, safe from ~19.3, he walks off-centre to cast it so the far side is safe
+class GigaSlash(BossModule module) : Components.StandardAOEs(module, AID.GigaSlash, 19.5f);
 class ZombieWarHound(BossModule module) : Components.Adds(module, (uint)OID.ZombieWarHound, 1);
 
 // at 3 crystal stacks the player explodes for 6y, so they take it away from the party
@@ -94,4 +131,4 @@ class D171SymondTheUnsinkableStates : StateMachineBuilder
 
 // mechanics ported from BossModReborn (wen); only seen in short unsynced logs here
 [ModuleInfo(Contributors = "wen, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 17, NameID = 2259, Incomplete = true)]
-public class D171SymondTheUnsinkable(ModuleInit init) : BossModule(init, new(42, -56), new ArenaBoundsCircle(20));
+public class D171SymondTheUnsinkable(ModuleInit init) : BossModule(init, new(42, -56), new ArenaBoundsCircle(19.5f));
