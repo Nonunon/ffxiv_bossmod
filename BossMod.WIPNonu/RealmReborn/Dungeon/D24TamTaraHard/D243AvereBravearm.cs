@@ -22,7 +22,9 @@ public enum AID : uint
 class Desolation(BossModule module) : Components.StandardAOEs(module, AID.Desolation, new AOEShapeRect(57.3f, 3));
 class TerrorEye(BossModule module) : Components.StandardAOEs(module, AID.TerrorEye, 6);
 
-class GroomToBeAdds(BossModule module) : Components.Adds(module, (uint)OID.GroomToBe);
+// Grooms-to-be crawl from the edge to Edda in the middle; each one that reaches her lights one of the 6 floor runes and makes
+// Red Wedding hit harder (wiki), so they are killed before the boss
+class GroomToBeAdds(BossModule module) : Components.Adds(module, (uint)OID.GroomToBe, 1);
 
 class D243AvereBravearmStates : StateMachineBuilder
 {
@@ -36,4 +38,4 @@ class D243AvereBravearmStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 24, NameID = 2860, Incomplete = true)]
-public class D243AvereBravearm(ModuleInit init) : BossModule(init, new(-48.3f, -11.9f), new ArenaBoundsCircle(20)); // TODO: arena from where players stood, not traced
+public class D243AvereBravearm(ModuleInit init) : BossModule(init, new(-50.9f, -12.2f), new ArenaBoundsCircle(20)); // navmesh: a 20y round room centred on Edda's runes
