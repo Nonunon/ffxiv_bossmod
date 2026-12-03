@@ -29,7 +29,7 @@ public enum SID : uint
     DeathThroes = 378, // ZombieStormSergeant->player
 }
 
-class DeathlyCadenza(BossModule module) : Components.StandardAOEs(module, AID.DeathlyCadenza, new AOEShapeDonut(4, 30)); // TODO: shape from BMR, unconfirmed
+class DeathlyCadenza(BossModule module) : Components.StandardAOEs(module, AID.DeathlyCadenza, new AOEShapeDonut(4.5f, 30)); // safe at 4.5 in the logs, hit at 9.7
 class FeralLunge(BossModule module) : Components.StandardAOEs(module, AID.FeralLunge, new AOEShapeRect(50, 6));
 class DeathlyVerse(BossModule module) : Components.CastHint(module, AID.DeathlyVerse, "Heal the Siren Song target to full, or they get confused");
 class SongOfTorment(BossModule module) : Components.CastHint(module, AID.SongOfTorment, "Esuna the tank's bleed");
