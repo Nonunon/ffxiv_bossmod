@@ -37,5 +37,5 @@ class D173TyrantStates : StateMachineBuilder
 }
 
 // ported from BossModReborn (wen), checked against four runs; navmesh puts the wall at ~19.6 with small dents
-[ModuleInfo(Contributors = "wen, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 17, NameID = 2264)]
+[ModuleInfo(Contributors = "wen & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 17, NameID = 2264)]
 public class D173Tyrant(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(19.5f));

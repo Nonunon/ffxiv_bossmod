@@ -59,5 +59,5 @@ class D174SirenStates : StateMachineBuilder
 }
 
 // ported from BossModReborn (wen), checked against four runs; the room is ~25.4 with lantern bumps in to ~23.9
-[ModuleInfo(Contributors = "wen, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 17, NameID = 2265)]
+[ModuleInfo(Contributors = "wen & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 17, NameID = 2265)]
 public class D174Siren(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(24));
