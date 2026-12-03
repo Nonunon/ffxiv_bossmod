@@ -7,6 +7,7 @@ public enum OID : uint
 
     Actor1ea9ff = 0x1EA9FF, // R0.500, x0 (spawn during fight), EventObj type
     RapturousEcho = 0x245C, // R1.500, x0 (spawn during fight)
+    Towers = 0x1EA9FF, // R0.500, x0 (spawn during fight), EventObj type
     ScarletLady = 0x245A, // R1.120, x4
     ScarletPlume = 0x245B, // R1.500, x0 (spawn during fight)
     SongOfDurance = 0x2463, // R1.500, x0 (spawn during fight)
@@ -43,6 +44,7 @@ public enum AID : uint
     PhoenixDown = 12836, // Boss->self, 3.0s cast, single-target
 
     Burn = 12861, // Helper->self, no cast, range 4 circle
+    Immolate = 12862,
     FleetingSummer = 12835, // Boss->self, 3.0s cast, range 40 90-degree cone
     Hotspot = 12856, // Helper->self, 0.9s cast, range 21 ?-degree cone
 
@@ -105,7 +107,12 @@ class T08SuzakuStates : StateMachineBuilder
             .ActivateOnEnter<Hotspot>()
             .ActivateOnEnter<Swoop>()
             .ActivateOnEnter<WellOfFlame>()
-            .ActivateOnEnter<ScarletFever>();
+            .ActivateOnEnter<ScarletFever>()
+            .ActivateOnEnter<Rekindle>()
+            .ActivateOnEnter<WingAndAPrayer>()
+            .ActivateOnEnter<ScarletLady>()
+            .ActivateOnEnter<ScarletPlume>()
+            .ActivateOnEnter<IncandescentInterlude>();
     }
 }
 
@@ -125,11 +132,32 @@ class ScarletFeverAOE(BossModule module) : Components.RaidwideCast(module, AID.S
 
 class RuthlessRefrain(BossModule module) : Components.KnockbackFromCastTarget(module, AID.RuthlessRefrain, 8);
 class Cremate(BossModule module) : Components.SingleTargetCast(module, AID.Cremate);
-class PhantomFlurryTankbuster(BossModule module) : Components.SingleTargetCast(module, AID.PhantomFlurryTankbuster);
+class PhantomFlurryTankbuster(BossModule module) : Components.SingleTargetCastDelay(module, AID.PhantomFlurryVisual, AID.PhantomFlurryTankbuster, 0f);
 class PhantomFlurryAOE(BossModule module) : Components.StandardAOEs(module, AID.PhantomFlurryAOE, new AOEShapeCone(41, 90.Degrees()));
 class FleetingSummer(BossModule module) : Components.StandardAOEs(module, AID.FleetingSummer, new AOEShapeCone(40, 45.Degrees()));
 class Hotspot(BossModule module) : Components.StandardAOEs(module, AID.Hotspot, new AOEShapeCone(21, 60.Degrees()));
 class Swoop(BossModule module) : Components.StandardAOEs(module, AID.Swoop, new AOEShapeRect(55, 3));
+class Rekindle(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Spreadmarker, AID.Rekindle, 6f, 5f);
+class WingAndAPrayer(BossModule module) : Components.StandardAOEs(module, AID.WingAndAPrayer, 9f);
+class ScarletLady(BossModule module) : Components.Adds(module, (uint)OID.ScarletLady, 1);
+class ScarletPlume(BossModule module) : Components.Adds(module, (uint)OID.ScarletPlume, 1);
+
+// Incandescent Interlude: 1-2 soakers per tower, all go off together (Burn when soaked, Immolate when not)
+class IncandescentInterlude(BossModule module) : Components.GenericTowers(module)
+{
+    public override void OnActorCreated(Actor actor)
+    {
+        if (actor.OID == (uint)OID.Towers)
+            Towers.Add(new(actor.Position, 4f, 1, 2, activation: WorldState.FutureTime(9.8f)));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action.ID is (uint)AID.Burn or (uint)AID.Immolate)
+            Towers.Clear();
+    }
+}
+
 class WellOfFlame(BossModule module) : Components.StandardAOEs(module, AID.WellOfFlame, new AOEShapeRect(41, 10));
 
 [ModuleInfo(Contributors = "The Combat Reborn Team, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 596, NameID = 6221, Incomplete = true)]
