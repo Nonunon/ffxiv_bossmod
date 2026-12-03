@@ -158,7 +158,7 @@ class D273KrakenStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 28, NameID = 2904, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 28, NameID = 2904)]
 public class D273Kraken(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // Nonu's Workbench outline (2026-12-01, second save), cut at the bridge where the fight's barrier (EventObj 1E95CC at
