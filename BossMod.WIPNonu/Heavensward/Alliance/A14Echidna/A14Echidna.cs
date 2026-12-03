@@ -2,57 +2,57 @@ namespace BossMod.Heavensward.Alliance.A14Echidna;
 
 public enum OID : uint
 {
-    Boss = 0x13F3, // R5.000, x?
-    EchidnaHelper = 0x1B2, // R0.500, x?, mixed types
-    Dexter = 0x1464, // R2.400, x?
-    Sinister = 0x13F5, // R2.400, x?
-    Echidna = 0x13F4, // R2.400, x?
-    Bloodguard = 0x13F6, // R2.000, x?
+    Boss = 0x13F3,
+    EchidnaHelper = 0x1B2,
+    Dexter = 0x1464,
+    Sinister = 0x13F5,
+    Echidna = 0x13F4,
+    Bloodguard = 0x13F6,
 }
 
 public enum AID : uint
 {
-    AutoAttack1 = 870, // Boss/Bloodguard->player, no cast, single-target
-    AutoAttack2 = 1207, // Dexter/Sinister->self, no cast, range 6+R ?-degree cone
-    AutoAttack3 = 5148, // Echidna->player, no cast, range 8+R ?-degree cone
+    AutoAttack1 = 870,
+    AutoAttack2 = 1207,
+    AutoAttack3 = 5148,
 
-    AbyssalReaper = 5144, // Boss->self, 4.0s cast, range 14 circle
-    BloodyHarvest = 5147, // EchidnaHelper->location, 4.0s cast, range 12 circle
-    Deathstrike = 5195, // Bloodguard->self, 3.0s cast, range 60+R width 6 rect
-    DemonicDescent = 5146, // Boss->self, no cast, range 10 circle
-    FlameWreath = 5149, // Echidna->location, 6.0s cast, range 18 circle
-    Gehenna = 5152, // Boss->self, no cast, range 100 circle
-    NemesisBurst = 5145, // Boss->self, no cast, range 6+R circle
-    Petrifaction1 = 5154, // Boss->self, 3.0s cast, range 100 circle
-    Petrifaction2 = 5374, // Echidna->self, 3.0s cast, range 60 circle
-    SerpentineStrike = 5150, // Sinister/Dexter->self, 3.0s cast, range 20 circle
-    SickleSlashVisual = 5142, // Boss->self, 4.0s cast, single-target
-    SickleSlash1 = 5143, // EchidnaHelper->self, 4.0s cast, range 18+R width 60 rect
-    SickleSlash2 = 5341, // EchidnaHelper->self, 4.0s cast, range 18+R width 60 rect
-    SickleStrike = 5153, // Boss->player, 3.5s cast, single-target
-    Unknown = 5151, // EchidnaHelper->EchidnaHelper, no cast, single-target
+    AbyssalReaper = 5144,
+    BloodyHarvest = 5147,
+    Deathstrike = 5195,
+    DemonicDescent = 5146,
+    FlameWreath = 5149,
+    Gehenna = 5152,
+    NemesisBurst = 5145,
+    Petrifaction1 = 5154,
+    Petrifaction2 = 5374,
+    SerpentineStrike = 5150,
+    SickleSlashVisual = 5142,
+    SickleSlash1 = 5143,
+    SickleSlash2 = 5341,
+    SickleStrike = 5153,
+    Unknown = 5151,
 }
 
 public enum SID : uint
 {
-    TheRoadTo80 = 1411, // none->player, extra=0x0
-    ReducedRates = 364, // none->player, extra=0x1E
-    TheHeatOfBattle = 365, // none->player, extra=0xA
-    Invincibility = 1570, // none->player, extra=0x0
-    VulnerabilityUp = 202, // Boss/EchidnaHelper/Echidna->player, extra=0x1/0x2/0x3/0x4
-    VulnerabilityDown = 406, // none->Dexter/Sinister, extra=0x2/0x1/0x5/0x4/0x3
-    MagicVulnerabilityUp = 60, // Sinister/Dexter->player, extra=0x0
-    Petrification = 610, // Boss/Echidna->player, extra=0x0
+    TheRoadTo80 = 1411,
+    ReducedRates = 364,
+    TheHeatOfBattle = 365,
+    Invincibility = 1570,
+    VulnerabilityUp = 202,
+    VulnerabilityDown = 406,
+    MagicVulnerabilityUp = 60,
+    Petrification = 610,
 }
 
 public enum IconID : uint
 {
-    Icon63 = 63, // player
+    Icon63 = 63,
 }
 
 public enum TetherID : uint
 {
-    Tether2 = 2, // Sinister->Dexter
+    Tether2 = 2,
 }
 
 class A14EchidnaStates : StateMachineBuilder
@@ -60,44 +60,155 @@ class A14EchidnaStates : StateMachineBuilder
     public A14EchidnaStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<SickleStrike>()
             .ActivateOnEnter<SickleSlash1>()
             .ActivateOnEnter<SickleSlash2>()
-            .ActivateOnEnter<SickleStrike>()
             .ActivateOnEnter<AbyssalReaper>()
             .ActivateOnEnter<AbyssalReaperKnockback>()
             .ActivateOnEnter<Petrifaction1>()
             .ActivateOnEnter<Petrifaction2>()
-            .ActivateOnEnter<Gehenna>()
             .ActivateOnEnter<BloodyHarvest>()
             .ActivateOnEnter<Deathstrike>()
             .ActivateOnEnter<FlameWreath>()
-            .ActivateOnEnter<SerpentineStrike>();
+            .ActivateOnEnter<SerpentineStrike>()
+            .ActivateOnEnter<DemonicDescent>()
+            .ActivateOnEnter<EchidnaCleave>()
+            .ActivateOnEnter<Gehenna>()
+            .ActivateOnEnter<SplitTether>()
+            .ActivateOnEnter<Adds>();
     }
 }
 
 class SickleStrike(BossModule module) : Components.SingleTargetCast(module, AID.SickleStrike);
 
-class SickleSlash1(BossModule module) : Components.StandardAOEs(module, AID.SickleSlash1, new AOEShapeRect(18.5f, 30));
-class SickleSlash2(BossModule module) : Components.StandardAOEs(module, AID.SickleSlash2, new AOEShapeRect(18.5f, 30));
+abstract class SickleSlash(BossModule module, Enum aid) : Components.StandardAOEs(module, aid, new AOEShapeRect(18.5f, 30));
+class SickleSlash1(BossModule module) : SickleSlash(module, AID.SickleSlash1);
+class SickleSlash2(BossModule module) : SickleSlash(module, AID.SickleSlash2);
 
 class AbyssalReaper(BossModule module) : Components.StandardAOEs(module, AID.AbyssalReaper, 14);
-class AbyssalReaperKnockback(BossModule module) : Components.KnockbackFromCastTarget(module, AID.AbyssalReaper, 5, stopAtWall: true);
+class AbyssalReaperKnockback(BossModule module) : Components.KnockbackFromCastTarget(module, AID.AbyssalReaper, 5, shape: new AOEShapeCircle(14f), stopAtWall: true);
 class Petrifaction1(BossModule module) : Components.CastGaze(module, AID.Petrifaction1);
 class Petrifaction2(BossModule module) : Components.CastGaze(module, AID.Petrifaction2);
-class Gehenna(BossModule module) : Components.RaidwideCast(module, AID.Gehenna);
 class BloodyHarvest(BossModule module) : Components.StandardAOEs(module, AID.BloodyHarvest, 12);
 class Deathstrike(BossModule module) : Components.StandardAOEs(module, AID.Deathstrike, new AOEShapeRect(62, 3));
 class FlameWreath(BossModule module) : Components.StandardAOEs(module, AID.FlameWreath, 18);
 class SerpentineStrike(BossModule module) : Components.StandardAOEs(module, AID.SerpentineStrike, 20);
+class DemonicDescent(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Icon63, AID.DemonicDescent, 10f, 5.1f, 8, 24)
+{
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == StackAction)
+        {
+            Stacks.Clear();
+            ++NumFinishedStacks;
+        }
+    }
+}
+class EchidnaCleave(BossModule module) : Components.Cleave(module, AID.AutoAttack3, new AOEShapeCone(14f, 60f.Degrees()), (uint)OID.Echidna);
 
-[ModuleInfo(Contributors = "The Combat Reborn Team, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 120, NameID = 4631, Incomplete = true)]
+class Gehenna(BossModule module) : Components.RaidwideInstant(module, AID.Gehenna, 1.5f)
+{
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if (spell.Action.ID == (uint)AID.Unknown && Activation == default)
+            Activation = WorldState.FutureTime(Delay);
+    }
+}
+
+class SplitTether(BossModule module) : BossComponent(module)
+{
+    private readonly List<(Actor a, Actor b)> _tethers = [];
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID != (uint)TetherID.Tether2 || WorldState.Actors.Find(tether.Target) is not { } target)
+            return;
+
+        var count = _tethers.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            var (a, b) = _tethers[i];
+            if ((a == source && b == target) || (a == target && b == source))
+                return;
+        }
+        _tethers.Add((source, target));
+    }
+
+    public override void OnUntethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID != (uint)TetherID.Tether2)
+            return;
+
+        for (var i = _tethers.Count - 1; i >= 0; --i)
+        {
+            var (a, b) = _tethers[i];
+            if (a == source || b == source)
+                _tethers.RemoveAt(i);
+        }
+    }
+
+    public override void Update()
+    {
+        for (var i = _tethers.Count - 1; i >= 0; --i)
+        {
+            var (a, b) = _tethers[i];
+            if (a.IsDeadOrDestroyed || b.IsDeadOrDestroyed)
+                _tethers.RemoveAt(i);
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        var count = _tethers.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            var (a, b) = _tethers[i];
+            Arena.AddLine(a.Position, b.Position, ArenaColor.Danger);
+        }
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        var count = _tethers.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            var (a, b) = _tethers[i];
+            if (a.TargetID == actor.InstanceID || b.TargetID == actor.InstanceID)
+            {
+                hints.Add("Separate tethered adds!");
+                return;
+            }
+        }
+    }
+}
+
+class Adds(BossModule module) : Components.AddsMulti(module, [(uint)OID.Bloodguard, (uint)OID.Echidna, (uint)OID.Dexter, (uint)OID.Sinister]);
+
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 120, NameID = 4631, Incomplete = true)]
 public class A14Echidna(ModuleInit init) : BossModule(init, new(288, -126), new ArenaBoundsCircle(29.5f))
 {
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
-        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        if (!PrimaryActor.IsDeadOrDestroyed)
+            Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        Arena.Actors(Enemies((uint)OID.Echidna), ArenaColor.Enemy);
         Arena.Actors(Enemies((uint)OID.Dexter), ArenaColor.Enemy);
         Arena.Actors(Enemies((uint)OID.Sinister), ArenaColor.Enemy);
         Arena.Actors(Enemies((uint)OID.Bloodguard), ArenaColor.Enemy);
+    }
+
+    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var count = hints.PotentialTargets.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            var e = hints.PotentialTargets[i];
+            e.Priority = e.Actor.OID switch
+            {
+                (uint)OID.Boss => 0,
+                _ => 1
+            };
+        }
     }
 }
