@@ -2,66 +2,56 @@ namespace BossMod.Heavensward.Alliance.A33ProtoUltima;
 
 public enum OID : uint
 {
-    Boss = 0x1967, // R6.000, x?
-    ProtoUltimaHelper = 0x196A, // R0.500, x?, mixed types
-    ProtoUltimaHelper2 = 0x196C, // R1.500, x?
-    AllaganDreadnaught = 0x196B, // R3.000, x?
-    ProtoBit = 0x1968, // R0.600, x?
-    AetherCollector = 0x1969, // R1.000, x?
+    Boss = 0x1967,
+    ProtoUltimaHelper = 0x196A,
+    ProtoUltimaHelper2 = 0x196C,
+    AllaganDreadnaught = 0x196B,
+    ProtoBit = 0x1968,
+    AetherCollector = 0x1969,
 }
 
 public enum AID : uint
 {
-    BossAutoAttack = 7573, // Boss->players, no cast, range 2 circle
-    AllaganDreadnaughtAutoAttack = 872, // AllaganDreadnaught->player, no cast, single-target
-
-    AetherBend = 7577, // Boss->self, no cast, range 8+R circle
-    AetherialAbsorbption = 7590, // AetherCollector->Boss, no cast, single-target
-
-    AetherialPool = 7587, // ProtoUltimaHelper->self, 3.5s cast, range 32 circle KB 40 TowardsOrigin
-
-    AetherochemicalFlare = 7762, // Boss->self, 5.0s cast, range 40+R circle
-    AetherochemicalLaser1 = 7574, // Boss->self, 3.3s cast, range 65+R width 8 rect
-    AetherochemicalLaser2 = 7575, // Boss->self, 3.0s cast, range 65+R width 8 rect
-    AetherochemicalLaser3 = 7576, // Boss->self, 3.0s cast, range 65+R width 8 rect
-
-    CitadelBuster1 = 7579, // Boss->self, no cast, range 65+R width 10 rect
-    CitadelBuster2 = 7595, // ProtoUltimaHelper->self, 2.5s cast, range 65+R width 10 rect
-
-    DiffractiveLaser = 7594, // Boss->self, no cast, range 12+R ?-degree cone
-    DiffractiveLaser2 = 7583, // ProtoBit->self, 2.5s cast, range 20+R 60-degree cone
-
-    Eikonizer = 7597, // ProtoUltimaHelper->self, no cast, range 40 circle
-    FlareStar = 7588, // ProtoUltimaHelper->self, 7.0s cast, range 31+R circle
-    LightPillar = 7578, // Boss->self, no cast, single-target
-    LightPillar2 = 7589, // ProtoUltimaHelper->location, 2.2s cast, range 3 circle
-    LightPillar3 = 7592, // ProtoUltimaHelper->location, no cast, range 3 circle
-    Rotoswipe = 4556, // AllaganDreadnaught->self, 3.0s cast, range 8+R 120-degree cone
-
-    IntegratedAetheromodulator = 7582, // ProtoBit->self, 2.5s cast, range 15+R circle
-
-    Supernova1 = 7581, // Boss->self, 6.0s cast, range 40+R circle
-    SupernovaEnrage = 7593, // Boss->self, 60.0s cast, range 40+R circle
-    SupernovaEnrageRepeat = 7764, // Boss->self, no cast, range 40+R circle
-    Touchdown = 7580, // Boss->self, no cast, range 6+R circle
-
-    WreckingBall = 4557, // AllaganDreadnaught->location, 4.0s cast, range 8 circle
-
-    UnknownWeaponskill1 = 7584, // Boss->self, no cast, single-target
-    UnknownWeaponskill2 = 7585, // Boss->self, no cast, single-target
-    UnknownWeaponskill3 = 7586, // Boss->self, no cast, single-target
-    UnknownWeaponskill4 = 7596, // ProtoUltimaHelper2->self, no cast, range 8 circleW
+    BossAutoAttack = 7573,
+    AllaganDreadnaughtAutoAttack = 872,
+    AetherBend = 7577,
+    AetherialAbsorbption = 7590,
+    AetherialPool = 7587,
+    AetherochemicalFlare = 7762,
+    AetherochemicalLaser1 = 7574,
+    AetherochemicalLaser2 = 7575,
+    AetherochemicalLaser3 = 7576,
+    CitadelBuster1 = 7579,
+    CitadelBuster2 = 7595,
+    DiffractiveLaser = 7594,
+    DiffractiveLaser2 = 7583,
+    Eikonizer = 7597,
+    FlareStar = 7588,
+    LightPillar = 7578,
+    LightPillar2 = 7589,
+    LightPillar3 = 7592,
+    Rotoswipe = 4556,
+    IntegratedAetheromodulator = 7582,
+    Supernova1 = 7581,
+    SupernovaEnrage = 7593,
+    SupernovaEnrageRepeat = 7764,
+    Touchdown = 7580,
+    WreckingBall = 4557,
+    UnknownWeaponskill1 = 7584,
+    UnknownWeaponskill2 = 7585,
+    UnknownWeaponskill3 = 7586,
+    UnknownWeaponskill4 = 7596,
 }
 
 public enum IconID : uint
 {
-    Icon62 = 62, // ProtoUltimaHelper2
-    Nox = 197, // player chasing aoe icon
+    Icon62 = 62,
+    Nox = 197,
 }
 
 public enum TetherID : uint
 {
-    Tether12 = 12, // AetherCollector->Boss
+    Tether12 = 12,
 }
 
 class A33ProtoUltimaStates : StateMachineBuilder
@@ -69,19 +59,32 @@ class A33ProtoUltimaStates : StateMachineBuilder
     public A33ProtoUltimaStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<AetherialPool>()
+            .ActivateOnEnter<AetherBend>()
+            .ActivateOnEnter<Supernova1>()
             .ActivateOnEnter<WreckingBall>()
             .ActivateOnEnter<AetherochemicalFlare>()
             .ActivateOnEnter<AetherochemicalLaser1>()
             .ActivateOnEnter<AetherochemicalLaser2>()
             .ActivateOnEnter<AetherochemicalLaser3>()
             .ActivateOnEnter<CitadelBuster2>()
+            .ActivateOnEnter<Touchdown>()
             .ActivateOnEnter<FlareStar>()
-            .ActivateOnEnter<Rotoswipe>();
+            .ActivateOnEnter<Rotoswipe>()
+            .ActivateOnEnter<DiffractiveLaser>()
+            .ActivateOnEnter<DiffractiveLaser2>()
+            .ActivateOnEnter<IntegratedAetheromodulator>()
+            .ActivateOnEnter<LightPillar2>()
+            .ActivateOnEnter<SupernovaEnrage>()
+            .ActivateOnEnter<AetherCollectorTether>()
+            .ActivateOnEnter<CenterStack>()
+            .ActivateOnEnter<Adds>();
     }
 }
 
 class AetherialPool(BossModule module) : Components.KnockbackFromCastTarget(module, AID.AetherialPool, 40, kind: Kind.TowardsOrigin, stopAtWall: true);
 class AetherochemicalFlare(BossModule module) : Components.RaidwideCast(module, AID.AetherochemicalFlare);
+class Supernova1(BossModule module) : Components.RaidwideCast(module, AID.Supernova1);
 
 abstract class AetherochemicalLaser(BossModule module, Enum aid) : Components.StandardAOEs(module, aid, new AOEShapeRect(71, 4));
 class AetherochemicalLaser1(BossModule module) : AetherochemicalLaser(module, AID.AetherochemicalLaser1);
@@ -89,15 +92,135 @@ class AetherochemicalLaser2(BossModule module) : AetherochemicalLaser(module, AI
 class AetherochemicalLaser3(BossModule module) : AetherochemicalLaser(module, AID.AetherochemicalLaser3);
 
 class CitadelBuster2(BossModule module) : Components.StandardAOEs(module, AID.CitadelBuster2, new AOEShapeRect(65.5f, 5));
-class FlareStar(BossModule module) : Components.StandardAOEs(module, AID.FlareStar, 31);
-
+class FlareStar(BossModule module) : Components.ProximityAOEs(module, AID.FlareStar, 15f);
 class Rotoswipe(BossModule module) : Components.StandardAOEs(module, AID.Rotoswipe, new AOEShapeCone(11, 60.Degrees()));
-
 class WreckingBall(BossModule module) : Components.StandardAOEs(module, AID.WreckingBall, 8);
+class DiffractiveLaser(BossModule module) : Components.Cleave(module, AID.DiffractiveLaser, new AOEShapeCone(18f, 45f.Degrees()));
+class DiffractiveLaser2(BossModule module) : Components.StandardAOEs(module, AID.DiffractiveLaser2, new AOEShapeCone(20.6f, 30f.Degrees()));
+class IntegratedAetheromodulator(BossModule module) : Components.StandardAOEs(module, AID.IntegratedAetheromodulator, new AOEShapeDonut(12f, 15.6f));
+class LightPillar2(BossModule module) : Components.StandardAOEs(module, AID.LightPillar2, 3f);
+class AetherBend(BossModule module) : Components.GenericAOEs(module, AID.AetherBend)
+{
+    private static readonly AOEShapeCircle circle = new(14f);
+    private readonly DateTime _activation = module.WorldState.FutureTime(7.2f);
+    private readonly AOEInstance[] _aoe = new AOEInstance[1];
 
-[ModuleInfo(Contributors = "The Combat Reborn Team, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 220, NameID = 3780, Incomplete = true)]
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (NumCasts != 0)
+            return [];
+        _aoe[0] = new(circle, Module.PrimaryActor.Position, default, _activation);
+        return _aoe;
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+            ++NumCasts;
+    }
+}
+class Touchdown(BossModule module) : Components.GenericAOEs(module)
+{
+    private static readonly AOEShapeCircle circle = new(12f);
+    private AOEInstance[] _aoe = [];
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoe;
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        switch (spell.Action.ID)
+        {
+            case (uint)AID.CitadelBuster1:
+                _aoe = [new(circle, Arena.Center, default, WorldState.FutureTime(8.1f))];
+                break;
+            case (uint)AID.Touchdown:
+                _aoe = [];
+                break;
+        }
+    }
+}
+
+class SupernovaEnrage(BossModule module) : Components.CastHint(module, AID.SupernovaEnrage, "Kill Aether Collectors!", showCastTimeLeft: true);
+class CenterStack(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Icon62, AID.UnknownWeaponskill4, 8f, 5.6f)
+{
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == StackAction)
+        {
+            Stacks.Clear();
+            ++NumFinishedStacks;
+        }
+    }
+}
+class Adds(BossModule module) : Components.AddsMulti(module, [(uint)OID.AllaganDreadnaught, (uint)OID.AetherCollector, (uint)OID.ProtoBit]);
+
+class AetherCollectorTether(BossModule module) : BossComponent(module)
+{
+    private readonly List<(Actor source, ulong targetId)> _tethers = [];
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.Tether12)
+            _tethers.Add((source, tether.Target));
+    }
+
+    public override void OnUntethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.Tether12)
+        {
+            for (var i = _tethers.Count - 1; i >= 0; --i)
+            {
+                if (_tethers[i].source == source)
+                    _tethers.RemoveAt(i);
+            }
+        }
+    }
+
+    public override void Update()
+    {
+        for (var i = _tethers.Count - 1; i >= 0; --i)
+        {
+            var src = _tethers[i].source;
+            if (src.IsDead || src.IsDestroyed)
+                _tethers.RemoveAt(i);
+        }
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_tethers.Count > 0)
+            hints.Add("Kill tethered Aether Collectors!");
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        for (var i = 0; i < _tethers.Count; ++i)
+        {
+            var (src, targetId) = _tethers[i];
+            if (WorldState.Actors.Find(targetId) is Actor target)
+                Arena.AddLine(src.Position, target.Position, ArenaColor.Danger);
+        }
+    }
+}
+
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 220, NameID = 3780, Incomplete = true)]
 public class A33ProtoUltima(ModuleInit init) : BossModule(init, new(-350, -50), new ArenaBoundsCircle(30))
 {
+    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var count = hints.PotentialTargets.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            var e = hints.PotentialTargets[i];
+            e.Priority = e.Actor.OID switch
+            {
+                (uint)OID.AetherCollector => 3,
+                (uint)OID.AllaganDreadnaught or (uint)OID.ProtoBit => 2,
+                (uint)OID.Boss => 0,
+                _ => e.Priority
+            };
+        }
+    }
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
         Arena.Actor(PrimaryActor, ArenaColor.Enemy);
