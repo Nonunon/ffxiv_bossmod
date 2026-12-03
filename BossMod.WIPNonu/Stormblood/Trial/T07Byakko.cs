@@ -104,7 +104,10 @@ class T07ByakkoStates : StateMachineBuilder
             .ActivateOnEnter<ImperialGuard>()
             .ActivateOnEnter<FireAndLightning>()
             .ActivateOnEnter<DistantClap>()
-            .ActivateOnEnter<AratamaForce>();
+            .ActivateOnEnter<AratamaForce>()
+            .ActivateOnEnter<HundredfoldHavoc>()
+            .ActivateOnEnter<Bombogenesis>()
+            .ActivateOnEnter<WhiteHerald>();
     }
 }
 
@@ -121,9 +124,38 @@ class DistantClap(BossModule module) : Components.StandardAOEs(module, AID.Dista
 
 class HighestStakes(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Stackmarker, AID.HighestStakes2, 6f, 5f, 7, 7);
 
+// both as in stock Un1Byakko: a 6y puddle under each marked player, and a 15y flare on the Burn icon
+class Bombogenesis(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeCircle(6f), (uint)IconID.Spreadmarker, AID.Bombogenesis2, 8.1f, true);
+class WhiteHerald(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Burn, AID.WhiteHerald, 15f, 5.1f);
+
 class AratamaForce(BossModule module) : Components.Voidzone(module, 2f, (uint)OID.AratamaForce);
 
-// TODO: HundredfoldHavoc (BMR Exaflare) not ported
+// same exaflare as the Unreal (stock Un1Byakko): 4 explosions, 5y steps 1.1s apart
+class HundredfoldHavoc(BossModule module) : Components.Exaflare(module, 5f)
+{
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID == (uint)AID.HundredfoldHavocFirst)
+            Lines.Add(new() { Next = caster.Position, Advance = 5f * spell.Rotation.ToDirection(), NextExplosion = Module.CastFinishAt(spell), TimeToMove = 1.1f, ExplosionsLeft = 4, MaxShownExplosions = 2 });
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action.ID is (uint)AID.HundredfoldHavocFirst or (uint)AID.HundredfoldHavocRest)
+        {
+            ++NumCasts;
+            var index = Lines.FindIndex(item => item.Next.AlmostEqual(caster.Position, 1f));
+            if (index == -1)
+            {
+                ReportError($"Failed to find entry for {caster.InstanceID:X}");
+                return;
+            }
+            AdvanceLine(Lines[index], caster.Position);
+            if (Lines[index].ExplosionsLeft == 0)
+                Lines.RemoveAt(index);
+        }
+    }
+}
 
 [ModuleInfo(Contributors = "The Combat Reborn Team, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 290, NameID = 6221, Incomplete = true)]
 public class T07Byakko(ModuleInit init) : BossModule(init, default, new ArenaBoundsCircle(20f));
