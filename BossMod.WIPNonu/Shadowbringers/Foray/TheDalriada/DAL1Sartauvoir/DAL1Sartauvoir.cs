@@ -106,7 +106,7 @@ class ThermalGustAOE(BossModule module) : Components.StandardAOEs(module, AID.Th
 class GrandCrossflameAOE(BossModule module) : Components.StandardAOEs(module, AID.GrandCrossflameAOE, new AOEShapeCross(40f, 9f));
 // TODO: TimeEruption (BMR GroupedAOEs) not ported
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 778, NameID = 9384, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus, LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 778, NameID = 9384, Incomplete = true)]
 public class DAL1Sartauvoir(ModuleInit init) : BossModule(init, new(631f, 157f), new ArenaBoundsSquare(19f))
 {
     protected override void DrawEnemies(int pcSlot, Actor pc)

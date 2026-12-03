@@ -112,5 +112,5 @@ class BurningChains(BossModule module) : Components.Chains(module, (uint)TetherI
 
 class DeadIron(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeCone(50f, 15f.Degrees()), (uint)IconID.DeadIron, AID.DeadIronAOE, 4.6f);
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 760, NameID = 9834, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus, LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 760, NameID = 9834, Incomplete = true)]
 public class DRN1TrinitySeeker(ModuleInit init) : SimpleBossModule(init); // TODO: BMR arena and enemy drawing not ported

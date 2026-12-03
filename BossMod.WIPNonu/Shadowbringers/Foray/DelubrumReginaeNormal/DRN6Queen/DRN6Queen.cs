@@ -165,5 +165,5 @@ class OptimalPlaySword(BossModule module) : Components.StandardAOEs(module, AID.
 class OptimalPlayShield(BossModule module) : Components.StandardAOEs(module, AID.OptimalPlayShield, new AOEShapeDonut(5f, 60f));
 // TODO: Doom was a BMR CleansableDebuff; vbm has no such component
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 760, NameID = 9863, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus, LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 760, NameID = 9863, Incomplete = true)]
 public class DRN6Queen(ModuleInit init) : SimpleBossModule(init); // TODO: BMR arena and enemy drawing not ported

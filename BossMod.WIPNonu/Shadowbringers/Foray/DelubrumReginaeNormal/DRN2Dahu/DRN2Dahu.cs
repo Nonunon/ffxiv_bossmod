@@ -81,5 +81,5 @@ class HuntersClaw(BossModule module) : Components.StandardAOEs(module, AID.Hunte
 class RipperClaw(BossModule module) : Components.StandardAOEs(module, AID.RipperClaw, new AOEShapeCone(10f, 45f.Degrees()));
 class TailSwing(BossModule module) : Components.StandardAOEs(module, AID.TailSwing, 10f);
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 760, NameID = 9751, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus, LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 760, NameID = 9751, Incomplete = true)]
 public class DRN2Dahu(ModuleInit init) : SimpleBossModule(init); // TODO: BMR arena and enemy drawing not ported

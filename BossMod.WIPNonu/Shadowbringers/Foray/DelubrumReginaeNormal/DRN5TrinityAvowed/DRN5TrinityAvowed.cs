@@ -202,5 +202,5 @@ class DRN5TrinityAvowedStates : StateMachineBuilder
 class GleamingArrow(BossModule module) : Components.StandardAOEs(module, AID.GleamingArrow, new AOEShapeRect(60f, 5f));
 class GloryOfBozja(BossModule module) : Components.RaidwideCast(module, AID.GloryOfBozja);
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 760, NameID = 9853, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus, LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 760, NameID = 9853, Incomplete = true)]
 public class DRN5TrinityAvowed(ModuleInit init) : SimpleBossModule(init); // TODO: BMR arena and enemy drawing not ported

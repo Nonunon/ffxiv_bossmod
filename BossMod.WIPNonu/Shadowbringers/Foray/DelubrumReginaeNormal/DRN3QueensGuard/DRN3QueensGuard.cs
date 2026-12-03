@@ -103,5 +103,5 @@ class OptimalPlayShield(BossModule module) : Components.StandardAOEs(module, AID
 
 class PawnOff(BossModule module) : Components.StandardAOEs(module, AID.PawnOffReal, 20f);
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus, Nonu", PrimaryActorOID = (uint)OID.QueensKnight, GroupType = BossModuleInfo.GroupType.CFC, GroupID = 760, NameID = 9838, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus, LTS), Nonu", PrimaryActorOID = (uint)OID.QueensKnight, GroupType = BossModuleInfo.GroupType.CFC, GroupID = 760, NameID = 9838, Incomplete = true)]
 public class DRN3QueensGuard(ModuleInit init) : SimpleBossModule(init); // TODO: BMR arena and enemy drawing not ported

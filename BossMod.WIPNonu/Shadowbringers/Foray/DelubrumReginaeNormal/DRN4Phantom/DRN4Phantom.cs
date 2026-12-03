@@ -46,5 +46,5 @@ class CreepingMiasma(BossModule module) : Components.StandardAOEs(module, AID.Cr
 class MaledictionOfAgony(BossModule module) : Components.RaidwideCast(module, AID.MaledictionOfAgony);
 // TODO: SwirlingMiasma (BMR SimpleExaflare) not ported
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 760, NameID = 9755, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus, LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 760, NameID = 9755, Incomplete = true)]
 public class DRN4Phantom(ModuleInit init) : SimpleBossModule(init); // TODO: BMR arena and enemy drawing not ported
