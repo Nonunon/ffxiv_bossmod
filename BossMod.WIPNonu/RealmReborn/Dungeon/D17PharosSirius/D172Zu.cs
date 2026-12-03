@@ -41,6 +41,8 @@ public enum TetherID : uint
 class BreathWing(BossModule module) : Components.RaidwideCast(module, AID.BreathWing);
 class BreathWingPullet(BossModule module) : Components.RaidwideCast(module, AID.BreathWingPullet);
 class SonicStorm(BossModule module) : Components.StandardAOEs(module, AID.SonicStorm, 6);
+// auto-attack frontal, reached 13.8y and up to 37 degrees off his facing in the logs
+class FrontalCleave(BossModule module) : Components.Cleave(module, AID.FrontalCleave, new AOEShapeCone(12.6f, 45.Degrees()));
 class Hatchlings(BossModule module) : Components.AddsMulti(module, [(uint)OID.ZuCockerel, (uint)OID.ZuPullet], 1);
 
 // killing eggs enrages him, so the AI leaves them alone
@@ -62,6 +64,7 @@ class D172ZuStates : StateMachineBuilder
             .ActivateOnEnter<BreathWing>()
             .ActivateOnEnter<BreathWingPullet>()
             .ActivateOnEnter<SonicStorm>()
+            .ActivateOnEnter<FrontalCleave>()
             .ActivateOnEnter<Hatchlings>()
             .ActivateOnEnter<Eggs>();
     }
@@ -69,4 +72,4 @@ class D172ZuStates : StateMachineBuilder
 
 // mechanics ported from BossModReborn (wen), which also cuts the conduits and gates out of the 22y circle
 [ModuleInfo(Contributors = "wen, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 17, NameID = 2261, Incomplete = true)]
-public class D172Zu(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(22));
+public class D172Zu(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsCircle(20.5f));
