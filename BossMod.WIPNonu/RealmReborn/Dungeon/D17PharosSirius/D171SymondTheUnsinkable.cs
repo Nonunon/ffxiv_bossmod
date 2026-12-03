@@ -30,11 +30,36 @@ public enum SID : uint
 
 class CorruptingShot(BossModule module) : Components.StandardAOEs(module, AID.CorruptingShot, new AOEShapeRect(30.75f, 1.5f));
 class CorruptingSpit(BossModule module) : Components.StandardAOEs(module, AID.CorruptingSpit, 6);
-class CrystallineShower(BossModule module) : Components.StandardAOEs(module, AID.CrystallineShower, 9);
-class VoidZone1(BossModule module) : Components.Voidzone(module, 9, (uint)OID.VoidZone1);
-class VoidZone2(BossModule module) : Components.Voidzone(module, 12, (uint)OID.VoidZone2);
-class VoidZone3(BossModule module) : Components.Voidzone(module, 15, (uint)OID.VoidZone3);
-class GigaSlash(BossModule module) : Components.StandardAOEs(module, AID.GigaSlash, 20.75f);
+
+// the shower leaves a puddle that grows 9 -> 12 -> 15 over ~11s, every growth adds a crystal stack to anyone inside,
+// so the whole 15y is kept clear from the cast start until the last stage is gone (~25s)
+class CrystallineShower(BossModule module) : Components.GenericAOEs(module, AID.CrystallineShower)
+{
+    private readonly List<AOEInstance> _aoes = [];
+    private static readonly AOEShapeCircle _shape = new(15);
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoes;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.CrystallineShower)
+            _aoes.Add(new(_shape, spell.LocXZ, default, Module.CastFinishAt(spell)));
+    }
+
+    public override void OnActorDestroyed(Actor actor)
+    {
+        if ((OID)actor.OID == OID.VoidZone3)
+            _aoes.RemoveAll(a => a.Origin.InCircle(actor.Position, 3));
+    }
+
+    public override void Update()
+    {
+        _aoes.RemoveAll(a => WorldState.CurrentTime > a.Activation.AddSeconds(30)); // safety net if the puddle goes unseen
+    }
+}
+
+// knockback, about 15y in the logs (less against a wall)
+class GigaSlash(BossModule module) : Components.KnockbackFromCastTarget(module, AID.GigaSlash, 15, stopAtWall: true);
 class ZombieWarHound(BossModule module) : Components.Adds(module, (uint)OID.ZombieWarHound, 1);
 
 // at 3 crystal stacks the player explodes for 6y, so they take it away from the party
@@ -61,9 +86,6 @@ class D171SymondTheUnsinkableStates : StateMachineBuilder
             .ActivateOnEnter<CorruptingShot>()
             .ActivateOnEnter<CorruptingSpit>()
             .ActivateOnEnter<CrystallineShower>()
-            .ActivateOnEnter<VoidZone1>()
-            .ActivateOnEnter<VoidZone2>()
-            .ActivateOnEnter<VoidZone3>()
             .ActivateOnEnter<GigaSlash>()
             .ActivateOnEnter<ZombieWarHound>()
             .ActivateOnEnter<CorruptingBurst>();
