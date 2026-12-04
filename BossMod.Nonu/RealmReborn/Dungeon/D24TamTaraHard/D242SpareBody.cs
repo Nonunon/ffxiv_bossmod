@@ -143,7 +143,7 @@ class D242SpareBodyStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", PrimaryActorOID = (uint)OID.PaiyoReiyo, GroupType = BossModuleInfo.GroupType.CFC, GroupID = 24, NameID = 2855, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", PrimaryActorOID = (uint)OID.PaiyoReiyo, GroupType = BossModuleInfo.GroupType.CFC, GroupID = 24, NameID = 2855)]
 public class D242SpareBody(ModuleInit init) : BossModule(init, new(88f, -41.8f), new ArenaBoundsCircle(20)) // navmesh: a 20y round room, Paiyo Reiyo near the middle
 {
     protected override bool CheckPull() => Enemies(OID.Boss).Any(b => b.InCombat);

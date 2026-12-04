@@ -120,5 +120,5 @@ class D243AvereBravearmStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 24, NameID = 2860, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 24, NameID = 2860)]
 public class D243AvereBravearm(ModuleInit init) : BossModule(init, new(-50.9f, -12.2f), new ArenaBoundsCircle(20)); // navmesh: a 20y round room centred on Edda's runes

@@ -70,5 +70,5 @@ class D241LiavinneStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 24, NameID = 2852, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 24, NameID = 2852)]
 public class D241Liavinne(ModuleInit init) : BossModule(init, new(33.4f, 90.7f), new ArenaBoundsRect(19.7f, 19.7f, 38.7f.Degrees(), 27.9f)); // navmesh: a 39.4y square room turned 38.7 degrees
