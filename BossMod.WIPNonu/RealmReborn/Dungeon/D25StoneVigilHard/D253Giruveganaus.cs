@@ -36,4 +36,9 @@ class D253GiruveganausStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 25, NameID = 2774, Incomplete = true)]
-public class D253Giruveganaus(ModuleInit init) : BossModule(init, new(-126.8f, -52.3f), new ArenaBoundsCircle(21)); // TODO: arena from where players stood, not traced
+public class D253Giruveganaus(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
+{
+    private static readonly WPos ArenaCenter = new(-128f, -55.9f);
+    // vnavmesh floor (inflated 0.5y), cut at the east entrance
+    private static readonly ArenaBoundsCustom ArenaShape = new(29, new([new RelPolygonWithHoles([new(23.75f, -16.06f), new(23.75f, 16.11f), new(15.96f, 23.9f), new(-15.96f, 23.9f), new(-23.75f, 15.85f), new(-23.75f, 6.64f), new(-23.5f, -1.81f), new(-23.75f, -5.33f), new(-23.75f, -16.06f), new(-17.23f, -22.56f), new(-15.25f, -23.85f), new(15.96f, -23.85f)])]));
+}

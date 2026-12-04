@@ -49,4 +49,9 @@ class D251GorynichStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 25, NameID = 2778, Incomplete = true)]
-public class D251Gorynich(ModuleInit init) : BossModule(init, new(-52.5f, 9.1f), new ArenaBoundsCircle(20)); // TODO: arena from where players stood, they spread 35y north-south but only 18y east-west
+public class D251Gorynich(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
+{
+    private static readonly WPos ArenaCenter = new(-62.1f, 11.4f);
+    // vnavmesh floor (inflated 0.5y), cut where the east and south corridors leave the hall
+    private static readonly ArenaBoundsCustom ArenaShape = new(35, new([new RelPolygonWithHoles([new(18.16f, 3.6f), new(23.56f, 3.6f), new(25.1f, 5.14f), new(25.1f, 17.77f), new(24.85f, 17.8f), new(24.85f, 19.08f), new(23f, 20.66f), new(22.76f, 21.15f), new(20.59f, 23.32f), new(19.25f, 23.5f), new(8.87f, 23.5f), new(8.79f, 23.35f), new(6.71f, 23.35f), new(6.66f, 23.5f), new(-2.82f, 23.5f), new(-2.92f, 23.35f), new(-4.95f, 23.35f), new(-5.1f, 23.5f), new(-18.26f, 23.5f), new(-18.5f, 23.02f), new(-20.32f, 22.5f), new(-20.52f, 21.68f), new(-21.56f, 21.89f), new(-23.86f, 19.6f), new(-24.33f, 17.22f), new(-25.15f, 16.96f), new(-25.15f, 5.83f), new(-24.4f, 5.32f), new(-24.4f, 3.37f), new(-25.15f, 2.87f), new(-25.15f, -9.67f), new(-24.4f, -10.17f), new(-24.4f, -12.12f), new(-25.15f, -12.63f), new(-25.15f, -23.4f), new(-20.87f, -23.4f), new(18.1f, -23.4f)])]));
+}

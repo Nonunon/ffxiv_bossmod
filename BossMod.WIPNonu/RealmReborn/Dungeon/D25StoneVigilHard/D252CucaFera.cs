@@ -113,4 +113,9 @@ class D252CucaFeraStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 25, NameID = 2775, Incomplete = true)]
-public class D252CucaFera(ModuleInit init) : BossModule(init, new(0.4f, -248.1f), new ArenaBoundsCircle(24)); // TODO: arena from the cannon spots players held (about 16y out on both axes)
+public class D252CucaFera(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
+{
+    private static readonly WPos ArenaCenter = new(0.4f, -248.1f);
+    // vnavmesh floor (inflated 0.5y), cut at the south entrance; centre kept on the roll pivot
+    private static readonly ArenaBoundsCustom ArenaShape = new(31, new([new RelPolygonWithHoles([new(17.03f, -21.94f), new(19.4f, -22.42f), new(20.92f, -21.81f), new(21.86f, -20.55f), new(21.61f, -17.36f), new(23.35f, -15.88f), new(23.35f, 16.08f), new(21.6f, 17.58f), new(21.6f, 21.37f), new(19.71f, 22.63f), new(17.04f, 22.14f), new(15.58f, 23.85f), new(-16.63f, 23.85f), new(-18.09f, 22.14f), new(-20.79f, 22.63f), new(-22.67f, 21.07f), new(-22.41f, 17.81f), new(-24.4f, 16.08f), new(-24.4f, -15.88f), new(-22.44f, -17.59f), new(-22.93f, -20.29f), new(-21.37f, -22.17f), new(-18.11f, -21.91f), new(-16.38f, -23.9f), new(15.33f, -23.9f)])]));
+}
