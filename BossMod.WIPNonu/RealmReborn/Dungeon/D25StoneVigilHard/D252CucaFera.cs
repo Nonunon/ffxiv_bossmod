@@ -33,7 +33,32 @@ public enum AID : uint
     FallingSky = 2336, // Boss->self, no cast, range 50+R circle
 }
 
+public enum SID : uint
+{
+    Stun = 149, // Bertha->Boss, Spindly Finger
+    InvincibilityRoll = 325, // Boss, while Whipstream rolls
+    Vertigo = 506, // Boss, 6s after a roll
+    InvincibilityDiamondback = 529, // Boss, 6s after Diamondback
+}
+
 class HardStomp(BossModule module) : Components.RaidwideCast(module, AID.HardStomp);
+
+// Players fight from the four cannons (Bertha): Iron Kiss for damage, Spindly Finger to stun (wiki). Shots fired while she has
+// either Invincibility come back as Cannonball Ricochet on that cannon (every ricochet in the 2026-12-03 shared AST log fell in
+// one); a Spindly Finger stun cut a Hard Stomp short. The AI doesn't work the cannons, so these are only text hints.
+class CannonHints(BossModule module) : BossComponent(module)
+{
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        var boss = Module.PrimaryActor;
+        if (boss.CastInfo?.IsSpell(AID.HardStomp) == true)
+            hints.Add("Stun Hard Stomp with Spindly Finger!");
+        else if (boss.FindStatus(SID.InvincibilityDiamondback) != null || boss.FindStatus(SID.InvincibilityRoll) != null)
+            hints.Add("Hold cannon fire: shots are reflected");
+        else if (boss.FindStatus(SID.Vertigo) != null)
+            hints.Add("Vertigo: fire away");
+    }
+}
 class ElectricVelitation(BossModule module) : Components.StandardAOEs(module, AID.ElectricVelitation, 5);
 class TailChase(BossModule module) : Components.StandardAOEs(module, AID.TailChase, 4);
 
@@ -82,7 +107,8 @@ class D252CucaFeraStates : StateMachineBuilder
             .ActivateOnEnter<HardStomp>()
             .ActivateOnEnter<ElectricVelitation>()
             .ActivateOnEnter<TailChase>()
-            .ActivateOnEnter<Whipstream>();
+            .ActivateOnEnter<Whipstream>()
+            .ActivateOnEnter<CannonHints>();
     }
 }
 
