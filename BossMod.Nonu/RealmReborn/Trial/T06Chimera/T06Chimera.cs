@@ -22,7 +22,7 @@ public enum AID : uint
     TheScorpionsSting = 1282, // Boss->self, 2.0s cast, range 6+R 90-degree cone, behind him, poison
     StaticCharge = 1283, // Boss->self, no cast, single-target, next dragon's breath is instant
     GelidCharge = 1284, // Boss->self, no cast, single-target, next ram's breath is instant
-    TheRamsVoiceCharged = 1285, // Boss->self, 2.5s cast, sheet says range 50+R circle, every hit so far within 9.8
+    TheRamsVoiceCharged = 1285, // Boss->self, 2.5s cast, range 50+R circle, raidwide, frostbite
     TheRamsBreathInstant = 1336, // Boss->self, no cast, range 6+R 120-degree cone, 6-15s after a gelid charge
     TheDragonsBreathInstant = 1337, // Boss->self, no cast, range 6+R 120-degree cone, 10-13s after a static charge
     TheDragonsVoiceCharged = 1338, // Boss->self, 2.0s cast, range 7-30 donut, the quick one
@@ -36,7 +36,7 @@ public enum SID : uint
     Heavy = 14,
     Paralysis = 17,
     Poison = 18,
-    Frostbite = 285,
+    Frostbite = 268,
     Static = 326, // Boss->Boss, extra=0x0, after static charge, replaced by gelid
     Gelid = 327, // Boss->Boss, extra=0x0, after gelid charge, replaced by static
 }
@@ -59,7 +59,8 @@ static class Breaths
 class TheRamsBreath(BossModule module) : Components.StandardAOEs(module, AID.TheRamsBreath, Breaths.Cast);
 class TheDragonsBreath(BossModule module) : Components.StandardAOEs(module, AID.TheDragonsBreath, Breaths.Cast);
 class TheScorpionsSting(BossModule module) : Components.StandardAOEs(module, AID.TheScorpionsSting, new AOEShapeCone(9.7f, 45.Degrees())); // the cast already points behind him
-class TheRamsVoice(BossModule module) : Components.GroupedAOEs(module, [AID.TheRamsVoice, AID.TheRamsVoiceCharged], new AOEShapeCircle(9.7f)); // TODO: confirm the charged one isn't bigger
+class TheRamsVoice(BossModule module) : Components.StandardAOEs(module, AID.TheRamsVoice, new AOEShapeCircle(9.7f));
+class TheRamsVoiceCharged(BossModule module) : Components.RaidwideCast(module, AID.TheRamsVoiceCharged); // hit everyone at 9.2-11.7y, where the plain one missed at 10
 class TheDragonsVoice(BossModule module) : Components.GroupedAOEs(module, [AID.TheDragonsVoice, AID.TheDragonsVoiceCharged], new AOEShapeDonut(7, 30));
 class TheRamsKeeper(BossModule module) : Components.GroupedAOEs(module, [AID.TheRamsKeeper, AID.TheRamsKeeperCharged], new AOEShapeCircle(6));
 class IcePatch(BossModule module) : Components.Voidzone(module, 6, (uint)OID.IcePatch); // TODO: patch size not measured, drawn as the keeper's 6y
@@ -161,6 +162,7 @@ class T06ChimeraStates : StateMachineBuilder
             .ActivateOnEnter<TheDragonsBreath>()
             .ActivateOnEnter<TheScorpionsSting>()
             .ActivateOnEnter<TheRamsVoice>()
+            .ActivateOnEnter<TheRamsVoiceCharged>()
             .ActivateOnEnter<TheDragonsVoice>()
             .ActivateOnEnter<TheRamsKeeper>()
             .ActivateOnEnter<IcePatch>()
