@@ -78,4 +78,4 @@ class D311AnchagStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 29, NameID = 3272, Incomplete = true)]
-public class D311Anchag(ModuleInit init) : BossModule(init, new(-125f, 0f), new ArenaBoundsSquare(20)); // TODO: trace from navmesh (cache is old format); centred on the 4 statues, players stood out to 18y on both axes (BMR log)
+public class D311Anchag(ModuleInit init) : BossModule(init, new(-125f, 0.12f), new ArenaBoundsRect(21f, 19.88f)); // vnavmesh floor (inflated 0.5y): a plain 42x39.75 room, doors north and south

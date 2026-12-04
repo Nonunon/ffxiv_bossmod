@@ -86,4 +86,9 @@ class D313FerdiadStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 29, NameID = 3280, Incomplete = true)]
-public class D313Ferdiad(ModuleInit init) : BossModule(init, new(198.8f, 231.9f), new ArenaBoundsCircle(19)); // TODO: arena from where players stood, not traced
+public class D313Ferdiad(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
+{
+    private static readonly WPos ArenaCenter = new(200f, 229.2f);
+    // vnavmesh floor (inflated 0.5y), cut where the north corridor widens
+    private static readonly ArenaBoundsCustom ArenaShape = new(22, new([new RelPolygonWithHoles([new(4.87f, -20.8f), new(5.22f, -18.03f), new(7.14f, -17.18f), new(10.2f, -16.42f), new(12.3f, -15.1f), new(14.62f, -13.04f), new(17.44f, -9.2f), new(19.49f, -4.32f), new(20.01f, 3.37f), new(17.45f, 10.78f), new(14.62f, 14.64f), new(12.28f, 16.72f), new(5.13f, 20.29f), new(-2.57f, 20.81f), new(-9.99f, 18.25f), new(-14.62f, 14.64f), new(-18.46f, 8.76f), new(-20f, 3.35f), new(-19.49f, -4.32f), new(-17.44f, -9.2f), new(-14.62f, -13.04f), new(-12.28f, -15.12f), new(-8.51f, -16.88f), new(-7.21f, -17.66f), new(-6f, -18.05f), new(-6f, -20.3f), new(-5.8f, -20.8f)])]));
+}
