@@ -15,7 +15,7 @@ public enum AID : uint
     AutoAttack1 = 872, // RanchWamoura->player, no cast, single-target
     ScaleFlakes = 1896, // RanchWamoura->self, no cast, range 10+R cone, on death: Scale Flakes on whoever it hits
     PoisonDust = 1898, // RanchWamoura->self, 2.2s cast, range 10+R 120-degree cone
-    Swoop = 1899, // Boss->self, no cast, range 6+R circle, when he comes down onto someone with Scale Flakes
+    Swoop = 1899, // Boss->self, no cast, range 6+R circle, when he comes down onto someone with Scale Flakes while hovering
     Stormwind = 1900, // Boss->players, no cast, range 12+R cone, at his target
     Climb = 1901, // Boss->self, no cast, single-target, flies off (Hover, Regen) once nobody has Scale Flakes
     EerieSoundwave = 1902, // Boss->self, 3.2s cast, range 50+R circle
@@ -169,6 +169,33 @@ class PlaguePollen(BossModule module) : Components.GenericAOEs(module)
     public override void OnActorDestroyed(Actor actor) => _puddles.Remove(actor);
 }
 
+// While he hovers, the first Scale Flakes brings him down on the flaked player 0.4-2.8s later (usually 1-2.6s, 13 swoops over
+// 6 logs), hitting everyone within 10y; bystanders were hit in 4 of them. So the flakes make a spread on whoever caught them.
+class Swoop(BossModule module) : Components.UniformStackSpread(module, 0, 10, alwaysShowSpreads: true)
+{
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.ScaleFlakes:
+                if (!Module.PrimaryActor.IsTargetable || Module.PrimaryActor.FindStatus(SID.Hover) != null)
+                    foreach (var t in spell.Targets)
+                        if (Raid.FindSlot(t.ID) >= 0 && WorldState.Actors.Find(t.ID) is { } target && !Spreads.Any(s => s.Target == target))
+                            AddSpread(target, WorldState.FutureTime(1.5f));
+                break;
+            case AID.Swoop:
+                Spreads.Clear();
+                break;
+        }
+    }
+
+    public override void Update()
+    {
+        Spreads.RemoveAll(s => WorldState.CurrentTime > s.Activation.AddSeconds(3));
+        base.Update();
+    }
+}
+
 class RanchWamoura(BossModule module) : Components.Adds(module, (uint)OID.RanchWamoura, 1);
 
 class D202AriochStates : StateMachineBuilder
@@ -178,6 +205,7 @@ class D202AriochStates : StateMachineBuilder
         TrivialPhase()
             .ActivateOnEnter<RanchWamoura>()
             .ActivateOnEnter<ScaleFlakes>()
+            .ActivateOnEnter<Swoop>()
             .ActivateOnEnter<PoisonDust>()
             .ActivateOnEnter<EerieSoundwave>()
             .ActivateOnEnter<PlagueSwipe>()
