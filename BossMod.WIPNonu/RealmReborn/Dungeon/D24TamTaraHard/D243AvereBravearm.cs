@@ -15,7 +15,7 @@ public enum AID : uint
     AutoAttack = 872, // Boss->player, no cast, single-target
     RedWedding = 2402, // EddaPureheart->self, no cast, range 50+R circle
     GroomArrives = 2646, // GroomToBe->EddaPureheart, no cast, a groom reached her (about 4.4y out) and lit a rune
-    EyesForYou = 2403, // Boss->self, no cast, range 6+R ?-degree cone
+    EyesForYou = 2403, // Boss->self, no cast, range 6+R cone, at his target
     HeadOverHeels = 2404, // Boss->player, no cast, single-target
     Desolation = 2406, // BestGargoyle->self, 2.5s cast, range 55+R width 6 rect
     TerrorEye = 2407, // BestVodoriga->location, 2.5s cast, range 6 circle
@@ -60,12 +60,50 @@ class RedWedding(BossModule module) : Components.RaidwideInstant(module, AID.Red
 
 class GroomToBeAdds(BossModule module) : Components.Adds(module, (uint)OID.GroomToBe, 1);
 
+// no cast, at his target: hit the Monk 45 degrees off and the Machinist 20 off at 3.6y, missed from 94 (2026-12-03 run, 1560 on
+// the Machinist). Swings 10-21s apart, so it's shown from 8s after each swing until the next, not all the time.
+class EyesForYou(BossModule module) : Components.Cleave(module, AID.EyesForYou, new AOEShapeCone(7.8f, 60.Degrees()))
+{
+    private DateTime _last;
+
+    private bool Soon => WorldState.CurrentTime >= _last.AddSeconds(8);
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if (spell.Action == WatchedAction)
+        {
+            _last = WorldState.CurrentTime;
+            NextExpected = _last.AddSeconds(10);
+        }
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Soon)
+            base.AddHints(slot, actor, hints);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Soon)
+            base.AddAIHints(slot, actor, assignment, hints);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Soon)
+            base.DrawArenaForeground(pcSlot, pc);
+    }
+}
+
 class D243AvereBravearmStates : StateMachineBuilder
 {
     public D243AvereBravearmStates(BossModule module) : base(module)
     {
         TrivialPhase()
             .ActivateOnEnter<GroomToBeAdds>()
+            .ActivateOnEnter<EyesForYou>()
             .ActivateOnEnter<EddaCircle>()
             .ActivateOnEnter<RedWedding>()
             .ActivateOnEnter<Desolation>()
