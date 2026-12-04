@@ -73,14 +73,19 @@ class CannonHints(BossModule module) : BossComponent(module)
     }
 }
 
-// The AI mans the nearest free cannon (interact with its Bertha seat), then fires Iron Kiss at the boss, holding while she
-// reflects. A seated player sits about 2.6y behind the seat with it targeted; nothing else in the replay shows the seat, so a
-// player counts as seated once their corner's gun has fired with them standing where they are now, or while they target a seat
-// within 4y. Hard Stomp comes as often as every 9s and Spindly Finger has a 30s recast, so one stunner per cast: the seated
-// player whose last Spindly Finger is oldest, with anyone ready joining in 2s into the cast if she isn't stunned yet.
+// The AI mans the nearest free cannon (interact with its Bertha seat), then fires Iron Kiss at adds (see BestAddShot) or the
+// boss, holding off her while she reflects. A seated player sits 2.0-3.2y behind the seat with it targeted; nothing else in
+// the replay shows the seat, so a player counts as seated once their corner's gun has fired with them standing where they are
+// now, or while they target a seat from that ring. Hard Stomp comes as often as every 9s and Spindly Finger has a 30s recast,
+// so one stunner per cast: the seated player whose last Spindly Finger is oldest, with anyone ready joining in 2s into the
+// cast if she isn't stunned yet. Falling Sky (2336, no cast) at the pull throws everyone out of the seats.
 class Cannons(BossModule module) : BossComponent(module)
 {
-    private const float SeatReach = 4; // seated players sat 2.0-3.2y from their seat in two runs
+    private const float SeatMin = 1.9f, SeatMax = 3.3f; // seated players sat 2.0-3.2y from their seat in two runs
+    private const float SeatReach = 4; // anyone this close to a seat is taken to be using it
+    private const float ShotRadius = 5;
+    private const float MinShot = 15; // TODO: real minimum unknown (wiki: too close can't be hit); humans never fired under 14.5y
+    private const float MaxShot = 40;
     private const float SpindlyRecast = 30;
     private readonly Dictionary<ulong, WPos> _firedFrom = [];
     private readonly Dictionary<ulong, DateTime> _lastSpindly = [];
@@ -114,7 +119,8 @@ class Cannons(BossModule module) : BossComponent(module)
     {
         if (_firedFrom.TryGetValue(p.InstanceID, out var spot) && p.Position.InCircle(spot, 0.75f))
             return true;
-        return WorldState.Actors.Find(p.TargetID) is var t && t != null && t.OID == (uint)OID.Seat && p.Position.InCircle(t.Position, SeatReach);
+        return WorldState.Actors.Find(p.TargetID) is var t && t != null && t.OID == (uint)OID.Seat
+            && p.Position.InCircle(t.Position, SeatMax) && !p.Position.InCircle(t.Position, SeatMin);
     }
 
     // Diamondback's Invincibility lands 0.8s after its cast ends, so a shot fired then is still reflected (+27.7 and +112.6 in Nonu's
@@ -139,6 +145,7 @@ class Cannons(BossModule module) : BossComponent(module)
         }
 
         var target = boss.PosRot.XYZ();
+        var reflecting = Reflecting(boss);
         if (boss.CastInfo?.IsSpell(AID.HardStomp) == true && boss.FindStatus(SID.Stun) == null)
         {
             var ready = Players.Where(p => Seated(p) && SpindlyReady(p)).ToList();
@@ -147,8 +154,36 @@ class Cannons(BossModule module) : BossComponent(module)
             if (SpindlyReady(actor) && (stunner == actor || late))
                 hints.ActionsToExecute.Push(SpindlyFinger, boss, ActionQueue.Priority.High, targetPos: target);
         }
-        if (!Reflecting(boss))
+        if (BestAddShot(actor.Position, boss, reflecting) is { } add)
+            hints.ActionsToExecute.Push(IronKiss, add, ActionQueue.Priority.Medium, targetPos: add.PosRot.XYZ());
+        else if (!reflecting)
             hints.ActionsToExecute.Push(IronKiss, boss, ActionQueue.Priority.Medium, targetPos: target);
+    }
+
+    // Adds come in waves (8 Sordes ~+44, then 4 Paleoaevis and 8 Sordes ~+82, more Paleoaevis later): Sordes go for the knights,
+    // Paleoaevis for the seated players. Iron Kiss (2712 in 5y; a Sordes has 5022) goes on the add whose circle catches the most
+    // adds, the boss counting half when she isn't reflecting (a circle on her while she is would bounce back). Only adds between
+    // MinShot and MaxShot from the shooter count; with none, the shot goes on the boss.
+    private Actor? BestAddShot(WPos from, Actor boss, bool reflecting)
+    {
+        var adds = Module.Enemies(OID.Sordes).Concat(Module.Enemies(OID.Paleoaevis)).Where(a => !a.IsDead && a.IsTargetable).ToList();
+        Actor? best = null;
+        var bestScore = 0f;
+        foreach (var a in adds)
+        {
+            if (!a.Position.InCircle(from, MaxShot) || a.Position.InCircle(from, MinShot))
+                continue;
+            var onBoss = a.Position.InCircle(boss.Position, ShotRadius + boss.HitboxRadius);
+            if (onBoss && reflecting)
+                continue;
+            var score = adds.Count(o => o.Position.InCircle(a.Position, ShotRadius + o.HitboxRadius)) + (onBoss ? 0.5f : 0) - a.HPRatio * 0.1f;
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = a;
+            }
+        }
+        return best;
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
