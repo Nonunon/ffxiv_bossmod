@@ -51,10 +51,19 @@ class RedWedding(BossModule module) : Components.RaidwideInstant(module, AID.Red
             ++_runes;
     }
 
+    // Edda channels back to back, so this is only shown (and only fed to the AI as incoming damage) for the last 8s
+    private bool Soon => Activation != default && Activation < WorldState.FutureTime(8);
+
     public override void AddGlobalHints(GlobalHints hints)
     {
-        if (Activation != default)
-            hints.Add(_runes > 0 ? $"Red Wedding, {_runes} rune(s) lit" : "Red Wedding");
+        if (Soon)
+            hints.Add($"Red Wedding in {(Activation - WorldState.CurrentTime).TotalSeconds:f0}s" + (_runes > 0 ? $", {_runes} rune(s) lit" : ""));
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Soon)
+            base.AddAIHints(slot, actor, assignment, hints);
     }
 }
 
