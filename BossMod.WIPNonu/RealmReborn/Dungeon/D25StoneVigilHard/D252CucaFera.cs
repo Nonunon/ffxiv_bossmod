@@ -9,7 +9,8 @@ public enum OID : uint
     HouseDurendaireKnight1 = 0xBBC, // R0.500, x2
     HouseDurendaireKnight2 = 0xBBD, // R0.500, x2
     HouseDurendaireKnight3 = 0xBBE, // R0.500, x2
-    Bertha = 0xC1B, // R0.500, x16
+    Bertha = 0xC1B, // R0.500, x16, the guns that fire
+    Seat = 0xBB4, // R0.500, x4, 'Bertha' in each corner, interact to man that cannon
     CucaFera = 0xD25, // R0.500, x20
 }
 
@@ -33,6 +34,13 @@ public enum AID : uint
     FallingSky = 2336, // Boss->self, no cast, range 50+R circle
 }
 
+// the cannon's own actions, on the player's bar while seated (ground-targeted, 5y)
+public enum PlayerAID : uint
+{
+    IronKiss = 2237, // 1.0s cast, 2712 damage to everything in the circle
+    SpindlyFinger = 2238, // 1.0s cast, 452 damage and Stun, 30s recast (wiki)
+}
+
 public enum SID : uint
 {
     Stun = 149, // Bertha->Boss, Spindly Finger
@@ -43,9 +51,10 @@ public enum SID : uint
 
 class HardStomp(BossModule module) : Components.RaidwideCast(module, AID.HardStomp);
 
-// Players fight from the four cannons (Bertha): Iron Kiss for damage, Spindly Finger to stun (wiki). Shots fired while she has
-// either Invincibility come back as Cannonball Ricochet on that cannon (every ricochet in the 2026-12-03 shared AST log fell in
-// one); a Spindly Finger stun cut a Hard Stomp short. The AI doesn't work the cannons, so these are only text hints.
+// Players fight from the four cannons. Iron Kiss for damage, Spindly Finger to stun. Shots fired while the boss has either
+// Invincibility come back as Cannonball Ricochet on that cannon (every ricochet in the 2026-12-03 shared AST log fell in one).
+// Hard Stomp is a raidwide that a Spindly Finger stun cuts short (all 9 casts in Nonu's 12-04 kill). If the four House
+// Durendaire Knights die, the stomps get through and wipe (Nonu's 12-04 wipe: knights died at +196..+261, stomp at +258).
 class CannonHints(BossModule module) : BossComponent(module)
 {
     public override void AddGlobalHints(GlobalHints hints)
@@ -57,6 +66,90 @@ class CannonHints(BossModule module) : BossComponent(module)
             hints.Add("Hold cannon fire: shots are reflected");
         else if (boss.FindStatus(SID.Vertigo) != null)
             hints.Add("Vertigo: fire away");
+        var knights = Module.Enemies(OID.HouseDurendaireKnight).Concat(Module.Enemies(OID.HouseDurendaireKnight1))
+            .Concat(Module.Enemies(OID.HouseDurendaireKnight2)).Concat(Module.Enemies(OID.HouseDurendaireKnight3)).Count(k => !k.IsDead);
+        if (knights < 4)
+            hints.Add($"Knights alive: {knights}/4, if they all fall Hard Stomp wipes");
+    }
+}
+
+// The AI mans the nearest free cannon (interact with its Bertha seat), then fires Iron Kiss at the boss, holding while she
+// reflects. A seated player sits about 2.6y behind the seat with it targeted; nothing else in the replay shows the seat, so a
+// player counts as seated once their corner's gun has fired with them standing where they are now, or while they target a seat
+// within 3.2y. Hard Stomp comes as often as every 9s and Spindly Finger has a 30s recast, so one stunner per cast: the seated
+// player whose last Spindly Finger is oldest, with anyone ready joining in 2s into the cast if she isn't stunned yet.
+class Cannons(BossModule module) : BossComponent(module)
+{
+    private const float SeatReach = 3.2f;
+    private const float SpindlyRecast = 30;
+    private readonly Dictionary<ulong, WPos> _firedFrom = [];
+    private readonly Dictionary<ulong, DateTime> _lastSpindly = [];
+    // the seats and knights sit in the party's ally slots, so only real players count here
+    private IEnumerable<Actor> Players => Raid.WithoutSlot(excludeNPCs: true);
+
+    // TODO: these belong in Roleplay's definitions; registered here so the pack can drive them on a stock core
+    private static readonly ActionID IronKiss = Register(PlayerAID.IronKiss);
+    private static readonly ActionID SpindlyFinger = Register(PlayerAID.SpindlyFinger);
+    private static ActionID Register(PlayerAID aid)
+    {
+        var id = ActionID.MakeSpell(aid);
+        if (ActionDefinitions.Instance[id] == null)
+            ActionDefinitions.Instance.RegisterSpell(id);
+        return id;
+    }
+
+    // modules never see players' own casts, but each shot makes that corner's gun fire 2307/2308; the shooter sits next to it
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (caster.OID != (uint)OID.Bertha || (AID)spell.Action.ID is not (AID.IronKiss or AID.SpindlyFinger))
+            return;
+        if (Players.Where(p => p.Position.InCircle(caster.Position, SeatReach + 1)).MinBy(p => (p.Position - caster.Position).LengthSq()) is not { } shooter)
+            return;
+        _firedFrom[shooter.InstanceID] = shooter.Position;
+        if ((AID)spell.Action.ID == AID.SpindlyFinger)
+            _lastSpindly[shooter.InstanceID] = WorldState.CurrentTime;
+    }
+
+    private bool Seated(Actor p)
+    {
+        if (_firedFrom.TryGetValue(p.InstanceID, out var spot) && p.Position.InCircle(spot, 0.75f))
+            return true;
+        return WorldState.Actors.Find(p.TargetID) is var t && t != null && t.OID == (uint)OID.Seat && p.Position.InCircle(t.Position, SeatReach);
+    }
+
+    private bool SpindlyReady(Actor p) => !_lastSpindly.TryGetValue(p.InstanceID, out var t) || (WorldState.CurrentTime - t).TotalSeconds > SpindlyRecast;
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var boss = Module.PrimaryActor;
+        if (boss.IsDead)
+            return;
+
+        if (!Seated(actor))
+        {
+            var taken = Players.Where(p => p != actor && Seated(p)).Select(p => WorldState.Actors.Find(p.TargetID)).ToList();
+            hints.InteractWithTarget = Module.Enemies(OID.Seat).Where(s => !taken.Contains(s) && !Players.Any(p => p != actor && p.Position.InCircle(s.Position, SeatReach)))
+                .MinBy(s => (s.Position - actor.Position).LengthSq());
+            return;
+        }
+
+        var target = boss.PosRot.XYZ();
+        if (boss.CastInfo?.IsSpell(AID.HardStomp) == true && boss.FindStatus(SID.Stun) == null)
+        {
+            var ready = Players.Where(p => Seated(p) && SpindlyReady(p)).ToList();
+            var stunner = ready.MinBy(p => _lastSpindly.GetValueOrDefault(p.InstanceID));
+            var late = boss.CastInfo.ElapsedTime > 2;
+            if (SpindlyReady(actor) && (stunner == actor || late))
+                hints.ActionsToExecute.Push(SpindlyFinger, boss, ActionQueue.Priority.High, targetPos: target);
+        }
+        if (boss.FindStatus(SID.InvincibilityDiamondback) == null && boss.FindStatus(SID.InvincibilityRoll) == null)
+            hints.ActionsToExecute.Push(IronKiss, boss, ActionQueue.Priority.Medium, targetPos: target);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        foreach (var s in Module.Enemies(OID.Seat))
+            Arena.Actor(s, Players.Any(p => Seated(p) && p.TargetID == s.InstanceID) ? ArenaColor.Object : ArenaColor.Safe, true);
     }
 }
 class ElectricVelitation(BossModule module) : Components.StandardAOEs(module, AID.ElectricVelitation, 5);
@@ -108,7 +201,8 @@ class D252CucaFeraStates : StateMachineBuilder
             .ActivateOnEnter<ElectricVelitation>()
             .ActivateOnEnter<TailChase>()
             .ActivateOnEnter<Whipstream>()
-            .ActivateOnEnter<CannonHints>();
+            .ActivateOnEnter<CannonHints>()
+            .ActivateOnEnter<Cannons>();
     }
 }
 
