@@ -27,20 +27,53 @@ class Cloudcover(BossModule module) : Components.StandardAOEs(module, AID.Cloudc
 // the spot keeps bleeding (Bleeding 320, seen out to 5.2y) for about 25s
 class CloudcoverPuddle(BossModule module) : Components.Voidzone(module, 6, OID.CloudcoverPuddle);
 
-// Nameless Spirits and Souls drift from portals toward Paiyo Reiyo in the middle; a player touching one (0.3-2y in both logs)
-// sets it off early (Spirit Burst 6y, Soul Burst 12y), so the party runs through them before they reach him (wiki). Anyone takes
-// a Spirit; Souls hit harder, so tanks take those while one is alive (Nonu). One Soul reached the boss in the July BMR log (Soul Charge)
+// Nameless Spirits and Souls drift from portals toward Paiyo Reiyo in the middle; a player touching one sets it off early
+// (Spirit Burst 6y, Soul Burst 12y), so the party runs through them before they reach him (wiki). Nothing set one off from
+// further than 2.0y (Spirit) or 2.5y (Soul), from the side as well as ahead (2026-12-03 run), so the soak spot is a small circle
+// 1y ahead of it on its way to Paiyo: the AI meets it rather than stopping on the edge beside it.
+// A Soul sits at its portal ~5.5s, then drifts. Caught within ~7.7s of spawning (0-2.4y out) it died; caught 9s or more after
+// (3.8y+ out) it still flew into Spare Body (Soul Charge, Damage Up 443), and two of those killed Paiyo, which wipes the party
+// (Black Nebula), 5 of 5 across our runs and the July BMR log. So each Soul goes to the nearest player at once, whatever their role.
+// Soul Burst hit others out to 11.8y for 1100-1970, so whoever isn't taking a Soul keeps 12.5y clear of it.
 class CatchSpirits(BossModule module) : Components.GenericTowers(module)
 {
+    private readonly List<(Actor Soul, int Slot)> _souls = [];
+
+    private WPos Ahead(Actor a, float dist)
+    {
+        var dir = Module.PrimaryActor.Position - a.Position;
+        return dir.LengthSq() > dist * dist ? a.Position + dist * dir.Normalized() : a.Position;
+    }
+
     public override void Update()
     {
         Towers.Clear();
-        var tanks = Raid.WithSlot().WhereActor(a => a.Role == Role.Tank).Mask();
-        var soulTakers = tanks.Any() ? ~tanks : default;
         foreach (var s in Module.Enemies(OID.NamelessSpirit).Where(a => !a.IsDead))
-            Towers.Add(new(s.Position, 2));
+            Towers.Add(new(Ahead(s, 1), 1.2f));
+        BitMask taken = default;
+        _souls.Clear();
         foreach (var s in Module.Enemies(OID.NamelessSoul).Where(a => !a.IsDead))
-            Towers.Add(new(s.Position, 3, forbiddenSoakers: soulTakers));
+        {
+            var (slot, _) = Raid.WithSlot().ExcludedFromMask(taken).Where(p => !p.Item2.IsDead).MinBy(p => (p.Item2.Position - s.Position).LengthSq());
+            var forbidden = ~BitMask.Build(slot);
+            taken.Set(slot);
+            _souls.Add((s, slot));
+            Towers.Add(new(Ahead(s, 1), 1.5f, forbiddenSoakers: forbidden));
+        }
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (!_souls.Any(s => s.Slot == slot))
+            foreach (var (soul, _) in _souls)
+                hints.AddForbiddenZone(new AOEShapeCircle(12.5f), soul.Position);
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (Module.Enemies(OID.NamelessSoul).Any(a => !a.IsDead))
+            hints.Add("Catch the Souls at their portals now, anyone!");
     }
 }
 
@@ -54,11 +87,15 @@ class PaiyoReiyo(BossModule module) : BossComponent(module)
     }
 }
 
+// the module runs on Paiyo Reiyo, who appears ~22s before Spare Body, so the arena is up before the pull; the fight is over
+// when either of them dies
 class D242SpareBodyStates : StateMachineBuilder
 {
     public D242SpareBodyStates(BossModule module) : base(module)
     {
-        TrivialPhase()
+        var phase = SimplePhase(0, id => SimpleState(id, 10000, "Enrage"), "Spare Body or Paiyo death");
+        phase.Raw.Update = () => module.PrimaryActor.IsDeadOrDestroyed || module.Enemies(OID.Boss).Any(b => b.IsDeadOrDestroyed || b.HPMP.CurHP == 0);
+        phase
             .ActivateOnEnter<Cloudcover>()
             .ActivateOnEnter<CloudcoverPuddle>()
             .ActivateOnEnter<CatchSpirits>()
@@ -66,5 +103,14 @@ class D242SpareBodyStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 24, NameID = 2855, Incomplete = true)]
-public class D242SpareBody(ModuleInit init) : BossModule(init, new(88f, -41.8f), new ArenaBoundsCircle(20)); // navmesh: a 20y round room, Paiyo Reiyo near the middle
+[ModuleInfo(Contributors = "Nonu", PrimaryActorOID = (uint)OID.PaiyoReiyo, GroupType = BossModuleInfo.GroupType.CFC, GroupID = 24, NameID = 2855, Incomplete = true)]
+public class D242SpareBody(ModuleInit init) : BossModule(init, new(88f, -41.8f), new ArenaBoundsCircle(20)) // navmesh: a 20y round room, Paiyo Reiyo near the middle
+{
+    protected override bool CheckPull() => Enemies(OID.Boss).Any(b => b.InCombat);
+
+    protected override void DrawEnemies(int pcSlot, Actor pc)
+    {
+        Arena.Actors(Enemies(OID.Boss), ArenaColor.Enemy);
+        Arena.Actor(PrimaryActor, ArenaColor.Object, true);
+    }
+}
