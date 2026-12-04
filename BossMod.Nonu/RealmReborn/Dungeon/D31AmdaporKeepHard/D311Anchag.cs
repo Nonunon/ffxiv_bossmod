@@ -156,5 +156,5 @@ class D311AnchagStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 29, NameID = 3272, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 29, NameID = 3272)]
 public class D311Anchag(ModuleInit init) : BossModule(init, new(-124f, 0f), new ArenaBoundsSquare(20)); // walls at x -144/-104 and z +-20 (Nonu's unsynced walk reached 19.5 on every side; the navmesh's extra 2y on the west isn't walkable)

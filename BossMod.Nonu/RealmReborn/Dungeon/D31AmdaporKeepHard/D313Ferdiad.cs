@@ -132,5 +132,5 @@ class D313FerdiadStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 29, NameID = 3280, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 29, NameID = 3280)]
 public class D313Ferdiad(ModuleInit init) : BossModule(init, new(200f, 230f), new ArenaBoundsCircle(20)); // Nonu's loop round the wall stayed 19.7y from his centre spot
