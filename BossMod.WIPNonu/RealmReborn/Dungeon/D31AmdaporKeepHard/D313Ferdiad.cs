@@ -26,6 +26,8 @@ public enum AID : uint
 
 public enum SID : uint
 {
+    StoneskinPhysical = 152, // none->Boss, from Wild Card's start to ~3s after it
+    StoneskinMagical = 153, // none->Boss, same
     AreaOfInfluenceUp = 618, // none->Boss, extra=0x1..0x8 so far
 }
 
@@ -41,7 +43,8 @@ class AbyssalCharge(BossModule module) : Components.StandardAOEs(module, AID.Aby
 // Wild Card (24s cast from the middle, 2+R base) grows: he stacks Area of Influence Up (618) every ~1.4s until the last tethered
 // Wicked Jester or the Troubadour drops to 0 HP (both logs), and the wiki says it covers the arena and wipes if they live. Never seen
 // hitting anyone: players 7.6y out at 3 stacks and 12.6y out at 7 went unhit, so it grows at most ~1y a stack, and at 1y the ~16
-// stacks of a full cast reach the 20y wall, as the wiki describes. Drawn as 4.55 + 1 per stack.
+// stacks of a full cast reach the 20y wall, as the wiki describes. Drawn as 4.55 + 1 per stack. He has Stoneskin (152, 153) from
+// the cast start to ~3s after it and every hit on him does 0, so the AI leaves him alone then.
 class WildCard(BossModule module) : Components.GenericAOEs(module, AID.WildCard)
 {
     private Actor? _caster;
@@ -50,6 +53,13 @@ class WildCard(BossModule module) : Components.GenericAOEs(module, AID.WildCard)
     {
         if (_caster != null)
             yield return new(new AOEShapeCircle(2 + _caster.HitboxRadius + Stacks), _caster.Position, default, Module.CastFinishAt(_caster.CastInfo));
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (Module.PrimaryActor.FindStatus(SID.StoneskinPhysical) != null)
+            hints.SetPriority(Module.PrimaryActor, AIHints.Enemy.PriorityInvincible);
     }
 
     public override void AddGlobalHints(GlobalHints hints)
