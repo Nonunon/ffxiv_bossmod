@@ -24,8 +24,16 @@ public enum AID : uint
 }
 
 class Cloudcover(BossModule module) : Components.StandardAOEs(module, AID.Cloudcover, 6);
-// the spot keeps bleeding (Bleeding 320, seen out to 5.2y) for about 25s
-class CloudcoverPuddle(BossModule module) : Components.Voidzone(module, 6, OID.CloudcoverPuddle);
+// the spot keeps bleeding (Bleeding 320, seen out to 5.2y) for about 25s. A Soul's taker ignores it: in Nonu's 4th run a puddle
+// sat on a Soul's portal, the AI waited it out, caught it at 11.3s and it charged Spare Body; a bleed is cheaper than a wipe.
+class CloudcoverPuddle(BossModule module) : Components.Voidzone(module, 6, OID.CloudcoverPuddle)
+{
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Module.FindComponent<CatchSpirits>()?.TakesSoul(slot) != true)
+            base.AddAIHints(slot, actor, assignment, hints);
+    }
+}
 
 // Nameless Spirits and Souls drift from portals toward Paiyo Reiyo in the middle; a player touching one sets it off early
 // (Spirit Burst 6y, Soul Burst 12y), so the party runs through them before they reach him (wiki). Nothing set one off from
@@ -62,10 +70,22 @@ class CatchSpirits(BossModule module) : Components.GenericTowers(module)
         }
     }
 
+    public bool TakesSoul(int slot) => _souls.Any(s => s.Slot == slot);
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (_souls.FirstOrDefault(s => s.Slot == slot).Soul is { } mine)
+            hints.Add("Catch your Soul now!", !actor.Position.InCircle(mine.Position, mine.HitboxRadius + 1));
+        else if (_souls.Any(s => actor.Position.InCircle(s.Soul.Position, 12.5f)))
+            hints.Add("Keep 12y off the Soul!");
+        else if (Towers.Count > 0)
+            hints.Add("Run through the Spirits", false);
+    }
+
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         base.AddAIHints(slot, actor, assignment, hints);
-        if (!_souls.Any(s => s.Slot == slot))
+        if (!TakesSoul(slot))
             foreach (var (soul, _) in _souls)
                 hints.AddForbiddenZone(new AOEShapeCircle(12.5f), soul.Position);
     }
