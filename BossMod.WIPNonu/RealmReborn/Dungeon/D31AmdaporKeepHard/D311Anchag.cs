@@ -52,7 +52,9 @@ class Statues(BossModule module) : BossComponent(module)
 }
 
 // Valfodr: a 6y-wide charge at a player that lands where they stand when the 3s cast ends, so it follows them (2026-12-03: cast aimed
-// at [-142.4,-19.5], hit at [-125.5,-19.6]). Wiki: the target closes in on him, away from the statues, which the charge destroys.
+// at [-142.4,-19.5], hit at [-125.5,-19.6]), then knocks them back ~9.5y. Its damage grows with the distance he charges (synced: 42
+// at 1y, 788 at 20.6y), so the wiki has the target close in on him, keeping the line off the statues, which the charge destroys.
+// The target sees the line too but isn't told to dodge it.
 class Valfodr(BossModule module) : Components.GenericAOEs(module, AID.Valfodr)
 {
     private Actor? _caster;
@@ -60,7 +62,7 @@ class Valfodr(BossModule module) : Components.GenericAOEs(module, AID.Valfodr)
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
-        if (_caster == null || _target == null || _target == actor)
+        if (_caster == null || _target == null)
             yield break;
         var dir = _target.Position - _caster.Position;
         yield return new(new AOEShapeRect(dir.Length() + 1, 3), _caster.Position, Angle.FromDirection(dir), Module.CastFinishAt(_caster.CastInfo));
@@ -69,7 +71,7 @@ class Valfodr(BossModule module) : Components.GenericAOEs(module, AID.Valfodr)
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         if (_target == actor)
-            hints.Add("Charge on you: close in on Anchag, away from the statues!", false);
+            hints.Add("Charge on you: stand close to Anchag (less damage), line off the statues!", false);
         else
             base.AddHints(slot, actor, hints);
     }
@@ -77,7 +79,7 @@ class Valfodr(BossModule module) : Components.GenericAOEs(module, AID.Valfodr)
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (_caster != null && _target == actor)
-            hints.GoalZones.Add(AIHints.GoalProximity(_caster.Position, 4, 5));
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(_caster.Position, _caster.HitboxRadius + 3, 5));
         else
             base.AddAIHints(slot, actor, assignment, hints);
     }
