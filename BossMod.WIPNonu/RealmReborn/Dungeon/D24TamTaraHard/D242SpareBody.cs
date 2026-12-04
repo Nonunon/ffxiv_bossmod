@@ -46,6 +46,8 @@ class CloudcoverPuddle(BossModule module) : Components.Voidzone(module, 6, OID.C
 class CatchSpirits(BossModule module) : Components.GenericTowers(module)
 {
     private readonly List<(Actor Soul, int Slot)> _souls = [];
+    private readonly Dictionary<ulong, DateTime> _spawned = [];
+    private BitMask _openNearest; // nearest player to a Soul that's open to everyone: still the one to walk through a puddle for it
 
     private WPos Ahead(Actor a, float dist)
     {
@@ -60,17 +62,33 @@ class CatchSpirits(BossModule module) : Components.GenericTowers(module)
             Towers.Add(new(Ahead(s, 1), 1.2f));
         BitMask taken = default;
         _souls.Clear();
+        _openNearest = default;
         foreach (var s in Module.Enemies(OID.NamelessSoul).Where(a => !a.IsDead))
         {
-            var (slot, _) = Raid.WithSlot().ExcludedFromMask(taken).Where(p => !p.Item2.IsDead).MinBy(p => (p.Item2.Position - s.Position).LengthSq());
-            var forbidden = ~BitMask.Build(slot);
+            var (slot, claimant) = Raid.WithSlot().ExcludedFromMask(taken).Where(p => !p.Item2.IsDead).MinBy(p => (p.Item2.Position - s.Position).LengthSq());
+            // nothing is shared between clients, so a claimant who isn't on it 3s after it spawned (a human not running vbm, or
+            // someone busy) loses it: then it's open to everyone and nobody keeps off
+            var spawned = _spawned.GetValueOrDefault(s.InstanceID, WorldState.CurrentTime);
+            var open = WorldState.CurrentTime > spawned.AddSeconds(3) && (claimant == null || !claimant.Position.InCircle(s.Position, s.HitboxRadius + 1.5f));
+            if (open)
+            {
+                Towers.Add(new(Ahead(s, 1), 1.5f));
+                _openNearest.Set(slot);
+                continue;
+            }
             taken.Set(slot);
             _souls.Add((s, slot));
-            Towers.Add(new(Ahead(s, 1), 1.5f, forbiddenSoakers: forbidden));
+            Towers.Add(new(Ahead(s, 1), 1.5f, forbiddenSoakers: ~BitMask.Build(slot)));
         }
     }
 
-    public bool TakesSoul(int slot) => _souls.Any(s => s.Slot == slot);
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID == OID.NamelessSoul)
+            _spawned[actor.InstanceID] = WorldState.CurrentTime;
+    }
+
+    public bool TakesSoul(int slot) => _openNearest[slot] || _souls.Any(s => s.Slot == slot);
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
@@ -78,6 +96,8 @@ class CatchSpirits(BossModule module) : Components.GenericTowers(module)
             hints.Add("Catch your Soul now!", !actor.Position.InCircle(mine.Position, mine.HitboxRadius + 1));
         else if (_souls.Any(s => actor.Position.InCircle(s.Soul.Position, 12.5f)))
             hints.Add("Keep 12y off the Soul!");
+        else if (Module.Enemies(OID.NamelessSoul).Any(a => !a.IsDead))
+            hints.Add("Catch the Soul, anyone!");
         else if (Towers.Count > 0)
             hints.Add("Run through the Spirits", false);
     }
