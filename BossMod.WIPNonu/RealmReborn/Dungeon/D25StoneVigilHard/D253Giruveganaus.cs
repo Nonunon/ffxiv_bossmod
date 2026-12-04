@@ -10,15 +10,17 @@ public enum OID : uint
 public enum AID : uint
 {
     RipperClaw = 2310, // Boss->self, 2.2s cast, range 5+R ?-degree cone
+    Fireball = 2311, // Boss/Giruveganaus->location, 3.2s cast, range 6 circle
     HeatBreath = 2312, // Boss/Giruveganaus->self, no cast, range 8+R ?-degree cone
     TailSmash = 2313, // Boss/Giruveganaus->self, 3.0s cast, range 12+R ?-degree cone
     WildCharge = 2314, // Boss/Giruveganaus->Actor1B2, 3.5s cast, width 8 rect charge
     Bloodboil = 2315, // Boss/Giruveganaus->self, 3.0s cast, single-target
 }
 
-// TODO: angles unconfirmed; ripper claw hit straight ahead, tail smash hit someone 168 degrees off his facing
+// TODO: angles not pinned down; ripper claw hit to 12 degrees and missed from 83, tail smash hit 11 degrees off his rear and missed at 41
 class RipperClaw(BossModule module) : Components.StandardAOEs(module, AID.RipperClaw, new AOEShapeCone(8.4f, 45.Degrees()));
 class TailSmash(BossModule module) : Components.StandardAOEs(module, AID.TailSmash, new AOEShapeCone(15.4f, 45.Degrees(), 180.Degrees()));
+class Fireball(BossModule module) : Components.StandardAOEs(module, AID.Fireball, 6);
 class WildCharge(BossModule module) : Components.ChargeAOEs(module, AID.WildCharge, 4);
 
 class D253GiruveganausStates : StateMachineBuilder
@@ -28,6 +30,7 @@ class D253GiruveganausStates : StateMachineBuilder
         TrivialPhase()
             .ActivateOnEnter<RipperClaw>()
             .ActivateOnEnter<TailSmash>()
+            .ActivateOnEnter<Fireball>()
             .ActivateOnEnter<WildCharge>();
     }
 }
