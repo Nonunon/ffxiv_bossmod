@@ -131,27 +131,47 @@ class Irradiance(BossModule module) : BossComponent(module)
             Arena.AddLine(pc.Position, mine.Position, ArenaColor.Safe);
     }
 
-    // Each lit player claims a Boogyman when they pick up the light and keeps it until the light ends or that Boogyman is revealed
-    // (by anyone), so two lit players never swap targets mid-run. New claims go out closest pair first, onto Boogymen nobody has
-    // claimed; if all are taken, the nearest one.
+    // Lit players are split over the invisible Boogymen every frame: cover as many as possible, then least total walking, with a
+    // KeepBias discount for each player staying on their current claim so near-ties don't flip back and forth. A player who
+    // runs to the other Boogyman takes it over, and whoever had it gets the one left behind.
+    private const float KeepBias = 3;
     private readonly Dictionary<ulong, Actor> _claims = [];
 
     public override void Update()
     {
         var invisibles = Invisibles.ToList();
         var lit = Raid.WithoutSlot().Where(p => p.FindStatus(SID.Irradiated) != null).ToList();
-        foreach (var (id, b) in _claims.ToList())
-            if (!invisibles.Contains(b) || !lit.Any(p => p.InstanceID == id))
-                _claims.Remove(id);
-        var unclaimed = lit.Where(p => !_claims.ContainsKey(p.InstanceID)).ToList();
-        while (unclaimed.Count > 0 && invisibles.Count > 0)
+        if (invisibles.Count == 0 || lit.Count == 0)
         {
-            var free = invisibles.Where(b => !_claims.ContainsValue(b)).ToList();
-            var pool = free.Count > 0 ? free : invisibles;
-            var (p, b) = unclaimed.SelectMany(p => pool.Select(b => (p, b))).MinBy(x => (x.b.Position - x.p.Position).LengthSq());
-            _claims[p.InstanceID] = b;
-            unclaimed.Remove(p);
+            _claims.Clear();
+            return;
         }
+
+        var best = new int[lit.Count];
+        var bestScore = (covered: -1, cost: float.MaxValue);
+        var pick = new int[lit.Count];
+        var combos = (int)Math.Pow(invisibles.Count, lit.Count);
+        for (var c = 0; c < combos; ++c)
+        {
+            var rest = c;
+            var cost = 0f;
+            for (var i = 0; i < lit.Count; ++i)
+            {
+                pick[i] = rest % invisibles.Count;
+                rest /= invisibles.Count;
+                var b = invisibles[pick[i]];
+                cost += (b.Position - lit[i].Position).Length() - (_claims.GetValueOrDefault(lit[i].InstanceID) == b ? KeepBias : 0);
+            }
+            var covered = pick.Distinct().Count();
+            if (covered > bestScore.covered || covered == bestScore.covered && cost < bestScore.cost)
+            {
+                bestScore = (covered, cost);
+                pick.CopyTo(best, 0);
+            }
+        }
+        _claims.Clear();
+        for (var i = 0; i < lit.Count; ++i)
+            _claims[lit[i].InstanceID] = invisibles[best[i]];
     }
 
     private Actor AssignedBoss(int slot, Actor actor, List<Actor> invisibles)
