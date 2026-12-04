@@ -127,22 +127,35 @@ class Irradiance(BossModule module) : BossComponent(module)
             Arena.Actor(b, ArenaColor.Enemy, true);
         foreach (var (_, p) in Raid.WithSlot().Where(p => p.Item2.FindStatus(SID.Irradiated) != null))
             Arena.AddCircle(p.Position, RevealRadius, p == pc ? ArenaColor.Safe : ArenaColor.Danger);
+        if (_claims.GetValueOrDefault(pc.InstanceID) is var mine && mine != null)
+            Arena.AddLine(pc.Position, mine.Position, ArenaColor.Safe);
     }
 
-    // lit players in slot order each take the nearest Boogyman nobody earlier took, so two lit players split between two Boogymen
-    private Actor AssignedBoss(int slot, Actor actor, List<Actor> invisibles)
+    // Each lit player claims a Boogyman when they pick up the light and keeps it until the light ends or that Boogyman is revealed
+    // (by anyone), so two lit players never swap targets mid-run. New claims go out closest pair first, onto Boogymen nobody has
+    // claimed; if all are taken, the nearest one.
+    private readonly Dictionary<ulong, Actor> _claims = [];
+
+    public override void Update()
     {
-        var free = new List<Actor>(invisibles);
-        foreach (var (s, p) in Raid.WithSlot().Where(p => p.Item2.FindStatus(SID.Irradiated) != null))
+        var invisibles = Invisibles.ToList();
+        var lit = Raid.WithoutSlot().Where(p => p.FindStatus(SID.Irradiated) != null).ToList();
+        foreach (var (id, b) in _claims.ToList())
+            if (!invisibles.Contains(b) || !lit.Any(p => p.InstanceID == id))
+                _claims.Remove(id);
+        var unclaimed = lit.Where(p => !_claims.ContainsKey(p.InstanceID)).ToList();
+        while (unclaimed.Count > 0 && invisibles.Count > 0)
         {
-            var pick = free.MinBy(b => (b.Position - p.Position).LengthSq())!;
-            if (s == slot)
-                return pick;
-            if (free.Count > 1)
-                free.Remove(pick);
+            var free = invisibles.Where(b => !_claims.ContainsValue(b)).ToList();
+            var pool = free.Count > 0 ? free : invisibles;
+            var (p, b) = unclaimed.SelectMany(p => pool.Select(b => (p, b))).MinBy(x => (x.b.Position - x.p.Position).LengthSq());
+            _claims[p.InstanceID] = b;
+            unclaimed.Remove(p);
         }
-        return invisibles.MinBy(b => (b.Position - actor.Position).LengthSq())!;
     }
+
+    private Actor AssignedBoss(int slot, Actor actor, List<Actor> invisibles)
+        => _claims.GetValueOrDefault(actor.InstanceID) ?? invisibles.MinBy(b => (b.Position - actor.Position).LengthSq())!;
 }
 
 class D312BoogymanStates : StateMachineBuilder
