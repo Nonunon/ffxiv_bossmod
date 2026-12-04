@@ -74,11 +74,12 @@ class CannonHints(BossModule module) : BossComponent(module)
 }
 
 // The AI mans the nearest free cannon (interact with its Bertha seat), then fires Iron Kiss at adds (see BestAddShot) or the
-// boss, holding off her while she reflects. A seated player sits 2.0-3.2y behind the seat with it targeted; nothing else in
-// the replay shows the seat, so a player counts as seated once their corner's gun has fired with them standing where they are
-// now, or while they target a seat from that ring. Hard Stomp comes as often as every 9s and Spindly Finger has a 30s recast,
-// so one stunner per cast: the seated player whose last Spindly Finger is oldest, with anyone ready joining in 2s into the
-// cast if she isn't stunned yet. Falling Sky (2336, no cast) at the pull throws everyone out of the seats.
+// boss, holding off her while she reflects. Using a cannon means targeting its seat, and untargeting it gets you out (Nonu); a
+// seated player sits 2.0-3.2y behind it, so seated is targeting a seat from that ring. vbm's auto-target keeps an ally target
+// by default and the seats sit in the ally slots, so the AI stays seated. Hard Stomp comes as often as every 9s and Spindly
+// Finger has a 30s recast, so one stunner per cast: the seated player whose last Spindly Finger is oldest, with anyone ready
+// joining in 2s into the cast if she isn't stunned yet. Falling Sky (2336, no cast) at the pull throws everyone out of the
+// seats.
 class Cannons(BossModule module) : BossComponent(module)
 {
     private const float SeatMin = 1.9f, SeatMax = 3.3f; // seated players sat 2.0-3.2y from their seat in two runs
@@ -87,7 +88,6 @@ class Cannons(BossModule module) : BossComponent(module)
     private const float MinShot = 15; // TODO: real minimum unknown (wiki: too close can't be hit); humans never fired under 14.5y
     private const float MaxShot = 40;
     private const float SpindlyRecast = 30;
-    private readonly Dictionary<ulong, WPos> _firedFrom = [];
     private readonly Dictionary<ulong, DateTime> _lastSpindly = [];
     // the seats and knights sit in the party's ally slots, so only real players count here
     private IEnumerable<Actor> Players => Raid.WithoutSlot(excludeNPCs: true);
@@ -110,15 +110,12 @@ class Cannons(BossModule module) : BossComponent(module)
             return;
         if (Players.Where(p => p.Position.InCircle(caster.Position, SeatReach + 1)).MinBy(p => (p.Position - caster.Position).LengthSq()) is not { } shooter)
             return;
-        _firedFrom[shooter.InstanceID] = shooter.Position;
         if ((AID)spell.Action.ID == AID.SpindlyFinger)
             _lastSpindly[shooter.InstanceID] = WorldState.CurrentTime;
     }
 
     public bool Seated(Actor p)
     {
-        if (_firedFrom.TryGetValue(p.InstanceID, out var spot) && p.Position.InCircle(spot, 0.75f))
-            return true;
         return WorldState.Actors.Find(p.TargetID) is var t && t != null && t.OID == (uint)OID.Seat
             && p.Position.InCircle(t.Position, SeatMax) && !p.Position.InCircle(t.Position, SeatMin);
     }
