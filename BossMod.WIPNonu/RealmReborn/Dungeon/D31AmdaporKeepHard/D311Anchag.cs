@@ -106,17 +106,16 @@ class Valfodr(BossModule module) : Components.GenericAOEs(module, AID.Valfodr)
 // healthiest one count.
 class Yggr(BossModule module) : Components.GenericLineOfSightAOE(module, AID.Yggr, 60, false)
 {
-    private Actor? _target;
     private DateTime _start;
-
-    public Actor? Target => _target;
     private bool _tethered;
+
+    public Actor? Target { get; private set; }
 
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
     {
         if (iconID == (uint)IconID.Icon15)
         {
-            _target = actor;
+            Target = actor;
             _start = WorldState.CurrentTime;
             _tethered = false;
         }
@@ -124,15 +123,15 @@ class Yggr(BossModule module) : Components.GenericLineOfSightAOE(module, AID.Ygg
 
     public override void Update()
     {
-        if (_target != null)
+        if (Target != null)
         {
             var tethered = Module.PrimaryActor.Tether.ID == (uint)TetherID.Tether30;
             _tethered |= tethered;
-            if (_target.IsDead || _tethered && !tethered || WorldState.CurrentTime > _start.AddSeconds(15))
-                _target = null;
+            if (Target.IsDead || _tethered && !tethered || WorldState.CurrentTime > _start.AddSeconds(15))
+                Target = null;
         }
-        IgnoredPlayers = _target != null ? ~BitMask.Build(Raid.FindSlot(_target.InstanceID)) : default;
-        if (_target != null)
+        IgnoredPlayers = Target != null ? ~BitMask.Build(Raid.FindSlot(Target.InstanceID)) : default;
+        if (Target != null)
         {
             var statues = Module.Enemies(OID.ForebodingStatue).Where(s => !s.IsDeadOrDestroyed && s.HPMP.CurHP > 0).ToList();
             var best = statues.Count > 0 ? statues.Max(s => s.HPMP.CurHP) : 0;
