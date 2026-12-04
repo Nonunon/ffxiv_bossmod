@@ -37,6 +37,38 @@ class HardStomp(BossModule module) : Components.RaidwideCast(module, AID.HardSto
 class ElectricVelitation(BossModule module) : Components.StandardAOEs(module, AID.ElectricVelitation, 5);
 class TailChase(BossModule module) : Components.StandardAOEs(module, AID.TailChase, 4);
 
+// Spins out from the middle toward one corner cannon and back: an 8y circle about every 1.4s, out to ~16.8y along the
+// diagonal, then the boss ends it with 2303. The first steps sit on the middle; the first one off it gives the line.
+class Whipstream(BossModule module) : Components.GenericAOEs(module, AID.Whipstream)
+{
+    private static readonly AOEShapeRect Path = new(25, 8, 8);
+    private AOEInstance? _aoe;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Utils.ZeroOrOne(_aoe);
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == AID.Whipstream)
+        {
+            var dir = spell.TargetXZ - Arena.Center;
+            if (_aoe is { } aoe)
+                _aoe = aoe with { Activation = WorldState.FutureTime(1.4f) };
+            else if (dir.LengthSq() > 0.25f)
+                _aoe = new(Path, Arena.Center, Angle.FromDirection(dir), WorldState.FutureTime(1.4f));
+        }
+        else if ((AID)spell.Action.ID == AID.Ability2303)
+        {
+            _aoe = null;
+        }
+    }
+
+    public override void Update()
+    {
+        if (_aoe is { } aoe && WorldState.CurrentTime > aoe.Activation.AddSeconds(3))
+            _aoe = null;
+    }
+}
+
 class PaleoaevisAdds(BossModule module) : Components.Adds(module, (uint)OID.Paleoaevis);
 class SordesAdds(BossModule module) : Components.Adds(module, (uint)OID.Sordes);
 
@@ -49,7 +81,8 @@ class D252CucaFeraStates : StateMachineBuilder
             .ActivateOnEnter<SordesAdds>()
             .ActivateOnEnter<HardStomp>()
             .ActivateOnEnter<ElectricVelitation>()
-            .ActivateOnEnter<TailChase>();
+            .ActivateOnEnter<TailChase>()
+            .ActivateOnEnter<Whipstream>();
     }
 }
 
