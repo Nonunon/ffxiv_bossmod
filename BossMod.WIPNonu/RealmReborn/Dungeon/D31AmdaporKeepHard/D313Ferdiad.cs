@@ -17,7 +17,7 @@ public enum AID : uint
     AutoAttack = 3180, // Boss->players, no cast, range 8+R ?-degree cone
     JongleursX = 3181, // Boss->player, no cast, single-target
     Blackout = 3182, // Boss->self, 3.0s cast, range 60+R circle
-    WildCard = 3183, // Boss->self, 24.0s cast, range 2+R circle
+    WildCard = 3183, // Boss->self, 24.0s cast, range 2+R circle, grows while the tethered adds live
     BlackWind = 3184, // Boss->location, no cast, range 5 circle
     JestersReap = 3186, // Boss->self, 9.0s cast, range 12+R 120-degree cone
     DeathScythe = 3187, // AbyssalScythe->self, no cast, range 4+R circle
@@ -30,22 +30,54 @@ public enum TetherID : uint
 }
 
 class Blackout(BossModule module) : Components.RaidwideCast(module, AID.Blackout);
-class WildCard(BossModule module) : Components.StandardAOEs(module, AID.WildCard, 4.55f);
 class JestersReap(BossModule module) : Components.StandardAOEs(module, AID.JestersReap, new AOEShapeCone(14.55f, 60.Degrees()));
 class AbyssalCharge(BossModule module) : Components.StandardAOEs(module, AID.AbyssalCharge, new AOEShapeRect(46, 2));
 
-class WickedJesterAdds(BossModule module) : Components.Adds(module, (uint)OID.WickedJester);
-class SuppurationAdds(BossModule module) : Components.Adds(module, (uint)OID.Suppuration);
-class TroubadourAdds(BossModule module) : Components.Adds(module, (uint)OID.Troubadour);
+// Wild Card (24s cast, at the middle) grows: he stacks 618 every ~1.4s while a tethered Wicked Jester or the Troubadour lives,
+// and the wiki says it wipes if they aren't killed. Killing the tethered adds stops it (it did nothing at the end in the 2026-06-08
+// BMR log), so they go above everything. Suppuration and the Cankerous Gobbet trap a player for Jester's Reap: free them next.
+class WildCard(BossModule module) : Components.CastHint(module, AID.WildCard, "Kill the tethered adds!");
+class TetheredAdds(BossModule module) : Components.AddsMulti(module, [(uint)OID.WickedJester, (uint)OID.Troubadour], 3);
+class TrapAdds(BossModule module) : Components.AddsMulti(module, [(uint)OID.Suppuration, (uint)OID.CankerousGobbet], 2);
+
+// Black Wind hits a player (5y, no cast) and an Abyssal Scythe appears on that spot ~2.3s later, pulsing Death Scythe every
+// ~0.9s for ~8s with no telegraph (wiki); hits out to 5.0y (BMR log), drawn 5.5.
+class AbyssalScythe(BossModule module) : Components.GenericAOEs(module)
+{
+    private static readonly AOEShapeCircle Circle = new(5.5f);
+    private readonly List<(WPos Pos, DateTime Activation)> _pending = [];
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        foreach (var p in _pending)
+            yield return new(Circle, p.Pos, default, p.Activation);
+        foreach (var s in Module.Enemies(OID.AbyssalScythe).Where(s => !s.IsDeadOrDestroyed))
+            yield return new(Circle, s.Position);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == AID.BlackWind)
+            _pending.Add((spell.TargetXZ, WorldState.FutureTime(2.3f)));
+    }
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID == OID.AbyssalScythe)
+            _pending.RemoveAll(p => p.Pos.InCircle(actor.Position, 2));
+    }
+
+    public override void Update() => _pending.RemoveAll(p => WorldState.CurrentTime > p.Activation.AddSeconds(2));
+}
 
 class D313FerdiadStates : StateMachineBuilder
 {
     public D313FerdiadStates(BossModule module) : base(module)
     {
         TrivialPhase()
-            .ActivateOnEnter<WickedJesterAdds>()
-            .ActivateOnEnter<SuppurationAdds>()
-            .ActivateOnEnter<TroubadourAdds>()
+            .ActivateOnEnter<TetheredAdds>()
+            .ActivateOnEnter<TrapAdds>()
+            .ActivateOnEnter<AbyssalScythe>()
             .ActivateOnEnter<Blackout>()
             .ActivateOnEnter<WildCard>()
             .ActivateOnEnter<JestersReap>()
