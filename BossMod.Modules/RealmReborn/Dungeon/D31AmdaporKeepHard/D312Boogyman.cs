@@ -36,20 +36,15 @@ public enum SID : uint
 class RipplesOfGloom(BossModule module) : Components.RaidwideCast(module, AID.RipplesOfGloom);
 class Batter(BossModule module) : Components.StandardAOEs(module, AID.Batter, new AOEShapeCircle(7.8f));
 
-// Entrance is a gaze in a 120-degree cone in front of him: step out of the cone or look away.
+// Entrance is a gaze in a 120-degree cone in front of him: step out of the cone, or look away if there's no time.
+class EntranceCone(BossModule module) : Components.StandardAOEs(module, AID.Entrance, Entrance.Cone);
 class Entrance(BossModule module) : Components.GenericGaze(module, AID.Entrance)
 {
-    private static readonly AOEShapeCone Cone = new(60, 60.Degrees());
+    public static readonly AOEShapeCone Cone = new(60, 60.Degrees());
     private readonly List<Actor> _casters = [];
 
     public override IEnumerable<Eye> ActiveEyes(int slot, Actor actor)
         => _casters.Where(c => Cone.Check(actor.Position, c.Position, c.CastInfo!.Rotation)).Select(c => new Eye(c.Position, Module.CastFinishAt(c.CastInfo)));
-
-    public override void DrawArenaBackground(int pcSlot, Actor pc)
-    {
-        foreach (var c in _casters)
-            Cone.Outline(Arena, c.Position, c.CastInfo!.Rotation, ArenaColor.Danger);
-    }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
@@ -71,13 +66,16 @@ class Sacrifices(BossModule module) : Components.Adds(module, (uint)OID.Bloodmoo
 // While a Boogyman is invisible (and untargetable), kill the Luminescence: it leaves a pool of light (~3y, ~9s) where it dies, and
 // anyone in it gets Irradiated (6s). When that ends the player emits Banishing Light (5y), which reveals a Boogyman within about
 // 5 plus his 1.8 hitbox (reveals seen from 0.9 to 6.1y). After the Doppelganger split both are invisible, so lit players split up.
-// A Luminescence killed while he is visible wastes its light, so it is left alone then.
+// A Luminescence killed while he is visible wastes its light, so it is left alone until he starts casting Invisible; from then he
+// drops to low priority. Lit players stand within 4.5y of him, anywhere (Banishing Light hits only him, never other players).
 class Irradiance(BossModule module) : BossComponent(module)
 {
     private const float PoolRadius = 3;
     private const float RevealRadius = 5;
 
-    private IEnumerable<Actor> Invisibles => Module.Enemies(OID.Boss).Concat(Module.Enemies(OID.Doppelganger)).Where(b => !b.IsDead && b.FindStatus(SID.Invisible) != null);
+    private IEnumerable<Actor> Bosses => Module.Enemies(OID.Boss).Concat(Module.Enemies(OID.Doppelganger)).Where(b => !b.IsDead);
+    private IEnumerable<Actor> Invisibles => Bosses.Where(b => b.FindStatus(SID.Invisible) != null);
+    private IEnumerable<Actor> Fading => Bosses.Where(b => b.CastInfo?.IsSpell(AID.Invisible) == true);
     private IEnumerable<Actor> Pools => Module.Enemies(OID.LightPool).Where(p => !p.IsDestroyed);
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
@@ -95,19 +93,22 @@ class Irradiance(BossModule module) : BossComponent(module)
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         var invisibles = Invisibles.ToList();
+        var fading = Fading.ToList();
+        foreach (var b in fading)
+            hints.SetPriority(b, AIHints.Enemy.PriorityPointless);
         foreach (var l in Module.Enemies(OID.Luminescence))
-            hints.SetPriority(l, invisibles.Count > 0 ? 2 : AIHints.Enemy.PriorityUndesirable);
+            hints.SetPriority(l, invisibles.Count > 0 || fading.Count > 0 ? 2 : AIHints.Enemy.PriorityUndesirable);
         if (invisibles.Count == 0)
             return;
 
         if (actor.FindStatus(SID.Irradiated) != null)
         {
             var target = AssignedBoss(slot, actor, invisibles);
-            hints.GoalZones.Add(AIHints.GoalProximity(target.Position, 3, 10));
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(target.Position, RevealRadius - 0.5f, 10));
         }
         else if (Pools.MinBy(p => (p.Position - actor.Position).LengthSq()) is var pool && pool != null)
         {
-            hints.GoalZones.Add(AIHints.GoalProximity(pool.Position, PoolRadius - 0.5f, 10));
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(pool.Position, PoolRadius - 0.5f, 10));
         }
     }
 
@@ -151,6 +152,7 @@ class D312BoogymanStates : StateMachineBuilder
         TrivialPhase()
             .ActivateOnEnter<RipplesOfGloom>()
             .ActivateOnEnter<Batter>()
+            .ActivateOnEnter<EntranceCone>()
             .ActivateOnEnter<Entrance>()
             .ActivateOnEnter<SpontaneousCombustion>()
             .ActivateOnEnter<Martyr>()
