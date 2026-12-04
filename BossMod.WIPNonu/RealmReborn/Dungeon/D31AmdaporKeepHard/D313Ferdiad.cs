@@ -17,11 +17,16 @@ public enum AID : uint
     AutoAttack = 3180, // Boss->players, no cast, range 8+R ?-degree cone
     JongleursX = 3181, // Boss->player, no cast, single-target
     Blackout = 3182, // Boss->self, 3.0s cast, range 60+R circle
-    WildCard = 3183, // Boss->self, 24.0s cast, range 2+R circle, grows while the tethered adds live
+    WildCard = 3183, // Boss->self, 24.0s cast, range 2+R circle, grows a stack at a time while the tethered adds live
     BlackWind = 3184, // Boss->location, no cast, range 5 circle
     JestersReap = 3186, // Boss->self, 9.0s cast, range 12+R 120-degree cone
     DeathScythe = 3187, // AbyssalScythe->self, no cast, range 4+R circle
     AbyssalCharge = 3188, // AbyssalLance->self, 3.0s cast, range 45+R width 4 rect
+}
+
+public enum SID : uint
+{
+    AreaOfInfluenceUp = 618, // none->Boss, extra=0x1..0x8 so far
 }
 
 public enum TetherID : uint
@@ -33,12 +38,44 @@ class Blackout(BossModule module) : Components.RaidwideCast(module, AID.Blackout
 class JestersReap(BossModule module) : Components.StandardAOEs(module, AID.JestersReap, new AOEShapeCone(14.55f, 60.Degrees()));
 class AbyssalCharge(BossModule module) : Components.StandardAOEs(module, AID.AbyssalCharge, new AOEShapeRect(46, 2));
 
-// Wild Card (24s cast, at the middle) grows: he stacks 618 every ~1.4s while a tethered Wicked Jester or the Troubadour lives,
-// and the wiki says it wipes if they aren't killed. Killing the tethered adds stops it (it did nothing at the end in the 2026-06-08
-// BMR log), so they go above everything. Suppuration and the Cankerous Gobbet trap a player for Jester's Reap: free them next.
-class WildCard(BossModule module) : Components.CastHint(module, AID.WildCard, "Kill the tethered adds!");
-class TetheredAdds(BossModule module) : Components.AddsMulti(module, [(uint)OID.WickedJester, (uint)OID.Troubadour], 3);
-class TrapAdds(BossModule module) : Components.AddsMulti(module, [(uint)OID.Suppuration, (uint)OID.CankerousGobbet], 2);
+// Wild Card (24s cast from the middle, 2+R base) grows: he stacks Area of Influence Up (618) every ~1.4s until the last tethered
+// Wicked Jester or the Troubadour drops to 0 HP (both logs), and the wiki says it covers the arena and wipes if they live. Never seen
+// hitting anyone: players 7.6y out at 3 stacks and 12.6y out at 7 went unhit, so it grows at most ~1y a stack, and at 1y the ~16
+// stacks of a full cast reach the 20y wall, as the wiki describes. Drawn as 4.55 + 1 per stack.
+class WildCard(BossModule module) : Components.GenericAOEs(module, AID.WildCard)
+{
+    private Actor? _caster;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (_caster != null)
+            yield return new(new AOEShapeCircle(2 + _caster.HitboxRadius + Stacks), _caster.Position, default, Module.CastFinishAt(_caster.CastInfo));
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_caster != null)
+            hints.Add($"Kill the tethered adds! (Wild Card {Stacks} stack(s))");
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action == WatchedAction)
+            _caster = caster;
+    }
+
+    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action == WatchedAction)
+            _caster = null;
+    }
+
+    private int Stacks => _caster?.FindStatus(SID.AreaOfInfluenceUp)?.Extra ?? 0;
+}
+
+// Suppuration and the Cankerous Gobbet trap a player for Jester's Reap, so they go first (Nonu, 2026-12-03), then the tethered adds.
+class TrapAdds(BossModule module) : Components.AddsMulti(module, [(uint)OID.Suppuration, (uint)OID.CankerousGobbet], 3);
+class TetheredAdds(BossModule module) : Components.AddsMulti(module, [(uint)OID.WickedJester, (uint)OID.Troubadour], 2);
 
 // Black Wind hits a player (5y, no cast) and an Abyssal Scythe appears on that spot ~2.3s later, pulsing Death Scythe every
 // ~0.9s for ~8s with no telegraph (wiki); hits out to 5.0y (BMR log), drawn 5.5.
@@ -75,8 +112,8 @@ class D313FerdiadStates : StateMachineBuilder
     public D313FerdiadStates(BossModule module) : base(module)
     {
         TrivialPhase()
-            .ActivateOnEnter<TetheredAdds>()
             .ActivateOnEnter<TrapAdds>()
+            .ActivateOnEnter<TetheredAdds>()
             .ActivateOnEnter<AbyssalScythe>()
             .ActivateOnEnter<Blackout>()
             .ActivateOnEnter<WildCard>()
@@ -86,9 +123,4 @@ class D313FerdiadStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 29, NameID = 3280, Incomplete = true)]
-public class D313Ferdiad(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
-{
-    private static readonly WPos ArenaCenter = new(200f, 229.2f);
-    // vnavmesh floor (inflated 0.5y), cut where the north corridor widens
-    private static readonly ArenaBoundsCustom ArenaShape = new(22, new([new RelPolygonWithHoles([new(4.87f, -20.8f), new(5.22f, -18.03f), new(7.14f, -17.18f), new(10.2f, -16.42f), new(12.3f, -15.1f), new(14.62f, -13.04f), new(17.44f, -9.2f), new(19.49f, -4.32f), new(20.01f, 3.37f), new(17.45f, 10.78f), new(14.62f, 14.64f), new(12.28f, 16.72f), new(5.13f, 20.29f), new(-2.57f, 20.81f), new(-9.99f, 18.25f), new(-14.62f, 14.64f), new(-18.46f, 8.76f), new(-20f, 3.35f), new(-19.49f, -4.32f), new(-17.44f, -9.2f), new(-14.62f, -13.04f), new(-12.28f, -15.12f), new(-8.51f, -16.88f), new(-7.21f, -17.66f), new(-6f, -18.05f), new(-6f, -20.3f), new(-5.8f, -20.8f)])]));
-}
+public class D313Ferdiad(ModuleInit init) : BossModule(init, new(200f, 230f), new ArenaBoundsCircle(20)); // Nonu's loop round the wall stayed 19.7y from his centre spot
