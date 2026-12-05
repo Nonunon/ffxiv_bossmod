@@ -71,13 +71,14 @@ class ChargedBreath(BossModule module) : Components.GenericAOEs(module)
 {
     private string _kind = "";
     private AOEShapeCone? _shape;
+    private DateTime _activation; // earliest seen, 6s after the charge
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
         if (_shape != null)
         {
             var tankingIt = actor.InstanceID == Module.PrimaryActor.TargetID && actor.Role == Role.Tank;
-            yield return new(_shape, Module.PrimaryActor.Position, Module.PrimaryActor.Rotation, Risky: !tankingIt);
+            yield return new(_shape, Module.PrimaryActor.Position, Module.PrimaryActor.Rotation, _activation, Risky: !tankingIt);
         }
     }
 
@@ -92,9 +93,9 @@ class ChargedBreath(BossModule module) : Components.GenericAOEs(module)
         if (actor != Module.PrimaryActor)
             return;
         if ((SID)status.ID == SID.Gelid)
-            (_kind, _shape) = ("Ram's Breath", Breaths.RamInstant);
+            (_kind, _shape, _activation) = ("Ram's Breath", Breaths.RamInstant, WorldState.FutureTime(6));
         else if ((SID)status.ID == SID.Static)
-            (_kind, _shape) = ("Dragon's Breath", Breaths.DragonInstant);
+            (_kind, _shape, _activation) = ("Dragon's Breath", Breaths.DragonInstant, WorldState.FutureTime(6));
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
