@@ -174,7 +174,7 @@ class T06ChimeraStates : StateMachineBuilder
 
 // the real ground is an open cape with a crevice, climbable rocks and a long tongue south-west (traced from Nonu's edge runs, see
 // reference/chimera-arena.png); the outline is Nonu's hand edit of a fusion of the two traces, trimmed to where fights happen
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 74, NameID = 2162, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 74, NameID = 2162)]
 public class T06Chimera(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // outline hand-edited in Arena Workbench (2026-12-04), 133 points
