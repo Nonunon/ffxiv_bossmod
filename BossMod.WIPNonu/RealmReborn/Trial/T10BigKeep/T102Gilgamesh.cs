@@ -129,11 +129,13 @@ class SwordDance(BossModule module) : Components.GenericAOEs(module, AID.SwordDa
 }
 
 // Enchain: Gilgamesh tethers a player (1 or 57) just before the 3s cast; when it lands they are Fettered (can't act or move,
-// bleeding) and an Iron Chain spawns where they stand. Wiki: the closer Gilgamesh is to the chain, the harder it is to kill, so
-// the target runs away from him while the tether is up (in Nonu's run the Sage ran 7.5y -> 20.6y). Everyone else kills the chain.
+// bleeding) and an Iron Chain spawns where they stand. The chain carries Vulnerability Down (406, really damage taken down)
+// by how close Gilgamesh is, rechecked as he moves: 4 stacks within ~5y, 2 stacks out to ~14y, none past that (three runs).
+// So the target runs 15y+ from him while the tether is up, and the tank keeps him away from the chain until it dies.
 class Enchain(BossModule module) : BossComponent(module)
 {
     private const float KeepAway = 15;
+    private const float TankKeepAway = 18; // he stands ~3y off his target, so this keeps him 15y from the chain
     private Actor? _target;
 
     public override void OnTethered(Actor source, in ActorTetherInfo tether)
@@ -154,8 +156,12 @@ class Enchain(BossModule module) : BossComponent(module)
             _target = null;
     }
 
+    private Actor? Chain => Module.Enemies(OID.IronChain).FirstOrDefault(c => !c.IsDead && c.IsTargetable);
+
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
+        if (actor.Role == Role.Tank && Module.PrimaryActor.TargetID == actor.InstanceID && Chain is var c && c != null)
+            hints.Add("Pull Gilgamesh away from the Iron Chain!", (Module.PrimaryActor.Position - c.Position).Length() < KeepAway);
         if (_target == actor)
             hints.Add("Chained: get away from Gilgamesh!", (actor.Position - Module.PrimaryActor.Position).Length() < KeepAway);
         else if (_target != null)
@@ -166,10 +172,14 @@ class Enchain(BossModule module) : BossComponent(module)
     {
         if (_target == actor)
             hints.AddForbiddenZone(ShapeDistance.Circle(Module.PrimaryActor.Position, KeepAway));
+        if (actor.Role == Role.Tank && Module.PrimaryActor.TargetID == actor.InstanceID && Chain is var c && c != null)
+            hints.AddForbiddenZone(ShapeDistance.Circle(c.Position, TankKeepAway));
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
+        if (pc.Role == Role.Tank && Chain is var c && c != null)
+            Arena.AddCircle(c.Position, KeepAway, (Module.PrimaryActor.Position - c.Position).Length() < KeepAway ? ArenaColor.Danger : ArenaColor.Safe);
         if (_target == null)
             return;
         Arena.AddLine(Module.PrimaryActor.Position, _target.Position, _target == pc ? ArenaColor.Danger : ArenaColor.Safe);
