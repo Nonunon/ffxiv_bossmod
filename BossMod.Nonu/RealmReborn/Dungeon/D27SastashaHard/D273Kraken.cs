@@ -138,7 +138,7 @@ class Blind(BossModule module) : BossComponent(module)
     {
         foreach (var (i, p) in Raid.WithSlot())
             if (p.FindStatus(571) != null)
-                hints.ShouldCleanse.Set(i);
+                hints.SetCleanseDeadline(i, DateTime.MinValue);
     }
 }
 

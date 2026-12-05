@@ -64,7 +64,7 @@ class Slime(BossModule module) : BossComponent(module)
     {
         foreach (var (i, p) in Raid.WithSlot())
             if (Slimed(p))
-                hints.ShouldCleanse.Set(i);
+                hints.SetCleanseDeadline(i, DateTime.MinValue);
     }
 
     public override void AddGlobalHints(GlobalHints hints)

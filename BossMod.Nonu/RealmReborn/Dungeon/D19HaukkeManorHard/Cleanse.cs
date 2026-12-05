@@ -19,7 +19,8 @@ class Cleanse(BossModule module, uint statusID, string name) : BossComponent(mod
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        hints.ShouldCleanse |= _targets;
+        foreach (var (i, _) in Raid.WithSlot().IncludedInMask(_targets))
+            hints.SetCleanseDeadline(i, DateTime.MinValue);
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
