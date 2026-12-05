@@ -28,7 +28,7 @@ public enum AID : uint
     TinySong = 2115, // Boss->self, no cast, Minimum (20s) on 1-8 players
     RocketPunch = 2116, // Boss->player, no cast, single-target, Confused
     Grovel = 2117, // Boss->self, 17.0s cast, range 8 circle, around 50%
-    WindSlash = 2118, // Whirlwind->self, no cast, range 6 circle, when someone touches it (hits seen to 4.7y)
+    WindSlash = 2118, // Whirlwind->self, no cast, range 6 circle, when someone comes within ~3y (hits seen to 6.3y)
     Burst = 2119, // Bomb->self, 3.0s cast, range 8 circle, ends part 1
 }
 
@@ -52,8 +52,31 @@ class Grovel(BossModule module) : Components.StandardAOEs(module, AID.Grovel, 8)
 class Burst(BossModule module) : Components.StandardAOEs(module, AID.Burst, 8);
 class GigaJump(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.GigaJump, AID.GigaJump, 8, 5.6f);
 
-// Whirlwinds sit on the floor for ~12s and blow up (6y) on whoever touches them; Nonu walked into five of the eleven
-class Whirlwind(BossModule module) : Components.Voidzone(module, 6, (uint)OID.Whirlwind);
+// Whirlwinds drift about for up to ~25s and blow up for 6y once anyone comes within ~3y (three runs: popped as a player reached
+// 2.8-3.0y, a Red Mage stood at 3.4y and nothing happened; players inside 1.1y at the moment one spawned didn't set it off).
+// One that spawns on a player arms after ~3.7s and pops on them. The actor lingers ~12s after it pops, so stop drawing it then.
+// The trigger is always out of bounds; the blast only while someone else is close enough to set it off (4.5y), else a warning.
+class Whirlwind(BossModule module) : Components.GenericAOEs(module, AID.WindSlash)
+{
+    private static readonly AOEShapeCircle Trigger = new(3.5f);
+    private static readonly AOEShapeCircle Blast = new(6);
+    private readonly HashSet<ulong> _popped = [];
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        foreach (var w in Module.Enemies(OID.Whirlwind).Where(w => !_popped.Contains(w.InstanceID)))
+        {
+            yield return new(Blast, w.Position, Risky: Raid.WithoutSlot().Any(p => p != actor && p.Position.InCircle(w.Position, 4.5f)));
+            yield return new(Trigger, w.Position);
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+            _popped.Add(caster.InstanceID);
+    }
+}
 
 // a toad can't act and Enkidu chases it (in part 1 he hit the toad every 3s); keep away from every Enkidu until it wears off
 class Toad(BossModule module) : BossComponent(module)
