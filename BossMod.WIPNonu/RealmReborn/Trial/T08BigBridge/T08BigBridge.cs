@@ -50,7 +50,6 @@ class BitterEnd(BossModule module) : Components.Cleave(module, AID.BitterEnd, ne
 class PradamanteCast(BossModule module) : Components.StandardAOEs(module, AID.PradamanteCast, 6);
 class Grovel(BossModule module) : Components.StandardAOEs(module, AID.Grovel, 8);
 class Burst(BossModule module) : Components.StandardAOEs(module, AID.Burst, 8);
-class Shriek(BossModule module) : Components.StandardAOEs(module, AID.Shriek, 4.65f);
 class GigaJump(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.GigaJump, AID.GigaJump, 8, 5.6f);
 
 // Whirlwinds sit on the floor for ~12s and blow up (6y) on whoever touches them; Nonu walked into five of the eleven
@@ -82,21 +81,14 @@ class Toad(BossModule module) : BossComponent(module)
     }
 }
 
-// Minimum (wiki): Gilgamesh goes after the shrunk player with Bitter End; if he's targeting a shrunk non-tank, stay out of reach
+// Minimum: the wiki says Gilgamesh goes after the shrunk player, but in two runs Tiny Song mostly hit the tank (once the whole
+// party) and nothing landed because of it, so this is only a reminder, with no AI
 class Minimum(BossModule module) : BossComponent(module)
 {
-    private bool Hunted(Actor actor) => actor.FindStatus(SID.Minimum) != null && actor.Role != Role.Tank && Module.PrimaryActor.TargetID == actor.InstanceID;
-
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (Hunted(actor))
-            hints.Add("Minimum: kite Gilgamesh!");
-    }
-
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        if (Hunted(actor))
-            hints.AddForbiddenZone(ShapeDistance.Circle(Module.PrimaryActor.Position, 10.5f));
+        if (actor.FindStatus(SID.Minimum) != null && actor.Role != Role.Tank && Module.PrimaryActor.TargetID == actor.InstanceID)
+            hints.Add("Minimum: he's on you, keep away!");
     }
 }
 
@@ -111,7 +103,6 @@ class T08BigBridgeStates : StateMachineBuilder
             .ActivateOnEnter<PradamanteCast>()
             .ActivateOnEnter<Grovel>()
             .ActivateOnEnter<Burst>()
-            .ActivateOnEnter<Shriek>()
             .ActivateOnEnter<GigaJump>()
             .ActivateOnEnter<Whirlwind>()
             .ActivateOnEnter<Toad>()
@@ -120,7 +111,8 @@ class T08BigBridgeStates : StateMachineBuilder
 }
 
 // one Gilgamesh per part, so the arena follows where he spawns: part 1 on the round platform mid-bridge, part 3 the round
-// room at the east end; part 2 is trash on the bridge between them. Both floors are 20y circles in the vnavmesh mesh
+// room at the east end; part 2 is trash on the bridge between them, left to the normal AI
+// (Gilgamesh isn't there, so no module runs). Both floors are 20y circles in the vnavmesh mesh
 // (part 1 within 0.04y, part 3 within 0.25y), with the bridge or corridor running off the west side.
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 76, NameID = 2665, Incomplete = true)]
 public class T08BigBridge(ModuleInit init) : BossModule(init, init.Primary.Position.X < 0 ? PlatformCenter : RoomCenter, new ArenaBoundsCircle(20))
