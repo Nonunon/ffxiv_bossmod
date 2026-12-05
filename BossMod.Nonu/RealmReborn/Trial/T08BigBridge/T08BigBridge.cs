@@ -137,7 +137,7 @@ class T08BigBridgeStates : StateMachineBuilder
 // room at the east end; part 2 is trash on the bridge between them, left to the normal AI
 // (Gilgamesh isn't there, so no module runs). Both floors are 20y circles in the vnavmesh mesh
 // (part 1 within 0.04y, part 3 within 0.25y), with the bridge or corridor running off the west side.
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 76, NameID = 2665, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 76, NameID = 2665)]
 public class T08BigBridge(ModuleInit init) : BossModule(init, init.Primary.Position.X < 0 ? PlatformCenter : RoomCenter, new ArenaBoundsCircle(20))
 {
     private static readonly WPos PlatformCenter = new(-55.25f, 0);
