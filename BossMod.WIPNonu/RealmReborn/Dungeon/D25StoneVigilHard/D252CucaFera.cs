@@ -61,23 +61,25 @@ class CannonHints(BossModule module) : BossComponent(module)
             hints.Add("Vertigo: fire away");
         var knights = Module.Enemies(OID.HouseDurendaireKnight).Concat(Module.Enemies(OID.HouseDurendaireKnight1))
             .Concat(Module.Enemies(OID.HouseDurendaireKnight2)).Concat(Module.Enemies(OID.HouseDurendaireKnight3)).Count(k => !k.IsDead);
-        if (knights < 4)
-            hints.Add($"Knights alive: {knights}/4, if they all fall Hard Stomp wipes");
+        hints.Add(knights > 0 ? $"Knights alive: {knights}/4" : "Knights alive: 0/4, Enrage imminent!");
     }
 }
 
 // The AI mans the nearest free cannon (interact with its Bertha seat), then fires Iron Kiss at adds (see BestAddShot) or the
 // boss, holding off her while she reflects. Using a cannon puts you in the OperatingSiegeMachine condition with the seat
 // targeted, and untargeting it gets you out (Nonu). Our own seat comes from that condition (ws.Client.BallistaMode); other
-// players are taken as seated while they target a seat from 2.0-3.2y behind it. Hard Stomp comes as often as every 9s and
-// Spindly Finger has a 30s recast, so one stunner per cast: the seated player whose last Spindly Finger is oldest, with anyone
-// ready joining in 2s into the cast if she isn't stunned yet. A Whipstream roll toward this corner (its line shows ~2.8s before
-// it gets there) gets the AI off the cannon (clear target), out of the path, and back on a seat out of it; the stunner stays
-// put through its stomp. Falling Sky (2336, no cast) at the pull throws everyone out of the seats.
+// players are taken as seated while they target a seat from within 3.3y. Hard Stomp comes as often as every 9s and Spindly
+// Finger has a 30s recast, so one stunner per cast: the seated player whose last Spindly Finger is oldest, with anyone ready
+// joining in 2s into the cast if she isn't stunned yet. The AI gets off the cannon (clear target) for a Whipstream roll toward
+// this corner (its line shows ~2.8s before it gets there) and for Paleoaevis on it that no other cannon covers, then sits back
+// down on the nearest free seat once the roll has passed and the adds are dead; the stunner stays put through its stomp.
+// Falling Sky (2336, no cast) at the pull and later throws everyone out of the seats.
 class Cannons(BossModule module) : BossComponent(module)
 {
-    private const float SeatMin = 1.9f, SeatMax = 3.3f; // seated players sat 2.0-3.2y from their seat in two runs
-    private const float SeatOffset = 2.6f; // where a seated player sits, outward from the seat
+    private const float SeatMax = 3.3f; // seated players sat 2.0-3.2y from their seat on 12-04, 1-2y on 12-05
+    private const float SeatOffset = 1.5f; // where a seated player sits, outward from the seat
+    private const float SeatInteract = 1.5f; // walk this close before interacting
+    private const float AddReach = 8; // Paleoaevis this close count as on us
     private const float SeatReach = 4; // anyone this close to a seat is taken to be using it
     private const float ShotRadius = 5;
     private const float MinShot = 15; // TODO: real minimum unknown (wiki: too close can't be hit); humans never fired under 14.5y
@@ -108,9 +110,15 @@ class Cannons(BossModule module) : BossComponent(module)
     {
         if (p == Raid.Player())
             return WorldState.Client.BallistaMode;
-        return WorldState.Actors.Find(p.TargetID) is var t && t != null && t.OID == (uint)OID.Seat
-            && p.Position.InCircle(t.Position, SeatMax) && !p.Position.InCircle(t.Position, SeatMin);
+        return WorldState.Actors.Find(p.TargetID) is var t && t != null && t.OID == (uint)OID.Seat && p.Position.InCircle(t.Position, SeatMax);
     }
+
+    // Paleoaevis sit on whoever mans a cannon (autos plus Electric Velitation aimed at them); the cannon can't hit them that
+    // close (under MinShot), only another seated player 15-40y off can. Nonu's 12-05 AST run: 4 arrived at +83.6 and lived to
+    // the wipe. Those nobody else can shoot get fought by hand.
+    private List<Actor> PaleoaevisOn(Actor actor) => [.. Module.Enemies(OID.Paleoaevis)
+        .Where(a => !a.IsDead && a.IsTargetable && a.Position.InCircle(actor.Position, AddReach)
+            && !Players.Any(p => p != actor && Seated(p) && a.Position.InCircle(p.Position, MaxShot) && !a.Position.InCircle(p.Position, MinShot)))];
 
     // only a roll is worth getting off for: at L50 it did 1130-2170 to a seated player, Electric Velitation 540-770 (and the
     // Paleoaevis follow whoever sits, aiming it at them), Cannonball Ricochet 660-1170 to every seated player regardless
@@ -133,12 +141,32 @@ class Cannons(BossModule module) : BossComponent(module)
         if (boss.IsDead)
             return;
 
+        // she only takes cannon fire (no job action touched her in Nonu's 12-05 AST run), so the AI shouldn't pick her as a target
+        hints.SetPriority(boss, AIHints.Enemy.PriorityPointless);
+        var onMe = PaleoaevisOn(actor);
+
         if (!Seated(actor))
         {
+            // Paleoaevis on us that no other cannon can shoot: kill them by hand before sitting back down
+            if (onMe.Count > 0)
+            {
+                foreach (var a in onMe)
+                    hints.SetPriority(a, 1);
+                return;
+            }
             var taken = Players.Where(p => p != actor && Seated(p)).Select(p => WorldState.Actors.Find(p.TargetID)).ToList();
-            hints.InteractWithTarget = Module.Enemies(OID.Seat)
-                .Where(s => !taken.Contains(s) && !Players.Any(p => p != actor && p.Position.InCircle(s.Position, SeatReach)) && SeatClear(slot, actor, s))
+            var seat = Module.Enemies(OID.Seat)
+                .Where(s => !taken.Contains(s) && !Players.Any(p => p != actor && p.Position.InCircle(s.Position, SeatReach)))
                 .MinBy(s => (s.Position - actor.Position).LengthSq());
+            // a roll heading for that seat: wait it out nearby rather than run across the room for another (12-05: 27y trips)
+            if (seat == null || !SeatClear(slot, actor, seat))
+                return;
+            hints.InteractWithTarget = seat;
+            // the seat only takes the interact from close (Nonu sat 1-2y from it); core's interact goal scores 3.5y nearly as well,
+            // and the AI stood 2y off for 8s on 12-05 until Nonu stepped in
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(seat.Position, SeatInteract, 10));
+            // a hard cast would hold the interact off
+            hints.MaxCastTime = 0;
             return;
         }
 
@@ -157,7 +185,7 @@ class Cannons(BossModule module) : BossComponent(module)
             }
         }
 
-        if (!stunning && InRoll(slot, actor, actor.Position))
+        if (!stunning && (InRoll(slot, actor, actor.Position) || onMe.Count > 0))
         {
             Leaving = true;
             hints.WantClearTarget = true;
