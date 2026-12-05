@@ -18,7 +18,7 @@ public enum AID : uint
     RadiantBreath = 689, // Boss->self, 3.0s cast, sheet: range 20 circle; hits only past melee (safe at 5.8, hit at 9.4-19.3)
     BlazingTrail = 1277, // Wyvern->self, no cast, range 15+R width 11 rect, at its target about every 8s
     Triumvirate = 1278, // Boss->self, 0.5s cast, range 9+R cone, at the tank, also hits anyone else in front (seen 47 degrees off)
-    MeanThrash = 1279, // Boss->self, 2.0s cast, range 6+R 120-degree cone, behind him (the cast carries his facing)
+    MeanThrash = 1279, // Boss->self, 2.0s cast, range 6+R 120-degree cone, behind him (the cast rotation already points backwards)
     FearItself = 1280, // Boss->self, 6.0s cast, sheet: range 54+R circle; hits only past melee (safe at 2.1, hit at 14.3), hysteria
     Bravery = 1281, // Wyvern->Boss, 2.5s cast, single-target, buffs him, not interruptible
     SpikedTail = 1309, // Wyvern->player, no cast, single-target
@@ -33,7 +33,7 @@ public enum SID : uint
 }
 
 class WhiteBreath(BossModule module) : Components.StandardAOEs(module, AID.WhiteBreath, new AOEShapeCone(14, 60.Degrees()));
-class MeanThrash(BossModule module) : Components.StandardAOEs(module, AID.MeanThrash, new AOEShapeCone(10, 60.Degrees(), 180.Degrees())); // synced party: tank in front at 4y never hit, the one behind was
+class MeanThrash(BossModule module) : Components.StandardAOEs(module, AID.MeanThrash, new AOEShapeCone(10, 60.Degrees())); // synced party: tank in front at 4y never hit, the one behind was; the cast faces away from the tank, the event toward him
 class BallOfFire(BossModule module) : Components.StandardAOEs(module, AID.BallOfFire, 6);
 class BallOfIce(BossModule module) : Components.StandardAOEs(module, AID.BallOfIce, 6);
 class FirePatch(BossModule module) : Components.Voidzone(module, 6, (uint)OID.FirePatch); // TODO: patch size unmeasured, drawn as the ball's 6y
