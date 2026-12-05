@@ -147,7 +147,7 @@ class T101GilgameshAndEnkiduStates : StateMachineBuilder
 }
 
 // outdoor platform; players stayed within ~21.5y of the middle apart from the west side, where the way in is
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 85, NameID = 3304, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 85, NameID = 3304)]
 public class T101GilgameshAndEnkidu(ModuleInit init) : BossModule(init, new(-129.6f, 0), new ArenaBoundsCircle(22))
 {
     // wiki: kill Enkidu first, each tank keeps one boss

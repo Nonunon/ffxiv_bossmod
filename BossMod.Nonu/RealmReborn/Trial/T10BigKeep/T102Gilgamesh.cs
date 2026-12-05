@@ -209,7 +209,7 @@ class T102GilgameshStates : StateMachineBuilder
 }
 
 // inside the keep: players and the Dragon's Heads stayed within ~20y of the middle (the walkway in from part 1 is west)
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 85, NameID = 2665, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 85, NameID = 2665)]
 public class T102Gilgamesh(ModuleInit init) : BossModule(init, new(-25.6f, 0), new ArenaBoundsCircle(20))
 {
     // wiki: free the chained player, and kill at least three Dragon's Heads before they fly off (50s) into Dragonstrike
