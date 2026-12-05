@@ -79,7 +79,7 @@ class Cannons(BossModule module) : BossComponent(module)
     private const float SeatMax = 3.3f; // seated players sat 2.0-3.2y from their seat on 12-04, 1-2y on 12-05
     private const float SeatOffset = 1.5f; // where a seated player sits, outward from the seat
     private const float SeatInteract = 1.5f; // walk this close before interacting
-    private const float AddReach = 8; // Paleoaevis this close count as on us
+    private const float AddReach = 15; // adds targeting us this close get fought by hand
     private const float SeatReach = 4; // anyone this close to a seat is taken to be using it
     private const float ShotRadius = 5;
     private const float MinShot = 15; // TODO: real minimum unknown (wiki: too close can't be hit); humans never fired under 14.5y
@@ -113,11 +113,12 @@ class Cannons(BossModule module) : BossComponent(module)
         return WorldState.Actors.Find(p.TargetID) is var t && t != null && t.OID == (uint)OID.Seat && p.Position.InCircle(t.Position, SeatMax);
     }
 
-    // Paleoaevis sit on whoever mans a cannon (autos plus Electric Velitation aimed at them); the cannon can't hit them that
-    // close (under MinShot), only another seated player 15-40y off can. Nonu's 12-05 AST run: 4 arrived at +83.6 and lived to
-    // the wipe. Those nobody else can shoot get fought by hand.
-    private List<Actor> PaleoaevisOn(Actor actor) => [.. Module.Enemies(OID.Paleoaevis)
-        .Where(a => !a.IsDead && a.IsTargetable && a.Position.InCircle(actor.Position, AddReach)
+    // Adds fighting us (their target is us): Paleoaevis sit on whoever mans a cannon (autos plus Electric Velitation aimed at
+    // them), and the cannon can't hit them that close (under MinShot); only another seated player 15-40y off can. Nonu's 12-05
+    // AST run: 4 arrived at +83.6 and lived to the wipe. Those nobody else can shoot get fought by hand, off the cannon. Going by
+    // their target rather than distance keeps the AI from flipping between seat and fight as they shuffle around (12-05 panic).
+    private List<Actor> AddsOnMe(Actor actor) => [.. Module.Enemies(OID.Paleoaevis).Concat(Module.Enemies(OID.Sordes))
+        .Where(a => !a.IsDead && a.IsTargetable && a.TargetID == actor.InstanceID && a.Position.InCircle(actor.Position, AddReach)
             && !Players.Any(p => p != actor && Seated(p) && a.Position.InCircle(p.Position, MaxShot) && !a.Position.InCircle(p.Position, MinShot)))];
 
     // only a roll is worth getting off for: at L50 it did 1130-2170 to a seated player, Electric Velitation 540-770 (and the
@@ -143,11 +144,11 @@ class Cannons(BossModule module) : BossComponent(module)
 
         // she only takes cannon fire (no job action touched her in Nonu's 12-05 AST run), so the AI shouldn't pick her as a target
         hints.SetPriority(boss, AIHints.Enemy.PriorityPointless);
-        var onMe = PaleoaevisOn(actor);
+        var onMe = AddsOnMe(actor);
 
         if (!Seated(actor))
         {
-            // Paleoaevis on us that no other cannon can shoot: kill them by hand before sitting back down
+            // adds on us that no other cannon can shoot: kill them by hand before sitting back down
             if (onMe.Count > 0)
             {
                 foreach (var a in onMe)
@@ -162,11 +163,14 @@ class Cannons(BossModule module) : BossComponent(module)
             if (seat == null || !SeatClear(slot, actor, seat))
                 return;
             hints.InteractWithTarget = seat;
-            // the seat only takes the interact from close (Nonu sat 1-2y from it); core's interact goal scores 3.5y nearly as well,
-            // and the AI stood 2y off for 8s on 12-05 until Nonu stepped in
-            hints.GoalZones.Add(AIHints.GoalSingleTarget(seat.Position, SeatInteract, 10));
-            // a hard cast would hold the interact off
+            // the seat only takes the interact from close (Nonu sat 1-2y from it), but core's interact goal scores 101 within 2.09y
+            // and 100 within 3.5y, so the AI parked 2y off for 8s on 12-05 until Nonu stepped in; this goal outweighs it
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(seat.Position, SeatInteract, 100));
+            // the interact only goes through with no cast or animation lock; MaxCastTime holds vbm's own casts, and cancelling
+            // covers a rotation plugin's (Wrath Combo kept hard-casting at Cuca Fera)
             hints.MaxCastTime = 0;
+            if (actor.Position.InCircle(seat.Position, SeatReach))
+                hints.WantCancelCast = true;
             return;
         }
 
@@ -229,7 +233,12 @@ class Cannons(BossModule module) : BossComponent(module)
             Arena.Actor(s, Players.Any(p => Seated(p) && p.TargetID == s.InstanceID) ? ArenaColor.Object : ArenaColor.Safe, true);
     }
 }
-class ElectricVelitation(BossModule module) : Components.StandardAOEs(module, AID.ElectricVelitation, 5);
+// aimed at whoever the Paleoaevis are on, 4 of them chaining it 0.5-1.5s apart (540-770 each at L50): drawn, but not dodged,
+// since chasing every circle had the AI dancing instead of killing them or shooting (Nonu, 12-05)
+class ElectricVelitation : Components.StandardAOEs
+{
+    public ElectricVelitation(BossModule module) : base(module, AID.ElectricVelitation, 5) => Risky = false;
+}
 class TailChase(BossModule module) : Components.StandardAOEs(module, AID.TailChase, 4);
 
 // Spins out from the middle toward one corner cannon and back: an 8y circle about every 1.4s, out to ~16.8y along the
