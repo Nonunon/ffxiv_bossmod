@@ -35,26 +35,16 @@ class TyrannicBlare(BossModule module) : Components.StandardAOEs(module, AID.Tyr
 // run) and gives a 20s Doom (it killed Nonu once)
 class SoulDouse(BossModule module) : Components.CastHint(module, AID.SoulDouse, "Doom on a random player next");
 
-// Doom from Soul Douse: healing the target to full clears it (cactbot, wiki). vbm's healer AI only rushes Doom 1769, so the
-// doomed player is called out and marked for healers.
-class Doom(BossModule module) : BossComponent(module)
+// Doom from Soul Douse: healing the target to full clears it (cactbot, wiki). Core only treats Doom 1769 as a heal deadline on
+// its own, so DoomHint feeds this one to the healer AI and marks the target for healers; the doomed player also gets told.
+class Doom(BossModule module) : Components.DoomHint(module, (uint)SID.Doom, hint: "Doom: heal them to full!")
 {
-    private bool Doomed(Actor p) => p.FindStatus(SID.Doom) != null && p.HPMP.CurHP < p.HPMP.MaxHP;
-
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (Doomed(actor))
+        base.AddHints(slot, actor, hints);
+        if (actor.FindStatus(SID.Doom) != null && actor.HPMP.CurHP < actor.HPMP.MaxHP)
             hints.Add("Doom on you: get healed to full (Second Wind, potion)!");
     }
-
-    public override void AddGlobalHints(GlobalHints hints)
-    {
-        foreach (var p in Raid.WithoutSlot().Where(Doomed))
-            hints.Add($"Doom on {p.Name}: heal them to full!");
-    }
-
-    public override PlayerPriority CalcPriority(int pcSlot, Actor pc, int playerSlot, Actor player, ref uint customColor)
-        => Doomed(player) ? PlayerPriority.Interesting : PlayerPriority.Irrelevant;
 }
 
 // Vorpal Wheel gives Rotting Lungs; at each Rot Gas cast, everyone with it puffs a 6y Rot Gas around themselves 1.1s after the
