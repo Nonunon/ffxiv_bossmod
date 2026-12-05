@@ -24,13 +24,13 @@ public enum AID : uint
     BitterEnd = 3350, // Boss->self, no cast, range 8+R cone, on the tank (others hit up to 36 degrees off)
     IcewindB = 3337, // Helper->self, 2.5s cast, range 44+R width 4 rect
     Moonlight = 3338, // Helper->self, 2.0s cast, range 22+R circle, hit all 8 from 0.5 to 20.4y
-    Bloomshower = 3339, // Helper->self, 2.5s cast, range 8+R ?-degree cone, never hit anyone (see below)
+    Bloomshower = 3339, // Helper->self, 2.5s cast, petal, a 90-degree donut sector 4-8y outward (see below)
     IcewindTrigger = 3483, // Boss->self, no cast, single-target
     MoonlightTrigger = 3484, // Boss->self, no cast, single-target
     BloomshowerTrigger = 3485, // Boss->self, no cast, single-target
     IcewindA = 3511, // Helper->self, 2.5s cast, range 44+R width 4 rect
     MoonlightA = 3512, // Helper->self, 2.0s cast, range 22+R circle
-    BloomshowerA = 3513, // Helper->self, 2.5s cast, range 8+R ?-degree cone
+    BloomshowerA = 3513, // Helper->self, 2.5s cast, petal, a 90-degree donut sector 4-8y outward
 }
 
 public enum SID : uint
@@ -86,9 +86,12 @@ class Icewind(BossModule module) : Components.GenericAOEs(module)
 class Moonlight(BossModule module) : Components.RaidwideCast(module, AID.Moonlight);
 class MoonlightA(BossModule module) : Components.RaidwideCast(module, AID.MoonlightA);
 
-// Bloomshower: 24 petals in three rings round the middle (4 at 2y, 8 at 7.5y, 12 at 13y, 0.2-0.35s apart), 8y cones pointing outward.
-// In Nonu's synced run none of the 48 petals hit anyone, though players stood in front of and behind them as close as 1.2y,
-// and nothing landed a status. Left undrawn until a log shows a petal doing damage.
+// Bloomshower: 24 petals in three rings round the middle (4 at 2y, 8 at 7.5y, 12 at 13y, 0.2-0.35s apart), each pointing outward.
+// The sheet says an 8y cone with a flower omen, but the hollow middle is real: across two runs players stood 0.4-3.8y in front
+// of a petal unhurt, while two hits landed at 4.7 and 5.4y, 43 degrees off. A 4-8y, 90-degree donut sector fits every position
+// but one (a player 5.3y in front of a middle-ring petal, unhit); it is the quarter-donut Nonu saw in game.
+class Bloomshower(BossModule module) : Components.StandardAOEs(module, AID.Bloomshower, new AOEShapeDonutSector(4, 8, 45.Degrees()));
+class BloomshowerA(BossModule module) : Components.StandardAOEs(module, AID.BloomshowerA, new AOEShapeDonutSector(4, 8, 45.Degrees()));
 
 class InvisibleTouch(BossModule module) : Components.StandardAOEs(module, AID.InvisibleTouch, 8);
 class Dragonfire(BossModule module) : Components.StandardAOEs(module, AID.Dragonfire, new AOEShapeRect(41.5f, 2));
@@ -141,6 +144,8 @@ class T102GilgameshStates : StateMachineBuilder
             .ActivateOnEnter<WhirlwindSlash>()
             .ActivateOnEnter<BitterEnd>()
             .ActivateOnEnter<SwordDance>()
+            .ActivateOnEnter<Bloomshower>()
+            .ActivateOnEnter<BloomshowerA>()
             .ActivateOnEnter<Enchain>();
     }
 }
