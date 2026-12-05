@@ -20,7 +20,7 @@ public enum AID : uint
     Buffet = 3318, // WokenWind->self, no cast, range 4+R circle, knocks up whoever walks in
     Turbulence = 3319, // WokenWind->self, no cast, range 60 circle
     Missile = 3320, // Boss->players, 3.0s cast, range 6 circle
-    EerieSoundwave = 3321, // Boss->self, 3.0s cast, range 40+R ?-degree cone
+    EerieSoundwave = 3321, // Boss->self, 3.0s cast, range 40+R 30-degree cone
     WhiteWind = 3322, // Boss->Gilgamesh, 2.0s cast, single-target, heals him
     Cockcrow = 3323, // Gilgamesh->self, no cast, turns players into chickens
     Declaration = 3324, // Gilgamesh->self, no cast, range 40+R circle
@@ -49,7 +49,7 @@ class WhirlwindSlash(BossModule module) : Components.StandardAOEs(module, AID.Wh
 class Pradamante(BossModule module) : Components.StandardAOEs(module, AID.Pradamante, 6);
 class BitterEndCast(BossModule module) : Components.StandardAOEs(module, AID.BitterEndCast, new AOEShapeCone(10, 45.Degrees()));
 class BitterEnd(BossModule module) : Components.Cleave(module, AID.BitterEnd, new AOEShapeCone(10, 45.Degrees()), (uint)OID.Gilgamesh);
-class EerieSoundwave(BossModule module) : Components.StandardAOEs(module, AID.EerieSoundwave, new AOEShapeCone(41.5f, 45.Degrees())); // TODO: angle unseen (one cast, no hits), assumed 90
+class EerieSoundwave(BossModule module) : Components.StandardAOEs(module, AID.EerieSoundwave, new AOEShapeCone(41.5f, 15.Degrees())); // two casts, no hits; players 17 and 18 degrees off his facing stayed unhurt, so 30 at most
 class Missile(BossModule module) : Components.SpreadFromCastTargets(module, AID.Missile, 6);
 class AeroII(BossModule module) : Components.SpreadFromCastTargets(module, AID.AeroIITarget, 4);
 
