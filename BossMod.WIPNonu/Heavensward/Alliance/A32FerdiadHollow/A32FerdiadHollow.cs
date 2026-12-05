@@ -84,7 +84,7 @@ class A32FerdiadHollowStates : StateMachineBuilder
             .ActivateOnEnter<Blackbolt>()
             .ActivateOnEnter<BlackWind>()
             .ActivateOnEnter<Blackfire2>()
-            .ActivateOnEnter<JestersJig1>()
+            .ActivateOnEnter<JestersJig>()
             .ActivateOnEnter<JestersReap>()
             .ActivateOnEnter<JestersReward>()
             .ActivateOnEnter<JongleursX>()
@@ -104,7 +104,7 @@ class A32FerdiadHollowStates : StateMachineBuilder
 
 class Blackbolt(BossModule module) : Components.StackWithCastTargets(module, AID.Blackbolt, 6, 8);
 class Blackfire2(BossModule module) : Components.StandardAOEs(module, AID.Blackfire2, 14f);
-class JestersJig1(BossModule module) : Components.RaidwideCast(module, AID.JestersJig1);
+class JestersJig(BossModule module) : Components.RaidwideCastDelay(module, AID.JestersJig1, AID.JestersJig2, 2.0f);
 class JestersReap(BossModule module) : Components.StandardAOEs(module, AID.JestersReap, new AOEShapeCone(13.4f, 60.Degrees()));
 class JestersReward(BossModule module) : Components.StandardAOEs(module, AID.JestersReward, new AOEShapeCone(31.4f, 90.Degrees()));
 class JongleursX(BossModule module) : Components.SingleTargetCast(module, AID.JongleursX);
