@@ -24,6 +24,7 @@ public enum AID : uint
     DistressSignal = 4382, // Boss->self, no cast, single-target
     SelfDetonate = 4383, // Oppressor05->self, 16.0s cast, range 80+R circle
     TonzeMissile = 4384, // Boss/Oppressor05->self, 3.0s cast, single-target
+    ParticleCollision = 4391, // Alarum->self, 3.0s cast, range 3 circle
 }
 
 public enum IconID : uint
@@ -40,6 +41,7 @@ public enum TetherID : uint
 class PhotonSpaser(BossModule module) : Components.StandardAOEs(module, AID.PhotonSpaser, new AOEShapeRect(64.5f, 5));
 class ResinBomb1(BossModule module) : Components.StandardAOEs(module, AID.ResinBomb1, 5);
 class SelfDetonate(BossModule module) : Components.RaidwideCast(module, AID.SelfDetonate);
+class ParticleCollision(BossModule module) : Components.StandardAOEs(module, AID.ParticleCollision, 3);
 
 // TODO: Icon30 -> HydrothermalMissile1 (cast type 1, range 0): 4/4 marks, 6.1s later, 1 hit, 1 marked at once
 
@@ -55,6 +57,7 @@ class A1NOppressorStates : StateMachineBuilder
             .ActivateOnEnter<AlarumAdds>()
             .ActivateOnEnter<PhotonSpaser>()
             .ActivateOnEnter<ResinBomb1>()
+            .ActivateOnEnter<ParticleCollision>()
             .ActivateOnEnter<SelfDetonate>();
     }
 }

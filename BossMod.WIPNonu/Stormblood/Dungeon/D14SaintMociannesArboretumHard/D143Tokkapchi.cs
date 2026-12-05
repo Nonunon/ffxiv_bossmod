@@ -20,6 +20,7 @@ public enum AID : uint
     FromMud = 12605, // Boss->self, no cast, single-target
     Ability12606 = 12606, // Boss->location, no cast, ???
     Quagmire1 = 12828, // Helper->player, no cast, range 6 circle
+    Rapture = 13196, // ?->self, 3.0s cast, range 6 circle
     Corrupture = 13197, // MudSlime->self, 3.0s cast, range 60 circle
 }
 
@@ -31,6 +32,7 @@ public enum IconID : uint
 class MuddyPuddles(BossModule module) : Components.StandardAOEs(module, AID.MuddyPuddles, 4);
 class Mudsling(BossModule module) : Components.SingleTargetCast(module, AID.Mudsling);
 class RoyalFlush(BossModule module) : Components.StandardAOEs(module, AID.RoyalFlush, 8);
+class Rapture(BossModule module) : Components.StandardAOEs(module, AID.Rapture, 6);
 class Corrupture(BossModule module) : Components.RaidwideCast(module, AID.Corrupture);
 
 class Quagmire1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon139, AID.Quagmire1, 6, 5.2f);
@@ -49,6 +51,7 @@ class D143TokkapchiStates : StateMachineBuilder
             .ActivateOnEnter<MuddyPuddles>()
             .ActivateOnEnter<Mudsling>()
             .ActivateOnEnter<RoyalFlush>()
+            .ActivateOnEnter<Rapture>()
             .ActivateOnEnter<Corrupture>();
     }
 }

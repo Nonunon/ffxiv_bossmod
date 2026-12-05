@@ -45,6 +45,7 @@ public enum AID : uint
 
     SweetSteel = 6093,
     BeguilingMist = 6094,
+    VoidFireIV = 6095,
     TailDrive = 6097,
 
     Unknown = 6087,
@@ -102,6 +103,7 @@ class A22ForgallStates : StateMachineBuilder
             .ActivateOnEnter<Voidblood>()
             .ActivateOnEnter<SweetSteel>()
             .ActivateOnEnter<BeguilingMist>()
+            .ActivateOnEnter<VoidFireIV>()
             .ActivateOnEnter<EvilMist>()
             .ActivateOnEnter<HellWind>()
             .ActivateOnEnter<ManaExplosion>()
@@ -134,6 +136,7 @@ class VoidCall(BossModule module) : Components.StandardAOEs(module, AID.VoidCall
 class Voidblood(BossModule module) : Components.SpreadFromCastTargets(module, AID.Voidblood, 6f);
 class SweetSteel(BossModule module) : Components.StandardAOEs(module, AID.SweetSteel, new AOEShapeCone(16.2f, 60f.Degrees()));
 class BeguilingMist(BossModule module) : Components.CastInterruptHint(module, AID.BeguilingMist, canBeInterrupted: true, canBeStunned: true);
+class VoidFireIV(BossModule module) : Components.StandardAOEs(module, AID.VoidFireIV, 10f);
 class EvilMist(BossModule module) : Components.RaidwideCast(module, AID.EvilMist);
 class HellWind(BossModule module) : Components.RaidwideCast(module, AID.HellWind, "Raidwide (set HP to critical!)");
 class ManaExplosion(BossModule module) : Components.RaidwideCast(module, AID.ManaExplosion);
