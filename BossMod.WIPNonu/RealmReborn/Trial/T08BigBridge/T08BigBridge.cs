@@ -119,16 +119,14 @@ class T08BigBridgeStates : StateMachineBuilder
     }
 }
 
-// one Gilgamesh per part, so the arena follows where he spawns: part 1 is the wide stretch of the bridge (players stayed in
-// x -77..-38, z -16..11; narrow bridge either side, a candidate for the Arena Workbench), part 3 the round room at the east end
-// (19.5y in every direction from (126.3, 0)); part 2 is trash on the bridge between them
+// one Gilgamesh per part, so the arena follows where he spawns: part 1 on the round platform mid-bridge, part 3 the round
+// room at the east end; part 2 is trash on the bridge between them. Both floors are 20y circles in the vnavmesh mesh
+// (part 1 within 0.04y, part 3 within 0.25y), with the bridge or corridor running off the west side.
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 76, NameID = 2665, Incomplete = true)]
-public class T08BigBridge(ModuleInit init) : BossModule(init, init.Primary.Position.X < 0 ? BridgeCenter : RoomCenter, init.Primary.Position.X < 0 ? Bridge : Room)
+public class T08BigBridge(ModuleInit init) : BossModule(init, init.Primary.Position.X < 0 ? PlatformCenter : RoomCenter, new ArenaBoundsCircle(20))
 {
-    private static readonly WPos BridgeCenter = new(-57.5f, -2.5f);
-    private static readonly ArenaBoundsRect Bridge = new(19.5f, 14);
-    private static readonly WPos RoomCenter = new(126.3f, 0);
-    private static readonly ArenaBoundsCircle Room = new(19.5f);
+    private static readonly WPos PlatformCenter = new(-55.25f, 0);
+    private static readonly WPos RoomCenter = new(126.55f, 0);
 
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
