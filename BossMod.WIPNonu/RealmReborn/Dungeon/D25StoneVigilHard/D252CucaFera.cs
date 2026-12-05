@@ -185,7 +185,13 @@ class Cannons(BossModule module) : BossComponent(module)
                 return;
             hints.GoalZones.Add(AIHints.GoalSingleTarget(seat.Position, 2.5f, 100));
             if (actor.Position.InCircle(seat.Position, SeatRange))
+            {
                 hints.PotentialTargets.Add(new(seat, 0, false, "cannon seat") { ShouldBeTargeted = true });
+                // manning it is target, then interact (Nonu right-clicks it); core's interact alone never took (12-05), likely
+                // because the seat wasn't targeted yet
+                if (actor.TargetID == seat.InstanceID)
+                    hints.InteractWithTarget = seat;
+            }
             return;
         }
 
