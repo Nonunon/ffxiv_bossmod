@@ -41,9 +41,9 @@ public enum SID : uint
 
 public enum TetherID : uint
 {
-    Enchain1 = 1, // Boss->player
-    Enchain31 = 31, // Boss->player
-    Enchain57 = 57, // Boss->player
+    Enchain1 = 1, // Boss->player, picks the Enchain target ~0.3s before the cast (or swaps in from 57 as it lands)
+    Enchain31 = 31, // Boss->player, the chain itself, from the Iron Chain spawn until it dies
+    Enchain57 = 57, // Boss->player, picks the Enchain target ~0.8s before the cast
 }
 
 // Icewind: 22 lines 4y wide on a grid 8y apart (north-south from z -22, east-west from x -3.6), in two waves 2s apart; the second
@@ -128,7 +128,55 @@ class SwordDance(BossModule module) : Components.GenericAOEs(module, AID.SwordDa
     }
 }
 
-class Enchain(BossModule module) : Components.CastHint(module, AID.Enchain, "Chain incoming: kill the Iron Chain");
+// Enchain: Gilgamesh tethers a player (1 or 57) just before the 3s cast; when it lands they are Fettered (can't act or move,
+// bleeding) and an Iron Chain spawns where they stand. Wiki: the closer Gilgamesh is to the chain, the harder it is to kill, so
+// the target runs away from him while the tether is up (in Nonu's run the Sage ran 7.5y -> 20.6y). Everyone else kills the chain.
+class Enchain(BossModule module) : BossComponent(module)
+{
+    private const float KeepAway = 15;
+    private Actor? _target;
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (source == Module.PrimaryActor && tether.ID is (uint)TetherID.Enchain1 or (uint)TetherID.Enchain57)
+            _target = WorldState.Actors.Find(tether.Target);
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.Enchain)
+            _target = WorldState.Actors.Find(spell.TargetID) ?? _target;
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == AID.Enchain)
+            _target = null;
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (_target == actor)
+            hints.Add("Chained: get away from Gilgamesh!", (actor.Position - Module.PrimaryActor.Position).Length() < KeepAway);
+        else if (_target != null)
+            hints.Add("Chain incoming: kill the Iron Chain", false);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (_target == actor)
+            hints.AddForbiddenZone(ShapeDistance.Circle(Module.PrimaryActor.Position, KeepAway));
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (_target == null)
+            return;
+        Arena.AddLine(Module.PrimaryActor.Position, _target.Position, _target == pc ? ArenaColor.Danger : ArenaColor.Safe);
+        if (_target == pc)
+            Arena.AddCircle(Module.PrimaryActor.Position, KeepAway, ArenaColor.Danger);
+    }
+}
 
 class T102GilgameshStates : StateMachineBuilder
 {
