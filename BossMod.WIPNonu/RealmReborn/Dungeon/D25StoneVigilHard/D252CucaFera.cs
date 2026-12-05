@@ -34,13 +34,6 @@ public enum AID : uint
     FallingSky = 2336, // Boss->self, no cast, range 50+R circle
 }
 
-// the cannon's own actions, on the player's bar while seated (ground-targeted, 5y)
-public enum PlayerAID : uint
-{
-    IronKiss = 2237, // 1.0s cast, 2712 damage to everything in the circle
-    SpindlyFinger = 2238, // 1.0s cast, 452 damage and Stun, 30s recast (wiki)
-}
-
 public enum SID : uint
 {
     Stun = 149, // Bertha->Boss, Spindly Finger
@@ -74,15 +67,17 @@ class CannonHints(BossModule module) : BossComponent(module)
 }
 
 // The AI mans the nearest free cannon (interact with its Bertha seat), then fires Iron Kiss at adds (see BestAddShot) or the
-// boss, holding off her while she reflects. Using a cannon means targeting its seat, and untargeting it gets you out (Nonu); a
-// seated player sits 2.0-3.2y behind it, so seated is targeting a seat from that ring. vbm's auto-target keeps an ally target
-// by default and the seats sit in the ally slots, so the AI stays seated. Hard Stomp comes as often as every 9s and Spindly
-// Finger has a 30s recast, so one stunner per cast: the seated player whose last Spindly Finger is oldest, with anyone ready
-// joining in 2s into the cast if she isn't stunned yet. Falling Sky (2336, no cast) at the pull throws everyone out of the
-// seats.
+// boss, holding off her while she reflects. Using a cannon puts you in the OperatingSiegeMachine condition with the seat
+// targeted, and untargeting it gets you out (Nonu). Our own seat comes from that condition (ws.Client.BallistaMode); other
+// players are taken as seated while they target a seat from 2.0-3.2y behind it. Hard Stomp comes as often as every 9s and
+// Spindly Finger has a 30s recast, so one stunner per cast: the seated player whose last Spindly Finger is oldest, with anyone
+// ready joining in 2s into the cast if she isn't stunned yet. A Whipstream roll toward this corner (its line shows ~2.8s before
+// it gets there) gets the AI off the cannon (clear target), out of the path, and back on a seat out of it; the stunner stays
+// put through its stomp. Falling Sky (2336, no cast) at the pull throws everyone out of the seats.
 class Cannons(BossModule module) : BossComponent(module)
 {
     private const float SeatMin = 1.9f, SeatMax = 3.3f; // seated players sat 2.0-3.2y from their seat in two runs
+    private const float SeatOffset = 2.6f; // where a seated player sits, outward from the seat
     private const float SeatReach = 4; // anyone this close to a seat is taken to be using it
     private const float ShotRadius = 5;
     private const float MinShot = 15; // TODO: real minimum unknown (wiki: too close can't be hit); humans never fired under 14.5y
@@ -92,16 +87,11 @@ class Cannons(BossModule module) : BossComponent(module)
     // the seats and knights sit in the party's ally slots, so only real players count here
     private IEnumerable<Actor> Players => Raid.WithoutSlot(excludeNPCs: true);
 
-    // TODO: these belong in Roleplay's definitions; registered here so the pack can drive them on a stock core
-    private static readonly ActionID IronKiss = Register(PlayerAID.IronKiss);
-    private static readonly ActionID SpindlyFinger = Register(PlayerAID.SpindlyFinger);
-    private static ActionID Register(PlayerAID aid)
-    {
-        var id = ActionID.MakeSpell(aid);
-        if (ActionDefinitions.Instance[id] == null)
-            ActionDefinitions.Instance.RegisterSpell(id);
-        return id;
-    }
+    private static readonly ActionID IronKiss = ActionID.MakeSpell(Roleplay.AID.IronKiss);
+    private static readonly ActionID SpindlyFinger = ActionID.MakeSpell(Roleplay.AID.SpindlyFinger);
+
+    // set while the AI is getting off its seat, so the module keeps the zones it would otherwise clear for a seated player
+    public bool Leaving { get; private set; }
 
     // modules never see players' own casts, but each shot makes that corner's gun fire 2307/2308; the shooter sits next to it
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -116,9 +106,18 @@ class Cannons(BossModule module) : BossComponent(module)
 
     public bool Seated(Actor p)
     {
+        if (p == Raid.Player())
+            return WorldState.Client.BallistaMode;
         return WorldState.Actors.Find(p.TargetID) is var t && t != null && t.OID == (uint)OID.Seat
             && p.Position.InCircle(t.Position, SeatMax) && !p.Position.InCircle(t.Position, SeatMin);
     }
+
+    // only a roll is worth getting off for: at L50 it did 1130-2170 to a seated player, Electric Velitation 540-770 (and the
+    // Paleoaevis follow whoever sits, aiming it at them), Cannonball Ricochet 660-1170 to every seated player regardless
+    private bool InRoll(int slot, Actor actor, WPos pos) => Module.FindComponent<Whipstream>()?.ActiveAOEs(slot, actor).Any(a => a.Check(pos)) == true;
+
+    private bool SeatClear(int slot, Actor actor, Actor seat)
+        => !InRoll(slot, actor, seat.Position) && !InRoll(slot, actor, seat.Position + (seat.Position - Arena.Center).Normalized() * SeatOffset);
 
     // Diamondback's Invincibility lands 0.8s after its cast ends, so a shot fired then is still reflected (+27.7 and +112.6 in Nonu's
     // 12-04 13:57 solo run); hold from the cast start. The roll's Invincibility has no tell (model state 4 the same frame).
@@ -129,6 +128,7 @@ class Cannons(BossModule module) : BossComponent(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        Leaving = false;
         var boss = Module.PrimaryActor;
         if (boss.IsDead)
             return;
@@ -136,20 +136,32 @@ class Cannons(BossModule module) : BossComponent(module)
         if (!Seated(actor))
         {
             var taken = Players.Where(p => p != actor && Seated(p)).Select(p => WorldState.Actors.Find(p.TargetID)).ToList();
-            hints.InteractWithTarget = Module.Enemies(OID.Seat).Where(s => !taken.Contains(s) && !Players.Any(p => p != actor && p.Position.InCircle(s.Position, SeatReach)))
+            hints.InteractWithTarget = Module.Enemies(OID.Seat)
+                .Where(s => !taken.Contains(s) && !Players.Any(p => p != actor && p.Position.InCircle(s.Position, SeatReach)) && SeatClear(slot, actor, s))
                 .MinBy(s => (s.Position - actor.Position).LengthSq());
             return;
         }
 
         var target = boss.PosRot.XYZ();
         var reflecting = Reflecting(boss);
+        var stunning = false;
         if (boss.CastInfo?.IsSpell(AID.HardStomp) == true && boss.FindStatus(SID.Stun) == null)
         {
             var ready = Players.Where(p => Seated(p) && SpindlyReady(p)).ToList();
             var stunner = ready.MinBy(p => _lastSpindly.GetValueOrDefault(p.InstanceID));
             var late = boss.CastInfo.ElapsedTime > 2;
             if (SpindlyReady(actor) && (stunner == actor || late))
+            {
                 hints.ActionsToExecute.Push(SpindlyFinger, boss, ActionQueue.Priority.High, targetPos: target);
+                stunning = true;
+            }
+        }
+
+        if (!stunning && InRoll(slot, actor, actor.Position))
+        {
+            Leaving = true;
+            hints.WantClearTarget = true;
+            return;
         }
         if (BestAddShot(actor.Position, boss, reflecting) is { } add)
             hints.ActionsToExecute.Push(IronKiss, add, ActionQueue.Priority.Medium, targetPos: add.PosRot.XYZ());
@@ -247,10 +259,11 @@ class D252CucaFeraStates : StateMachineBuilder
 public class D252CucaFera(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // a seated player can't move, but the AI trying to (Electric Velitation circles on the seat) blocks the 1s cannon casts: the
-    // dead spells in Nonu's 13:57 run each ended right after the circle landed. Seated, the AI ignores zones and stays.
+    // dead spells in Nonu's 13:57 run each ended right after the circle landed. Seated, the AI ignores zones and stays, unless
+    // Cannons is getting it off the seat to dodge.
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (FindComponent<Cannons>()?.Seated(actor) == true)
+        if (FindComponent<Cannons>() is { } cannons && cannons.Seated(actor) && !cannons.Leaving)
         {
             hints.ForbiddenZones.Clear();
             hints.GoalZones.Clear();
