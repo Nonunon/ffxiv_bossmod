@@ -67,5 +67,5 @@ class T07HydraStates : StateMachineBuilder
 
 // round room, players reached 29.4-31.2y from the centre in every direction (Nonu's 20:05 unsynced run); 1y in from the edge so the AI
 // doesn't catch on the geometry there (Nonu)
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 75, NameID = 2161, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 75, NameID = 2161)]
 public class T07Hydra(ModuleInit init) : BossModule(init, new(-258, 18.5f), new ArenaBoundsCircle(30.5f));
