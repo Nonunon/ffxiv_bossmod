@@ -1,4 +1,4 @@
-namespace BossMod.RealmReborn.Dungeon.D25StoneVigilHard.Gowrow;
+namespace BossMod.RealmReborn.Dungeon.D25StoneVigilHard.D250Gowrow;
 
 public enum OID : uint
 {
@@ -69,9 +69,9 @@ class Bertha(BossModule module) : BossComponent(module)
     }
 }
 
-class GowrowStates : StateMachineBuilder
+class D250GowrowStates : StateMachineBuilder
 {
-    public GowrowStates(BossModule module) : base(module)
+    public D250GowrowStates(BossModule module) : base(module)
     {
         // runs from his first rise until his third knockdown's wave is dead, so the map stays up between rises; an active module
         // stays loaded after its primary despawns, and the later rises' own instances never activate (one active per type) and
@@ -84,7 +84,7 @@ class GowrowStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 25, NameID = 2780)]
-public class Gowrow(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
+public class D250Gowrow(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // outline hand-edited in Arena Workbench (2026-12-06), 53 points
     private static readonly WPos ArenaCenter = new(22.9f, -143.7f);
