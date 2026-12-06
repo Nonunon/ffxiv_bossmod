@@ -111,14 +111,17 @@ class Adds(BossModule module) : Components.AddsMulti(module, [(uint)OID.Paleoaev
 // - on a cannon: Spindly Finger on Hard Stomp (one stunner per cast, the seated player whose last one is oldest, anyone ready
 //   joins 2s in), else Iron Kiss on the best add cluster 15-40y off, else on her while she can be hit; she reflects shots while
 //   rolling or invincible (Cannonball Ricochet back on the shooter), so those hold
-// - gets off (untargets the seat) for a roll whose path covers it or for adds on it that no other cannon covers
+// - gets off (untargets the seat) for a roll or Velitation landing on it, or an add in melee that no other cannon covers;
+//   adds still walking in get shot
 class Cannons(BossModule module) : BossComponent(module)
 {
     private const float SeatRange = 3.5f; // seated players sat 1-3y from their seat
     private const float ShotRadius = 5;
     private const float MinShot = 15; // TODO: real minimum unknown (wiki: too close can't be hit); humans never fired under 14.5y
     private const float MaxShot = 40;
-    private const float AddReach = 15; // adds targeting us this close get fought by hand
+    private const float AddReach = 15; // off a cannon, adds targeting us this close get fought by hand instead of walking to a seat
+    private const float AddMelee = 6; // on a cannon, adds stay shootable until this close (12-05 16:04: leaving at 15y left the
+                                      // cannon with the pack still 3-4s out, walking in through its own shots)
     private const float SpindlyRecast = 30;
     private readonly Dictionary<ulong, DateTime> _lastSpindly = [];
     private IEnumerable<Actor> Players => Raid.WithoutSlot(excludeNPCs: true); // the seats and knights sit in ally slots
@@ -139,6 +142,7 @@ class Cannons(BossModule module) : BossComponent(module)
     }
 
     private bool InRoll(int slot, Actor actor, WPos pos) => Module.FindComponent<Whipstream>()?.ActiveAOEs(slot, actor).Any(a => a.Check(pos)) == true;
+    private bool InVelitation(int slot, Actor actor) => Module.FindComponent<ElectricVelitation>()?.ActiveAOEs(slot, actor).Any(a => a.Check(actor.Position)) == true;
 
     private bool CoveredByOthers(Actor actor, Actor add) => Players.Any(p => p != actor && Manning(p) && add.Position.InCircle(p.Position, MaxShot) && !add.Position.InCircle(p.Position, MinShot));
 
@@ -206,12 +210,18 @@ class Cannons(BossModule module) : BossComponent(module)
             }
         }
 
-        if (!stunning && (InRoll(slot, actor, actor.Position) || onMe.Count > 0))
+        // seated, nothing can be dodged, so get off for a roll or Velitation landing here, or an add that's reached us
+        if (!stunning && (InRoll(slot, actor, actor.Position) || InVelitation(slot, actor) || onMe.Any(a => a.Position.InCircle(actor.Position, AddMelee + a.HitboxRadius))))
         {
             Leaving = true;
             hints.WantClearTarget = true;
             return;
         }
+
+        // keep the seat targeted: a targeting preset (Retarget "Always") otherwise flips to her every few frames, and the
+        // condition drops ~0.5s after the seat is untargeted (12-05 16:04, Nonu's "priority target tester")
+        if (SeatOf(actor) is { } mine)
+            hints.PotentialTargets.Add(new(mine, 0, false, "cannon seat") { ShouldBeTargeted = true });
 
         var reflecting = Reflecting();
         if (BestAddShot(actor.Position, boss, reflecting) is { } add)
