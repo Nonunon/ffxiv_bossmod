@@ -118,8 +118,9 @@ class Cannons(BossModule module) : BossComponent(module)
     private const float SeatRange = 3.5f; // seated players sat 1-3y from their seat
     private const float ShotRadius = 5;
     private const float MinShot = 15; // TODO: real minimum unknown (wiki: too close can't be hit); humans never fired under 14.5y
-    private const float MaxShot = 34; // Iron Kiss says 40y, but the server rejected every request from ~36y off the seat (12-05 19:00 and
-                                      // 19:55: accepted to 35.6, rejected from 36.1), and the AI re-sent a rejected one ~7 times a second
+    private const float MaxShot = 32; // from the seat, not the player: Iron Kiss says 40y, but the server takes it to ~32.6y off the seat
+                                      // and rejects from ~32.7 (12-05 19:55 and 21:44, two different standing spots); the AI re-sent a
+                                      // rejected one ~7 times a second. 34y from the player still let 33-34y shots through at 21:44.
     private const float AddReach = 15; // off a cannon, adds targeting us this close get fought by hand instead of walking to a seat
     private const float AddMelee = 6; // on a cannon, adds stay shootable until this close (12-05 16:04: leaving at 15y left the
                                       // cannon with the pack still 3-4s out, walking in through its own shots)
@@ -156,7 +157,7 @@ class Cannons(BossModule module) : BossComponent(module)
     private bool InRoll(int slot, Actor actor, WPos pos) => Module.FindComponent<Whipstream>()?.ActiveAOEs(slot, actor).Any(a => a.Check(pos)) == true;
     private bool InVelitation(int slot, Actor actor) => Module.FindComponent<ElectricVelitation>()?.ActiveAOEs(slot, actor).Any(a => a.Check(actor.Position)) == true;
 
-    private bool CoveredByOthers(Actor actor, Actor add) => Players.Any(p => p != actor && Manning(p) && add.Position.InCircle(p.Position, MaxShot) && !add.Position.InCircle(p.Position, MinShot));
+    private bool CoveredByOthers(Actor actor, Actor add) => Players.Any(p => p != actor && Manning(p) && (SeatOf(p)?.Position ?? p.Position) is var o && add.Position.InCircle(o, MaxShot) && !add.Position.InCircle(o, MinShot));
 
     private List<Actor> AddsOnMe(Actor actor) => [.. Module.Enemies(OID.Paleoaevis).Concat(Module.Enemies(OID.Sordes))
         .Where(a => !a.IsDead && a.IsTargetable && a.TargetID == actor.InstanceID && a.Position.InCircle(actor.Position, AddReach) && !CoveredByOthers(actor, a))];
@@ -247,7 +248,7 @@ class Cannons(BossModule module) : BossComponent(module)
     // more: Sordes running past re-picked the best add every 0.2s (12-05 19:00 +47..+55), restarting the 1s cast over and over.
     private Actor? BestAddShot(Actor shooter, Actor boss, bool reflecting)
     {
-        var from = shooter.Position;
+        var from = SeatOf(shooter)?.Position ?? shooter.Position;
         var adds = Module.Enemies(OID.Paleoaevis).Concat(Module.Enemies(OID.Sordes)).Where(a => !a.IsDead && a.IsTargetable).ToList();
         Actor? best = null, kept = null;
         float bestScore = 0, keptScore = 0;
