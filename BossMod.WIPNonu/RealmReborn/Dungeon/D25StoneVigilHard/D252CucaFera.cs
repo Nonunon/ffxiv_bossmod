@@ -124,6 +124,8 @@ class Cannons(BossModule module) : BossComponent(module)
                                       // cannon with the pack still 3-4s out, walking in through its own shots)
     private const float SpindlyRecast = 30;
     private readonly Dictionary<ulong, DateTime> _lastSpindly = [];
+    private readonly Dictionary<ulong, ulong> _aim = []; // shooter -> add it's shooting at
+    private DateTime _diamondbackEnd;
     private IEnumerable<Actor> Players => Raid.WithoutSlot(excludeNPCs: true); // the seats and knights sit in ally slots
 
     private static readonly ActionID IronKiss = ActionID.MakeSpell(Roleplay.AID.IronKiss);
@@ -134,11 +136,20 @@ class Cannons(BossModule module) : BossComponent(module)
     private Actor? SeatOf(Actor p) => WorldState.Actors.Find(p.TargetID) is { OID: (uint)OID.Seat } s && p.Position.InCircle(s.Position, SeatRange) ? s : null;
     public bool Manning(Actor p) => SeatOf(p) != null && (p != Raid.Player() || WorldState.Client.BallistaMode);
 
+    // Diamondback's status lands 1.1-1.2s after the cast ends (12-05 19:00: 403.5 -> 404.6, 488.4 -> 489.6), and a shot fired in
+    // that gap got reflected, so the hold bridges it (2s, or until the status shows)
     public bool Reflecting()
     {
         var boss = Module.PrimaryActor;
         return Module.FindComponent<Whipstream>()?.Rolling == true || boss.CastInfo?.IsSpell(AID.Diamondback) == true
+            || WorldState.CurrentTime < _diamondbackEnd.AddSeconds(2)
             || boss.FindStatus(SID.InvincibilityDiamondback) != null || boss.FindStatus(SID.InvincibilityRoll) != null;
+    }
+
+    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
+    {
+        if (caster == Module.PrimaryActor && spell.IsSpell(AID.Diamondback))
+            _diamondbackEnd = WorldState.CurrentTime;
     }
 
     private bool InRoll(int slot, Actor actor, WPos pos) => Module.FindComponent<Whipstream>()?.ActiveAOEs(slot, actor).Any(a => a.Check(pos)) == true;
@@ -224,19 +235,22 @@ class Cannons(BossModule module) : BossComponent(module)
             hints.PotentialTargets.Add(new(mine, 0, false, "cannon seat") { ShouldBeTargeted = true });
 
         var reflecting = Reflecting();
-        if (BestAddShot(actor.Position, boss, reflecting) is { } add)
+        if (BestAddShot(actor, boss, reflecting) is { } add)
             hints.ActionsToExecute.Push(IronKiss, add, ActionQueue.Priority.Medium, targetPos: add.PosRot.XYZ());
         else if (!reflecting)
             hints.ActionsToExecute.Push(IronKiss, boss, ActionQueue.Priority.Medium, targetPos: boss.PosRot.XYZ());
     }
 
     // Iron Kiss goes on the add whose circle catches the most adds, 15-40y off; the boss counts half when she can be hit, and a
-    // circle that would touch her while she reflects is skipped.
-    private Actor? BestAddShot(WPos from, Actor boss, bool reflecting)
+    // circle that would touch her while she reflects is skipped. The aim sticks to its add until another catches at least one
+    // more: Sordes running past re-picked the best add every 0.2s (12-05 19:00 +47..+55), restarting the 1s cast over and over.
+    private Actor? BestAddShot(Actor shooter, Actor boss, bool reflecting)
     {
+        var from = shooter.Position;
         var adds = Module.Enemies(OID.Paleoaevis).Concat(Module.Enemies(OID.Sordes)).Where(a => !a.IsDead && a.IsTargetable).ToList();
-        Actor? best = null;
-        var bestScore = 0f;
+        Actor? best = null, kept = null;
+        float bestScore = 0, keptScore = 0;
+        _aim.TryGetValue(shooter.InstanceID, out var aimed);
         foreach (var a in adds)
         {
             if (!a.Position.InCircle(from, MaxShot) || a.Position.InCircle(from, MinShot))
@@ -245,12 +259,23 @@ class Cannons(BossModule module) : BossComponent(module)
             if (onBoss && reflecting)
                 continue;
             var score = adds.Count(o => o.Position.InCircle(a.Position, ShotRadius + o.HitboxRadius)) + (onBoss ? 0.5f : 0) - a.HPRatio * 0.1f;
+            if (a.InstanceID == aimed)
+            {
+                kept = a;
+                keptScore = score;
+            }
             if (score > bestScore)
             {
                 bestScore = score;
                 best = a;
             }
         }
+        if (kept != null && keptScore > bestScore - 1)
+            best = kept;
+        if (best != null)
+            _aim[shooter.InstanceID] = best.InstanceID;
+        else
+            _aim.Remove(shooter.InstanceID);
         return best;
     }
 
