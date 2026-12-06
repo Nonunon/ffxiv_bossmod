@@ -118,12 +118,14 @@ class Cannons(BossModule module) : BossComponent(module)
     private const float SeatRange = 3.5f; // seated players sat 1-3y from their seat
     private const float ShotRadius = 5;
     private const float MinShot = 15; // TODO: real minimum unknown (wiki: too close can't be hit); humans never fired under 14.5y
-    private const float MaxShot = 32; // from the seat, not the player: Iron Kiss says 40y, but the server takes it to ~32.6y off the seat
-                                      // and rejects from ~32.7 (12-05 19:55 and 21:44, two different standing spots); the AI re-sent a
-                                      // rejected one ~7 times a second. 34y from the player still let 33-34y shots through at 21:44.
+    // from the seat, not the player: Iron Kiss says 40y, but the server takes it to ~32.6y off the seat and rejects from ~32.7
+    // (12-05 19:55 and 21:44, two different standing spots); the AI re-sent a rejected one ~7 times a second. 34y from the
+    // player still let 33-34y shots through at 21:44.
+    private const float MaxShot = 32;
     private const float AddReach = 15; // off a cannon, adds targeting us this close get fought by hand instead of walking to a seat
-    private const float AddMelee = 6; // on a cannon, adds stay shootable until this close (12-05 16:04: leaving at 15y left the
-                                      // cannon with the pack still 3-4s out, walking in through its own shots)
+    // on a cannon, adds stay shootable until this close (12-05 16:04: leaving at 15y left the cannon with the pack still 3-4s
+    // out, walking in through its own shots)
+    private const float AddMelee = 6;
     private const float SpindlyRecast = 30;
     private readonly Dictionary<ulong, DateTime> _lastSpindly = [];
     private readonly Dictionary<ulong, ulong> _aim = []; // shooter -> add it's shooting at
