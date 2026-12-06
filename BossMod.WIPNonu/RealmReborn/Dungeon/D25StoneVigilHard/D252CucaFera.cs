@@ -259,7 +259,10 @@ class Cannons(BossModule module) : BossComponent(module)
             var onBoss = a.Position.InCircle(boss.Position, ShotRadius + boss.HitboxRadius);
             if (onBoss && reflecting)
                 continue;
-            var score = adds.Count(o => o.Position.InCircle(a.Position, ShotRadius + o.HitboxRadius)) + (onBoss ? 0.5f : 0) - a.HPRatio * 0.1f;
+            // two shots kill an add (5022 HP, 2712 a shot); one walking in on us comes first (12-05 20:56: a Paleoaevis on Nonu
+            // walked 42y -> 3y in 13s while the aim sat on a parked cluster 33y off; a +3 still lost to it), one on another player next
+            var threat = a.TargetID == shooter.InstanceID ? 10 : Players.Any(p => p.InstanceID == a.TargetID) ? 1 : 0;
+            var score = adds.Count(o => o.Position.InCircle(a.Position, ShotRadius + o.HitboxRadius)) + threat + (onBoss ? 0.5f : 0) - a.HPRatio * 0.1f;
             if (a.InstanceID == aimed)
             {
                 kept = a;
