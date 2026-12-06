@@ -118,7 +118,8 @@ class Cannons(BossModule module) : BossComponent(module)
     private const float SeatRange = 3.5f; // seated players sat 1-3y from their seat
     private const float ShotRadius = 5;
     private const float MinShot = 15; // TODO: real minimum unknown (wiki: too close can't be hit); humans never fired under 14.5y
-    private const float MaxShot = 40;
+    private const float MaxShot = 34; // Iron Kiss says 40y, but the server rejected every request from ~36y off the seat (12-05 19:00 and
+                                      // 19:55: accepted to 35.6, rejected from 36.1), and the AI re-sent a rejected one ~7 times a second
     private const float AddReach = 15; // off a cannon, adds targeting us this close get fought by hand instead of walking to a seat
     private const float AddMelee = 6; // on a cannon, adds stay shootable until this close (12-05 16:04: leaving at 15y left the
                                       // cannon with the pack still 3-4s out, walking in through its own shots)
