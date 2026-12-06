@@ -45,10 +45,12 @@ class StoolPelt(BossModule module) : Components.StandardAOEs(module, AID.StoolPe
 // Icon 1 on a player, 4.4s later he charges them (Streak, 6 wide). It hit the marked Red Mage at 18y and the Paladin on the way
 class Streak(BossModule module) : Components.GenericBaitAway(module, AID.Streak)
 {
+    private static readonly AOEShapeRect Shape = new(0, 3);
+
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
     {
         if (iconID == (uint)IconID.Streak)
-            CurrentBaits.Add(new(Module.PrimaryActor, actor, new AOEShapeRect(0, 3), WorldState.FutureTime(4.4f)));
+            CurrentBaits.Add(new(Module.PrimaryActor, actor, Shape, WorldState.FutureTime(4.4f)));
     }
 
     public override void Update()

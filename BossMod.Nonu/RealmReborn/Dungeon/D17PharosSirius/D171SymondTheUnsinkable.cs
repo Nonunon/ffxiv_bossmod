@@ -113,10 +113,12 @@ class ZombieWarHound(BossModule module) : Components.Adds(module, (uint)OID.Zomb
 // at 3 crystal stacks the player explodes for 6y, so they take it away from the party
 class CorruptingBurst(BossModule module) : Components.GenericBaitAway(module, centerAtTarget: true)
 {
+    private static readonly AOEShapeCircle Shape = new(6);
+
     public override void OnStatusGain(Actor actor, in ActorStatus status)
     {
         if ((SID)status.ID == SID.CorruptedCrystal && status.Extra >= 3)
-            CurrentBaits.Add(new(actor, actor, new AOEShapeCircle(6), WorldState.FutureTime(2.5f)));
+            CurrentBaits.Add(new(actor, actor, Shape, WorldState.FutureTime(2.5f)));
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)

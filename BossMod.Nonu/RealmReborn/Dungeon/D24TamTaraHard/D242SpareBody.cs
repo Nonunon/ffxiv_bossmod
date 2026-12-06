@@ -45,6 +45,7 @@ class CloudcoverPuddle(BossModule module) : Components.Voidzone(module, 6, OID.C
 // Soul Burst hit others out to 11.8y for 1100-1970, so whoever isn't taking a Soul keeps 12.5y clear of it.
 class CatchSpirits(BossModule module) : Components.GenericTowers(module)
 {
+    private static readonly AOEShapeCircle SoulShape = new(12.5f);
     private readonly List<(Actor Soul, int Slot)> _souls = [];
     private readonly Dictionary<ulong, DateTime> _spawned = [];
     private BitMask _openNearest; // nearest player to a Soul that's open to everyone: still the one to walk through a puddle for it
@@ -107,7 +108,7 @@ class CatchSpirits(BossModule module) : Components.GenericTowers(module)
         base.AddAIHints(slot, actor, assignment, hints);
         if (!TakesSoul(slot))
             foreach (var (soul, _) in _souls)
-                hints.AddForbiddenZone(new AOEShapeCircle(12.5f), soul.Position);
+                hints.AddForbiddenZone(SoulShape, soul.Position);
     }
 
     public override void AddGlobalHints(GlobalHints hints)

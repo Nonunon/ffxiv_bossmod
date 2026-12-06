@@ -54,17 +54,19 @@ class Frontal(BossModule module) : Components.Cleave(module, AID.AutoAttack, new
 class GravityOrb(BossModule module) : Components.Voidzone(module, 9.5f, (uint)OID.GravityOrb);
 class Graviball(BossModule module) : Components.GenericBaitAway(module, centerAtTarget: true)
 {
+    private static readonly AOEShapeCircle Shape = new(9.5f);
+
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
     {
         if (iconID == (uint)IconID.Graviball)
-            CurrentBaits.Add(new(Module.PrimaryActor, actor, new AOEShapeCircle(9.5f)));
+            CurrentBaits.Add(new(Module.PrimaryActor, actor, Shape));
     }
 
     // the icon doesn't always come (the 725s Graviball in the 2026-11-29 MCH run had none, and wasn't drawn), so the cast adds it too
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         if (spell.Action.ID == (uint)AID.Graviball && WorldState.Actors.Find(spell.TargetID) is { } t && !CurrentBaits.Any(b => b.Target == t))
-            CurrentBaits.Add(new(Module.PrimaryActor, t, new AOEShapeCircle(9.5f)));
+            CurrentBaits.Add(new(Module.PrimaryActor, t, Shape));
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
