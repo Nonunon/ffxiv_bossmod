@@ -29,7 +29,7 @@ public enum SID : uint
 }
 
 class VoidBlizzardIII(BossModule module) : Components.SingleTargetCast(module, AID.VoidBlizzardIII);
-class SlowCleanse(BossModule module) : Cleanse(module, (uint)SID.Slow, "Slow");
+class SlowCleanse(BossModule module) : Components.CleanseHint(module, (uint)SID.Slow, hint: "Esuna Slow!");
 // Icefall has no cast; the patch it leaves gives Frostbite while stood in
 class IcePatch(BossModule module) : Components.Voidzone(module, 5, (uint)OID.IcePatch);
 // cast on a corpse's spot, raising every dead Butler (and the Steward) within 8y; they get back up ~5s later. It hits no players.

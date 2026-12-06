@@ -23,6 +23,11 @@ public enum AID : uint
     WorldsEnd = 3267, // Waterspout->self, no cast, hits the player it spawned on (2.8-14.3y away, never missed), then it dies
 }
 
+public enum SID : uint
+{
+    Blind = 571, // Boss->player, from Ink Jet
+}
+
 class InkJet(BossModule module) : Components.StandardAOEs(module, AID.InkJet, new AOEShapeCone(34, 60.Degrees()));
 class InkBlot(BossModule module) : Components.StandardAOEs(module, AID.InkBlot, 5);
 // Each arm attacks its target with no cast: a 27y line 8y wide (hits within 8 degrees of its aim, out to 27.7y), late in the
@@ -132,15 +137,7 @@ class Arms(BossModule module) : Components.Adds(module, (uint)OID.KrakensArm, 2)
 class Tentacles(BossModule module) : Components.Adds(module, (uint)OID.Tentacle, 1);
 
 // Ink Jet blinds whoever it hits (571): cleanse it (wiki)
-class Blind(BossModule module) : BossComponent(module)
-{
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        foreach (var (i, p) in Raid.WithSlot())
-            if (p.FindStatus(571) != null)
-                hints.SetCleanseDeadline(i, DateTime.MinValue);
-    }
-}
+class Blind(BossModule module) : Components.CleanseHint(module, (uint)SID.Blind, hint: "Esuna Blind!");
 
 class D273KrakenStates : StateMachineBuilder
 {

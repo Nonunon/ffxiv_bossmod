@@ -54,18 +54,13 @@ class MarkOfDeath(BossModule module) : BossComponent(module)
 
 // Aqua Ball drops a 5y Slime puddle on random players with no tell (spread); Slime is a DoT, and a Tail Screw on a Slimed player
 // kills instead of leaving them at 1% (wiki), so the AI's healers cleanse it and the Tail Screw target gets called out
+class SlimeCleanse(BossModule module) : Components.CleanseHint(module, (uint)SID.Slime, hint: "Esuna Slime!");
+
 class Slime(BossModule module) : BossComponent(module)
 {
     private Actor? _screwTarget;
 
     private bool Slimed(Actor a) => a.FindStatus(SID.Slime) != null;
-
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        foreach (var (i, p) in Raid.WithSlot())
-            if (Slimed(p))
-                hints.SetCleanseDeadline(i, DateTime.MinValue);
-    }
 
     public override void AddGlobalHints(GlobalHints hints)
     {
@@ -93,7 +88,8 @@ class D271KarlabosStates : StateMachineBuilder
         TrivialPhase()
             .ActivateOnEnter<TailScrew>()
             .ActivateOnEnter<MarkOfDeath>()
-            .ActivateOnEnter<Slime>();
+            .ActivateOnEnter<Slime>()
+            .ActivateOnEnter<SlimeCleanse>();
     }
 }
 
