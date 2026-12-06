@@ -47,10 +47,17 @@ class Bertha(BossModule module) : BossComponent(module)
             hints.Add(Ready != null ? "Fire the Bertha level with Gowrow (interact)" : "Gowrow is up: the Bertha level with him lights up soon");
     }
 
-    // only once it's lit: walking over early (Nonu, 12-05 19:00) just stood the AI by a dead Bertha with Iceballs coming in
+    // only once it's lit: walking over early (Nonu, 12-05 19:00) just stood the AI by a dead Bertha with Iceballs coming in.
+    // Only from inside the hallway (12-05 20:56: dead and back at the entrance, core walked Nonu 98y to it), and not while a
+    // fight is going on near us (same run: it dragged Nonu toward the Bertha mid-fight with the Harriers); the Bertha stays lit
+    // until fired, so the adds come first. Once standing at it, fire anyway: it's instant, and a ranged add hovering 13-18y off
+    // flipped a 15y "on me" check every second.
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (Ready is { } b)
+        if (Ready is not { } b || actor.IsDead || !Arena.InBounds(actor.Position))
+            return;
+        var busy = WorldState.Actors.Any(e => e.Type == ActorType.Enemy && e.IsTargetable && !e.IsDead && e.InCombat && e.Position.InCircle(actor.Position, 20));
+        if (!busy || actor.Position.InCircle(b.Position, 6))
             hints.InteractWithTarget = b;
     }
 
