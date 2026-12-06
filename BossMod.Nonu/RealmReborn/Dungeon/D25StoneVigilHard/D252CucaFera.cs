@@ -306,7 +306,7 @@ class D252CucaFeraStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 25, NameID = 2775, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 25, NameID = 2775)]
 public class D252CucaFera(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // a seated player can't move, and the AI trying to (zones on the seat) blocks the cannon's 1s casts, so on a cannon the AI

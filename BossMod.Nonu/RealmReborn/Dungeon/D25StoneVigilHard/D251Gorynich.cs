@@ -48,7 +48,7 @@ class D251GorynichStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 25, NameID = 2778, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 25, NameID = 2778)]
 public class D251Gorynich(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     private static readonly WPos ArenaCenter = new(-62.1f, 11.4f);

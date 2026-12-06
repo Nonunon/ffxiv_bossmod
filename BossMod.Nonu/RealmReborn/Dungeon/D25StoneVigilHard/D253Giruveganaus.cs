@@ -52,7 +52,7 @@ class D253GiruveganausStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 25, NameID = 2774, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 25, NameID = 2774)]
 public class D253Giruveganaus(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     private static readonly WPos ArenaCenter = new(-128f, -55.9f);

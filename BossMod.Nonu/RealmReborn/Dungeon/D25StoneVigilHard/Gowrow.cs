@@ -83,7 +83,7 @@ class GowrowStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 25, NameID = 2780, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 25, NameID = 2780)]
 public class Gowrow(ModuleInit init) : BossModule(init, ArenaCenter, ArenaShape)
 {
     // outline hand-edited in Arena Workbench (2026-12-06), 53 points
