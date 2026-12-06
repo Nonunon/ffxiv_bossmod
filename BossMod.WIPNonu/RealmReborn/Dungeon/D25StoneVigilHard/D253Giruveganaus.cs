@@ -20,7 +20,9 @@ public enum AID : uint
 
 // TODO: angles not pinned down; ripper claw hit to 12 degrees and missed from 83, tail smash hit 11 degrees off his rear and missed at 41
 class RipperClaw(BossModule module) : Components.StandardAOEs(module, AID.RipperClaw, new AOEShapeCone(8.4f, 45.Degrees()));
-class TailSmash(BossModule module) : Components.StandardAOEs(module, AID.TailSmash, new AOEShapeCone(15.4f, 45.Degrees(), 180.Degrees()));
+// Tail Smash's cast rotation already points out his back (180 degrees from his facing in the 12-03 AST96 and 12-05 19:00 logs;
+// the hit itself carries his facing), so the cone goes along the cast rotation with no extra flip
+class TailSmash(BossModule module) : Components.StandardAOEs(module, AID.TailSmash, new AOEShapeCone(15.4f, 45.Degrees()));
 class Fireball(BossModule module) : Components.StandardAOEs(module, AID.Fireball, 6);
 class WildCharge(BossModule module) : Components.ChargeAOEs(module, AID.WildCharge, 4);
 
@@ -39,12 +41,14 @@ class D253GiruveganausStates : StateMachineBuilder
 {
     public D253GiruveganausStates(BossModule module) : base(module)
     {
+        // the clone outlives him (killed second), so the fight runs until both are down
         TrivialPhase()
             .ActivateOnEnter<RipperClaw>()
             .ActivateOnEnter<TailSmash>()
             .ActivateOnEnter<Fireball>()
             .ActivateOnEnter<WildCharge>()
-            .ActivateOnEnter<HeatBreath>();
+            .ActivateOnEnter<HeatBreath>()
+            .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed && Module.Enemies(OID.Clone).All(c => c.IsDeadOrDestroyed);
     }
 }
 
@@ -73,7 +77,8 @@ public class D253Giruveganaus(ModuleInit init) : BossModule(init, ArenaCenter, A
 
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
-        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        if (!PrimaryActor.IsDead)
+            Arena.Actor(PrimaryActor, ArenaColor.Enemy);
         Arena.Actors(Enemies(OID.Clone), ArenaColor.Enemy);
     }
 }
