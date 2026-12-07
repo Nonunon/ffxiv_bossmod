@@ -43,7 +43,14 @@ public enum AID : uint
     Explosion = 4060, // Bomb->self, no cast, range 24 circle
     BodyhurtBreakblock = 4902, // GordianHardhelm->self, no cast, range 20 ???
     Heavydoom = 4907, // Gobwalker->player, 2.0s cast, single-target
-    Gobbieboom = 4905, // GordianSoldier->self, no cast, range 30+R circle
+    Gobbieboom = 4905, // GordianSoldier->self, no cast, range 30+R circle, a Charged soldier's death blast, hits the whole party
+
+    // Magitek Gobwalker G-VII pilot actions (mount 61)
+    PilotHeavydoom = 4913, // player->enemy, Heavy
+    Cracklyplume = 4914, // player->self, range 10 cone, damage only in Normal (no stun seen)
+    PilotMeltyspume = 4915, // player->enemy
+    Stickyloom = 4916, // player->enemy, pulls the target into melee range, used to drag bombs
+    Recharge = 4917, // player->enemy, 2.0s cast
 }
 public enum SID : uint
 {
@@ -118,6 +125,82 @@ class Explosion(BossModule module) : Components.GenericAOEs(module, AID.Explosio
     }
 }
 
+// Bangyzoom gives Charge to soldiers within 20y of a Gobwidow; a Charged soldier blasts the whole party when it dies
+class Gobbieboom(BossModule module) : BossComponent(module)
+{
+    private IEnumerable<Actor> Charged() => Module.Enemies(OID.GordianSoldier).Where(a => !a.IsDead && a.FindStatus(SID.Charge) != null);
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (Charged().Any())
+            hints.Add("Charged soldier: raidwide when it dies");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var a in Charged())
+            if (a.HPRatio < 0.15f)
+                hints.AddPredictedDamage(Raid.WithSlot().Mask(), WorldState.FutureTime(3f), AIHints.PredictedDamageType.Raidwide);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc) => Arena.Actors(Charged(), ArenaColor.Danger);
+}
+
+// a player riding a Magitek Gobwalker G-VII (mount 61): drag bombs into the corner farthest from the party with Stickyloom
+// (it pulls the bomb into melee range), otherwise Cracklyplume groups of goblins and Meltyspume the target
+class GobwalkerPilot(BossModule module) : BossComponent(module)
+{
+    public const uint Mount = 61;
+    private static readonly WPos[] Corners = [new(-25f, -90f), new(25f, -90f), new(-25f, -60f), new(25f, -60f)];
+    private static readonly uint[] Goblins = [(uint)OID.GordianSoldier, (uint)OID.GordianSniper, (uint)OID.GordianHardhelm, (uint)OID.GordianHardmind];
+
+    private static void Press(AIHints hints, AID aid, Actor target, Actor actor, Angle? facing = null)
+    {
+        var id = ActionID.MakeSpell(aid);
+        if (ActionDefinitions.Instance[id] == null)
+            ActionDefinitions.Instance.RegisterSpell(id);
+        hints.ActionsToExecute.Push(id, target, ActionQueue.Priority.High, facingAngle: facing);
+    }
+
+    private WPos BombCorner(Actor pilot)
+    {
+        var party = Raid.WithoutSlot().Where(p => p != pilot && p.MountId != Mount && !p.IsDead).ToList();
+        return party.Count == 0 ? Corners[0] : Corners.MaxBy(c => party.Min(p => (p.Position - c).LengthSq()));
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (actor.MountId != Mount)
+            return;
+
+        var corner = BombCorner(actor);
+        var bomb = Module.Enemies(OID.Bomb).Where(b => !b.IsDead && !b.Position.InCircle(corner, 6f)).MinBy(b => (b.Position - actor.Position).LengthSq());
+        if (bomb != null)
+        {
+            var dist = (bomb.Position - actor.Position).Length();
+            if (dist is <= 14.5f and > 4f)
+                Press(hints, AID.Stickyloom, bomb, actor);
+            hints.GoalZones.Add(dist > 13f ? AIHints.GoalSingleTarget(bomb.Position, 12f, 2f) : AIHints.GoalSingleTarget(corner, 2f, 2f));
+            return;
+        }
+
+        var goblins = Goblins.SelectMany(Module.Enemies).Where(g => !g.IsDead && g.Position.InCircle(actor.Position, 9f + g.HitboxRadius)).ToList();
+        if (goblins.Count >= 2)
+        {
+            var aim = goblins.MaxBy(g => goblins.Count(o => o.Position.InCone(actor.Position, Angle.FromDirection(g.Position - actor.Position), 45f.Degrees())))!;
+            Press(hints, AID.Cracklyplume, actor, actor, Angle.FromDirection(aim.Position - actor.Position));
+        }
+
+        var target = WorldState.Actors.Find(actor.TargetID);
+        if (target != null && target.IsTargetable && !target.IsAlly && target.OID != (uint)OID.Bomb)
+        {
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(target.Position, 8f + target.HitboxRadius, 1f));
+            if (target.Position.InCircle(actor.Position, 9.5f + target.HitboxRadius))
+                Press(hints, AID.PilotMeltyspume, target, actor);
+        }
+    }
+}
+
 class Heavydoom(BossModule module) : Components.SingleTargetCast(module, AID.Heavydoom);
 
 class A2NGobwidowStates : StateMachineBuilder
@@ -131,6 +214,8 @@ class A2NGobwidowStates : StateMachineBuilder
             .ActivateOnEnter<Blitzstrahl>()
             .ActivateOnEnter<Bangyzoom>()
             .ActivateOnEnter<Explosion>()
+            .ActivateOnEnter<Gobbieboom>()
+            .ActivateOnEnter<GobwalkerPilot>()
             .Raw.Update = () => Module.PrimaryActor.IsDestroyed || Module.Enemies(OID.Exit1).Any(e => e.IsTargetable);
     }
 }
@@ -154,10 +239,12 @@ public class A2NGobwidow(ModuleInit init) : BossModule(init, ArenaCenter, arena)
             var e = hints.PotentialTargets[i];
             e.Priority = e.Actor.OID switch
             {
-                (uint)OID.GordianHardhelm or (uint)OID.GordianHardmind => 4,
-                (uint)OID.Gobwalker or (uint)OID.Gobwidow => 3,
-                (uint)OID.GordianSniper => 2,
-                (uint)OID.GordianSoldier or (uint)OID.JagdDoll => 1,
+                // wiki kill order: Breakblock buffers, Boomtype Gobwalker, Jagd Dolls, small goblins, Gobwidow last
+                (uint)OID.GordianHardhelm or (uint)OID.GordianHardmind => 5,
+                (uint)OID.Gobwalker => e.Actor.FindStatus(SID.SevereDamage) != null ? 1 : 4, // Severe Damage: stunned and bleeding out on its own
+                (uint)OID.JagdDoll => 3,
+                (uint)OID.GordianSniper or (uint)OID.GordianSoldier => 2,
+                (uint)OID.Gobwidow => 1,
                 (uint)OID.Bomb => AIHints.Enemy.PriorityUndesirable,
                 _ => e.Priority
             };
