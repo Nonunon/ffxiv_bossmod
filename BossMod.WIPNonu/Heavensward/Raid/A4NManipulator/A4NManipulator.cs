@@ -174,7 +174,7 @@ class CarnageZero(BossModule module) : Components.CastHint(module, AID.CarnageZe
 }
 
 // Discoid: a player gets the orb icon, then Steam Gaskets drift in from the edge toward them in pairs and burst on whoever touches them.
-// The party soaks them so the marked player isn't hit six times: tanks take as many as they meet, healers up to four, the rest two.
+// The party soaks them so the marked player isn't hit six times: tanks take as many as they meet, others while they stay above half HP (DPS at most two).
 class SteamGasket(BossModule module) : BossComponent(module)
 {
     private Actor? _target;
@@ -191,16 +191,28 @@ class SteamGasket(BossModule module) : BossComponent(module)
         }
     }
 
+    private int _hit = 3700; // what an orb did to the last non-tank it hit; ~3400-3650 on a synced AST, tanks take ~160
+
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        if (spell.Action.ID == (uint)AID.Explosion)
-            foreach (var t in spell.Targets)
-                if (Raid.FindSlot(t.ID) is var s && s >= 0)
-                    ++_taken[s];
+        if (spell.Action.ID != (uint)AID.Explosion)
+            return;
+        foreach (var t in spell.Targets)
+        {
+            if (Raid.FindSlot(t.ID) is var s && s >= 0)
+            {
+                ++_taken[s];
+                var dmg = t.Effects.Where(e => e.Type == ActionEffectType.Damage).Sum(e => e.DamageHealValue);
+                if (dmg > 0 && Raid[s]?.Role != Role.Tank)
+                    _hit = dmg;
+            }
+        }
     }
 
-    // tanks eat as many as they meet, healers can heal through a few more
-    private static int Cap(Actor a) => a.Role switch { Role.Tank => 99, Role.Healer => 4, _ => 2 };
+    // tanks barely feel them; anyone else goes for one more only while the hit leaves them at half HP or better,
+    // so a healer who keeps topping up keeps catching and someone low sits it out (DPS still stop at two)
+    private bool CanTake(int slot, Actor a) => a.Role == Role.Tank
+        || (a.HPMP.CurHP - _hit) >= a.HPMP.MaxHP / 2 && (a.Role == Role.Healer || _taken[slot] < 2);
 
     private List<(Actor gasket, Actor taker)> Assignments()
     {
@@ -208,7 +220,7 @@ class SteamGasket(BossModule module) : BossComponent(module)
         if (_target == null)
             return res;
         List<(int slot, Actor p)> free = [.. Raid.WithSlot().Where(ip => ip.Item2 != _target && ip.Item2.FindStatus((uint)SID.Quarantine) == null
-            && _taken[ip.Item1] < Cap(ip.Item2))];
+            && CanTake(ip.Item1, ip.Item2))];
         foreach (var g in Gaskets.OrderBy(g => (g.Position - _target.Position).LengthSq()))
         {
             var best = free.MinBy(ip => (ip.p.Position - g.Position).LengthSq() - (ip.p.Role == Role.Tank ? 25 : 0));
