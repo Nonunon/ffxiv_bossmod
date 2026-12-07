@@ -74,7 +74,8 @@ public enum TetherID : uint
     Ferrofluid = 38, // player->player
 }
 
-// The cleaves run on a fixed rhythm per form; show each one only shortly before it is due.
+// The man's Fluid Swings run on a fixed rhythm; show each one only shortly before it is due.
+// The hand and its Liquid Limb strike every few seconds (and the first one isn't predictable), so those stay always on.
 class TimedCleaves(BossModule module) : Components.GenericAOEs(module)
 {
     private const float ShowAhead = 2.5f;
@@ -88,13 +89,18 @@ class TimedCleaves(BossModule module) : Components.GenericAOEs(module)
     {
         AID.FluidSwing => [16.2f, 9.4f, 14.2f],
         AID.FluidSwingFinal => [3.1f, 24.4f, 6.5f, 15.3f],
-        AID.FluidStrike => [17.3f, 3.1f, 3.1f],
-        AID.FluidStrikeHands => [5.1f, 2.1f],
         _ => [],
     };
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
+        var boss = Module.PrimaryActor;
+        if (boss.IsTargetable && !boss.IsDead && boss.FindStatus(SID.Chiromorph) != null)
+            yield return new(_strikeHand, boss.Position, boss.Rotation);
+        foreach (var limb in Module.Enemies(OID.LiquidLimb))
+            if (limb.IsTargetable && !limb.IsDead)
+                yield return new(_strikeLimb, limb.Position, limb.Rotation);
+
         foreach (var (id, l) in _last)
         {
             var src = WorldState.Actors.Find(id);
@@ -103,18 +109,18 @@ class TimedCleaves(BossModule module) : Components.GenericAOEs(module)
             var gaps = Gaps(l.Aid);
             if (gaps.Length == 0)
                 continue;
-            var gap = l.Aid == AID.FluidStrikeHands ? gaps[(l.Count - 1) % gaps.Length] : gaps[Math.Min(l.Count - 1, gaps.Length - 1)];
+            var gap = gaps[Math.Min(l.Count - 1, gaps.Length - 1)];
             var next = l.Last.AddSeconds(gap);
             var left = (next - WorldState.CurrentTime).TotalSeconds;
             if (left is < ShowAhead and > -2)
-                yield return new(l.Aid is AID.FluidSwing or AID.FluidSwingFinal ? _swing : src.OID == (uint)OID.LiquidLimb ? _strikeLimb : _strikeHand, src.Position, src.Rotation, next);
+                yield return new(_swing, src.Position, src.Rotation, next);
         }
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         var aid = (AID)spell.Action.ID;
-        if (aid is AID.FluidSwing or AID.FluidSwingFinal or AID.FluidStrike or AID.FluidStrikeHands)
+        if (aid is AID.FluidSwing or AID.FluidSwingFinal)
         {
             var count = _last.TryGetValue(caster.InstanceID, out var l) && l.Aid == aid ? l.Count + 1 : 1;
             _last[caster.InstanceID] = (aid, count, WorldState.CurrentTime);
@@ -234,30 +240,64 @@ class Drainage(BossModule module) : Components.GenericBaitAway(module, AID.Drain
     }
 }
 
-// Ferrofluid: same charges push ~10y apart, so stack in the middle; opposite charges pull ~12-14y each, so start 30y+ apart
+// Ferrofluid: same charges Repel ~10-12y apart along the line between them, opposite charges get pulled ~12-14y each
+// (start 30y+ apart). Each pair gets one axis through the middle whose landing spots (and, for a pull, the whole path)
+// stay clear of the 8y pools; partners take the end of it on their own side.
 class Ferrofluid(BossModule module) : BossComponent(module)
 {
-    private readonly List<(Actor A, Actor B)> _pairs = [];
+    private const float PoolRadius = 8f;
+    private const float PullStart = 16f;
+    private readonly List<(Actor A, Actor B, WDir Axis)> _pairs = [];
     private DateTime _activation;
 
     private static bool Opposite(Actor a, Actor b) => (a.FindStatus(SID.PositiveCharge) != null) != (b.FindStatus(SID.PositiveCharge) != null);
 
-    private Actor? Partner(Actor actor)
+    private (Actor Partner, WDir Axis)? Pair(Actor actor)
     {
-        foreach (var (a, b) in _pairs)
+        foreach (var (a, b, axis) in _pairs)
         {
             if (a == actor)
-                return b;
+                return (b, axis);
             if (b == actor)
-                return a;
+                return (a, axis);
         }
         return null;
+    }
+
+    // the axis (as a direction, either end) that keeps the sampled radii farthest from any pool; ties go to the current pair line
+    private WDir BestAxis(Actor a, Actor b)
+    {
+        var current = (a.Position - b.Position).Normalized();
+        if (current == default)
+            current = new(1, 0);
+        var pools = Module.Enemies(OID.Pool).Where(p => !p.IsDestroyed).Select(p => p.Position).ToList();
+        if (pools.Count == 0)
+            return current;
+        float[] radii = Opposite(a, b) ? [3f, 6f, 9f, 12f, 15f, PullStart, 17.5f] : [9f, 10.5f, 12f, 13.5f];
+        var best = current;
+        var bestScore = float.MinValue;
+        for (var deg = 0; deg < 180; deg += 5)
+        {
+            var dir = ((float)deg).Degrees().ToDirection();
+            var clearance = float.MaxValue;
+            foreach (var r in radii)
+                foreach (var s in (ReadOnlySpan<float>)[1f, -1f])
+                    foreach (var pool in pools)
+                        clearance = Math.Min(clearance, (Module.Center + dir * (r * s) - pool).Length() - PoolRadius);
+            var score = Math.Min(clearance, 3f) - 0.01f * (1 - Math.Abs(dir.Dot(current)));
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = dir;
+            }
+        }
+        return best;
     }
 
     public override void OnTethered(Actor source, in ActorTetherInfo tether)
     {
         if (tether.ID == (uint)TetherID.Ferrofluid && WorldState.Actors.Find(tether.Target) is { } target)
-            _pairs.Add((source, target));
+            _pairs.Add((source, target, BestAxis(source, target)));
     }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
@@ -275,40 +315,41 @@ class Ferrofluid(BossModule module) : BossComponent(module)
         }
     }
 
+    private WPos Spot(Actor actor, Actor partner, WDir axis)
+    {
+        var side = (actor.Position - partner.Position).Dot(axis) >= 0 ? 1f : -1f;
+        if (actor.Position == partner.Position)
+            side = actor.InstanceID < partner.InstanceID ? 1f : -1f;
+        return Module.Center + axis * (side * (Opposite(actor, partner) ? PullStart : 1f));
+    }
+
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (Partner(actor) is { } partner)
+        if (Pair(actor) is var (partner, axis))
         {
+            var spot = Spot(actor, partner, axis);
             if (Opposite(actor, partner))
-                hints.Add("Opposite charges: get 30y+ away from your partner!", (actor.Position - partner.Position).Length() < 30f);
+                hints.Add("Opposite charges: go to your spot across from your partner (30y+ apart)!", !actor.Position.InCircle(spot, 3f));
             else
-                hints.Add("Same charges: stack with your partner in the middle!", !actor.Position.InCircle(Module.Center, 3f));
+                hints.Add("Same charges: stack with your partner in the middle, lined up so the push misses the pools!", !actor.Position.InCircle(spot, 2f));
         }
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (Partner(actor) is not { } partner)
+        if (Pair(actor) is not var (partner, axis))
             return;
         var activation = _activation != default ? _activation : WorldState.FutureTime(7f);
-        if (Opposite(actor, partner))
-        {
-            // go to the far side of the platform from the partner
-            var dir = (actor.Position - partner.Position).Normalized();
-            if (dir == default)
-                dir = new(1, 0);
-            hints.AddForbiddenZone(ShapeDistance.InvertedCircle(Module.Center + dir * 16f, 5f), activation);
-        }
-        else
-        {
-            hints.AddForbiddenZone(ShapeDistance.InvertedCircle(Module.Center, 2.5f), activation);
-        }
+        var spot = Spot(actor, partner, axis);
+        hints.AddForbiddenZone(ShapeDistance.InvertedCircle(spot, Opposite(actor, partner) ? 2f : 1f), activation);
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        foreach (var (a, b) in _pairs)
+        foreach (var (a, b, _) in _pairs)
             Arena.AddLine(a.Position, b.Position, Opposite(a, b) ? ArenaColor.Danger : ArenaColor.Safe);
+        if (Pair(pc) is var (partner, axis))
+            Arena.AddCircle(Spot(pc, partner, axis), Opposite(pc, partner) ? 2f : 1f, ArenaColor.Safe);
     }
 }
 
