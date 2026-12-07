@@ -455,7 +455,7 @@ class A3NLivingLiquidStates : StateMachineBuilder
 
 // The platform is a 22.5y circle; the floor beyond is an electric field (stun, paralysis, damage), so it's left out of the
 // bounds and the AI walks back in if it gets pushed there.
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 114, NameID = 3765, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 114, NameID = 3765)]
 public class A3NLivingLiquid(ModuleInit init) : BossModule(init, new(58f, -63f), new ArenaBoundsCircle(22.5f))
 {
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
