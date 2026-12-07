@@ -1,4 +1,4 @@
-namespace BossMod.Heavensward.Raid.A1NOppressor;
+﻿namespace BossMod.Heavensward.Raid.A1NOppressor;
 
 public enum OID : uint
 {
@@ -82,6 +82,47 @@ class DamageUp(BossModule module) : BossComponent(module)
     }
 }
 
+// Oppressor 0.5 spawns at ~20% HP while Oppressor is near 10% (same max HP); when either dies the other starts Self-Detonate
+// (15.7s) and wipes the party unless it dies first. Shows both HP and points the non-tank AI at whichever is higher,
+// switching only once the other gets 3% ahead so it doesn't flip back and forth.
+class HpRace(BossModule module) : BossComponent(module)
+{
+    private const float Hysteresis = 0.03f;
+    private Actor? _focus;
+
+    private Actor? Half => Module.Enemies((uint)OID.OppressorZeroFive).FirstOrDefault(a => !a.IsDeadOrDestroyed);
+
+    private static float Pct(Actor a) => a.HPMP.MaxHP > 0 ? (float)a.HPMP.CurHP / a.HPMP.MaxHP : 0;
+
+    public override void Update()
+    {
+        var main = Module.PrimaryActor;
+        if (Half is not { } half || main.IsDeadOrDestroyed)
+        {
+            _focus = null;
+            return;
+        }
+        var other = _focus == half ? main : half;
+        if (_focus == null || Pct(other) - Pct(_focus) >= Hysteresis)
+            _focus = Pct(half) >= Pct(main) ? half : main;
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_focus == null || Half is not { } half)
+            return;
+        hints.Add($"Oppressor HP: {Pct(Module.PrimaryActor) * 100:f0}%, Oppressor 0.5 HP: {Pct(half) * 100:f0}%: hit {(_focus == half ? "Oppressor 0.5" : "Oppressor")}");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (_focus == null || Half is not { } half || actor.Role == Role.Tank)
+            return;
+        hints.SetPriority(_focus, 2);
+        hints.SetPriority(_focus == half ? Module.PrimaryActor : half, 1);
+    }
+}
+
 class A1NOppressorStates : StateMachineBuilder
 {
     public A1NOppressorStates(BossModule module) : base(module)
@@ -93,6 +134,7 @@ class A1NOppressorStates : StateMachineBuilder
             .ActivateOnEnter<ParticleCollision>()
             .ActivateOnEnter<Alarum>()
             .ActivateOnEnter<SelfDetonate>()
+            .ActivateOnEnter<HpRace>()
             .ActivateOnEnter<Prey>()
             .ActivateOnEnter<DamageUp>(), "Single phase")
             .Raw.Update = () =>
