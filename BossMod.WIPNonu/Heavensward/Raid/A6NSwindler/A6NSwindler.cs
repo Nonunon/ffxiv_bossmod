@@ -1,4 +1,4 @@
-namespace BossMod.Heavensward.Raid.A6NSwindler;
+﻿namespace BossMod.Heavensward.Raid.A6NSwindler;
 
 public enum OID : uint
 {
@@ -8,7 +8,7 @@ public enum OID : uint
     Actor1e8f2f = 0x1E8F2F, // R0.500, x3, EventObj type
     Actor1e9fcd = 0x1E9FCD, // R2.000, x1, EventObj type
     Brawler = 0x15CE, // R2.250, x1
-    Actor1e9fc8 = 0x1E9FC8, // R2.000, x1, EventObj type
+    Floor = 0x1E9FC8, // R2.000, x1, EventObj type, the panel controller at the centre
     Exit = 0x1E850B, // R0.500, x1, EventObj type
     Exit1 = 0x1E9941, // R2.000, x1, EventObj type
 }
@@ -41,14 +41,66 @@ public enum IconID : uint
 class BioArithmeticks(BossModule module) : Components.RaidwideCast(module, AID.BioArithmeticks);
 class Enumeration(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Enumeration, AID.Enumeration, 5f, 5.1f, 3, 3);
 
+// The floor is a 4x4 grid of 9.5y panels; the controller's timeline state raises one checkerboard colour
+// (0x0010: row+column even, 0x0004: odd, 0x0001: flat; row from the north, column from the west), settling ~2s after the change.
+// Height (5s cast) gives Low Arithmeticks (stand high) or High Arithmeticks (stand low); wrong height at the cast end gets hit.
+// Standing on a raised panel shows as Magnetic Levitation, but that lags, so the tile is worked out from position.
 class Height(BossModule module) : Components.CastCounter(module, AID.Height)
 {
+    private const float Tile = 9.5f;
+    private int _raised = -1; // parity of raised tiles, -1 = flat
+    private DateTime _resolve;
+
+    private bool? NeedHigh(Actor actor) => actor.FindStatus((uint)SID.LowArithmeticks) != null ? true : actor.FindStatus((uint)SID.HighArithmeticks) != null ? false : null;
+
+    private WPos TileCenter(int r, int c) => Module.Center + new WDir(-2 * Tile + (c + 0.5f) * Tile, -2 * Tile + (r + 0.5f) * Tile);
+
+    private bool IsHigh(WPos p)
+    {
+        var off = p - Module.Center;
+        var c = Math.Clamp((int)MathF.Floor((off.X + 2 * Tile) / Tile), 0, 3);
+        var r = Math.Clamp((int)MathF.Floor((off.Z + 2 * Tile) / Tile), 0, 3);
+        return _raised >= 0 && (r + c) % 2 == _raised;
+    }
+
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        if (actor.OID == (uint)OID.Floor)
+            _raised = (state >> 16) switch { 0x10 => 0, 0x04 => 1, _ => -1 };
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID == (uint)AID.Height)
+            _resolve = Module.CastFinishAt(spell);
+    }
+
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (actor.FindStatus((uint)SID.HighArithmeticks) != null)
-            hints.Add("Go to low ground!", false);
-        else if (actor.FindStatus((uint)SID.LowArithmeticks) != null)
-            hints.Add("Go to high ground!", false);
+        if (NeedHigh(actor) is not bool high)
+            return;
+        var ok = _raised >= 0 && IsHigh(actor.Position) == high;
+        hints.Add(high ? ok ? "Stay on high ground" : "Go to high ground!" : ok ? "Stay on low ground" : "Go to low ground!", !ok);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (_raised < 0 || NeedHigh(actor) is not bool high)
+            return;
+        var activation = _resolve > WorldState.CurrentTime ? _resolve : WorldState.FutureTime(1);
+        for (var r = 0; r < 4; ++r)
+            for (var c = 0; c < 4; ++c)
+                if (((r + c) % 2 == _raised) != high)
+                    hints.AddForbiddenZone(ShapeDistance.Rect(TileCenter(r, c), new WDir(0, 1), Tile / 2, Tile / 2, Tile / 2), activation);
+    }
+
+    public override void DrawArenaBackground(int pcSlot, Actor pc)
+    {
+        if (_raised < 0 || NeedHigh(pc) is not bool high)
+            return;
+        for (var r = 0; r < 4; ++r)
+            for (var c = 0; c < 4; ++c)
+                Arena.ZoneRect(TileCenter(r, c), new WDir(0, 1), Tile / 2, Tile / 2, Tile / 2, ((r + c) % 2 == _raised) == high ? ArenaColor.SafeFromAOE : ArenaColor.AOE);
     }
 }
 
