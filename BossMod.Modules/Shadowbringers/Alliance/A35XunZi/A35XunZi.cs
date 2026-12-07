@@ -18,6 +18,7 @@ public enum AID : uint
     DeployArmaments2 = 23554, // Helper->self, 6.7s cast, range 50 width 18 rect
     DeployArmaments3Cast = 23553, // MengZi/Boss->self, 7.0s cast, range 50 width 18 rect
     DeployArmaments3 = 24696, // Helper->self, 7.7s cast, range 50 width 18 rect
+    DeployArmaments4 = 24697, // Helper->self, 7.7s cast, range 50 width 18 rect
     HighPoweredLaser = 23561, // SerialJointedModel->self, no cast, range 70 width 4 rect
     UniversalAssault = 23558, // MengZi->self, 5.0s cast, range 50 width 50 rect, raidwide
     LowPoweredOffensive = 23559, // SmallFlyer->self, 2.0s cast, single-target
@@ -29,7 +30,7 @@ public enum IconID : uint
     LockOn = 164, // player->self
 }
 
-class DeployArmaments(BossModule module) : Components.GroupedAOEs(module, [AID.DeployArmaments1, AID.DeployArmaments2, AID.DeployArmaments3], new AOEShapeRect(50, 9));
+class DeployArmaments(BossModule module) : Components.GroupedAOEs(module, [AID.DeployArmaments1, AID.DeployArmaments2, AID.DeployArmaments3, AID.DeployArmaments4], new AOEShapeRect(50, 9));
 class UniversalAssault(BossModule module) : Components.RaidwideCast(module, AID.UniversalAssault);
 class Energy(BossModule module) : Components.Voidzone(module, 2, uint.MaxValue, null, 8)
 {
