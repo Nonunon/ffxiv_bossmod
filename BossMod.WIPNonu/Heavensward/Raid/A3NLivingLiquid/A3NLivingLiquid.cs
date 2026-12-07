@@ -4,87 +4,255 @@ public enum OID : uint
 {
     Boss = 0x132D, // R1.606-3.500, x1
     Helper = 0x1332, // R0.500, x23
-    Shortcut = 0x1E873C, // R0.500, x1, EventObj type
-    Actor1e86e0 = 0x1E86E0, // R2.000, x1, EventObj type
-    Actor1e8536 = 0x1E8536, // R2.000, x2, EventObj type
-    Actor1e9c4e = 0x1E9C4E, // R2.000, x1, EventObj type
-    Actor1e8fb8 = 0x1E8FB8, // R0.500-2.000, x2, EventObj type
-    Actor1e9942 = 0x1E9942, // R2.000, x2, EventObj type
-    Actor1e8f2f = 0x1E8F2F, // R0.500, x1, EventObj type
-    Actor1e9c4f = 0x1E9C4F, // R2.000, x1, EventObj type
-    Actor1e9b97 = 0x1E9B97, // R2.000, x1, EventObj type
-    Exit = 0x1E850B, // R0.500, x1, EventObj type
-    HydrateCore = 0x1331, // R0.800, x0 (spawn during fight)
-    LiquidLimb = 0x132E, // R1.600, x0 (spawn during fight)
-    Actor1e9998 = 0x1E9998 // R0.500, x0 (spawn during fight), EventObj type
+    HydrateCore = 0x1331, // R0.800, x0 (spawn during fight), shows up for every form change
+    LiquidLimb = 0x132E, // R1.600, x0 (spawn during fight), second hand
+    GearLubricant = 0x132F, // R1.000, x0 (spawn during fight), tornado adds, blow up after a few seconds
+    Pool = 0x1E9998, // R0.500, x0 (spawn during fight), EventObj type, 8y water pool (tornado centre, Cascade x3)
 }
 
 public enum AID : uint
 {
-    AutoAttack1 = 4845, // Boss->player, no cast, single-target
+    AutoAttackHuman = 4845, // Boss->player, no cast, single-target
     FluidSwing = 4846, // Boss->self, no cast, range 8+R ?-degree cone
-    Splash = 4847, // Boss->self, no cast, range 80+R circle
+    Splash = 4847, // Boss->self, no cast, range 80+R circle, raidwide x3
     ProteanWaveBoss = 4848, // Boss->self, 3.0s cast, range 36+R ?-degree cone
     ProteanWave = 4849, // Helper->self, 3.0s cast, range 39+R ?-degree cone
     SluiceVisual = 4850, // Boss->self, 3.0s cast, single-target
     SluiceSpread = 4851, // Helper->players, no cast, range 5 circle
     SluicePuddle = 4852, // Helper->location, 3.0s cast, range 5 circle
-    Weaponskill1 = 3880, // HydrateCore->self, no cast, single-target
-    Weaponskill2 = 3874, // Boss->self, no cast, single-target
-    Hydromorph = 3881, // HydrateCore->self, no cast, single-target
-    Weaponskill3 = 4160, // HydrateCore->self, no cast, single-target
-    AutoAttack2 = 4859, // Boss->player, no cast, single-target
-    FluidStrike = 4861, // Boss->self, no cast, range 10+R ?-degree cone
-    WashAway = 4863, // Boss->self, 3.0s cast, range 80+R circle
-    AutoAttack3 = 4860, // Boss/LiquidLimb->player, no cast, single-target
-    FluidStrikeLimb = 4862, // Boss/LiquidLimb->self, no cast, range 10+R ?-degree cone
-    Weaponskill4 = 3876, // Boss->self, no cast, single-target
+    FluidSwingFinal = 4853, // Boss->self, no cast, range 8+R ?-degree cone
     Valve = 4854, // Boss->self, no cast, single-target
-    Cascade = 4855, // Boss->self, 4.0s cast, range 80+R circle
-    FluidSwingHand = 4853, // Boss->self, no cast, range 8+R ?-degree cone
-    Ferrofluid = 4858, // Boss->self, 6.0s cast, range 80 ???
-    Magnetism = 4871, // Helper->self, no cast, range 80 ???
-    Ultramagnetism = 4872, // Helper->self, no cast, range 80 ???
-    Repel = 4873
+    Cascade = 4855, // Boss->self, 4.0s cast, range 80+R circle, raidwide, then three pools
+    CascadeEnrage = 4856, // Boss->self, 10.0s cast, range 80+R circle
+    Ferrofluid = 4858, // Boss->self, 6.0s cast, range 80, resolves the magnet pair
+    AutoAttackHand = 4859, // Boss->player, no cast, single-target
+    AutoAttackHands = 4860, // Boss/LiquidLimb->player, no cast, single-target
+    FluidStrike = 4861, // Boss->self, no cast, range 10+R ?-degree cone
+    FluidStrikeHands = 4862, // Boss/LiquidLimb->self, no cast, range 10+R ?-degree cone
+    WashAway = 4863, // Boss->self, 3.0s cast, range 80+R circle, ~20y knockback in a random direction per player
+    Contamination = 4867, // Boss->player, no cast, single-target, someone in the pool
+    Drainage = 4868, // Boss->players, no cast, range 6 circle on whoever holds the tether
+    SevereContamination = 4869, // Boss->self, no cast, range 80+R circle, raidwide during the tornado
+    Magnetism = 4871, // Helper->self, no cast, opposite charges pull together ~12-14y each
+    Ultramagnetism = 4872, // Helper->self, no cast, opposite charges that touched, Atrophy
+    Repel = 4873, // Helper->self, no cast, same charges push apart ~10y each
+    OilBlast = 4874, // GearLubricant->self, no cast, range 80 circle
+    FormChangeHand = 3874, // Boss->self, no cast, single-target
+    FormChangeHuman = 3876, // Boss->self, no cast, single-target
+    FormChangeHuman2 = 3878, // Boss->self, no cast, single-target
+    HydrateCore1 = 3880, // HydrateCore->self, no cast, single-target
+    Hydromorph = 3881, // HydrateCore->self, no cast, single-target
+    HydrateCore2 = 4160, // HydrateCore->self, no cast, single-target
 }
 
 public enum SID : uint
 {
-    Stun = 149, // none->player, extra=0x0
+    Stun = 149, // none->player, extra=0x0, the electric field past 22.5y
     Paralysis = 216, // none->player, extra=0x0
     Electrocution = 288, // none->player, extra=0x0
+    Dropsy = 289, // none->player, extra=0x0, standing in a pool
+    BluntResistanceDown = 573, // LiquidLimb/Boss->player, extra=0x1-0x6
+    Atrophy = 647, // Helper->player, extra=0x0
     Invincibility = 671, // none->Helper/Boss/LiquidLimb, extra=0x0
-    Chiromorph = 767, // none->Boss, extra=0x19
-    BluntResistanceDown = 573, // LiquidLimb/Boss->player, extra=0x2/0x4/0x6/0x1/0x3
-    Anthropomorph = 766, // none->Boss, extra=0x18
     PositiveCharge = 698, // none->player, extra=0x0
     NegativeCharge = 699, // none->player, extra=0x0
-    Dropsy = 289, // none->player, extra=0x0
-    Atrophy = 647 // Helper->player, extra=0x0
+    Anthropomorph = 766, // none->Boss, extra=0x18, man
+    Chiromorph = 767, // none->Boss, extra=0x19, hand
+    Anemomorph = 768, // none->Boss, extra=0x1A, tornado
 }
 
 public enum IconID : uint
 {
     Sluice = 26, // player->self
     PositiveCharge = 48, // player->self
-    NegativeCharge = 49 // player->self
+    NegativeCharge = 49, // player->self
 }
 
 public enum TetherID : uint
 {
-    Ferrofluid = 38 // player->player
+    Drainage = 5, // player->Boss, moves to whoever steps between the holder and the boss
+    Ferrofluid = 38, // player->player
 }
 
-class FluidSwing(BossModule module) : Components.Cleave(module, AID.FluidSwing, new AOEShapeCone(11.5f, 45f.Degrees()));
+// The cleaves run on a fixed rhythm per form; show each one only shortly before it is due.
+class TimedCleaves(BossModule module) : Components.GenericAOEs(module)
+{
+    private const float ShowAhead = 2.5f;
+    private static readonly AOEShapeCone _swing = new(11.5f, 45f.Degrees());
+    private static readonly AOEShapeCone _strikeHand = new(11.6f, 45f.Degrees());
+    private static readonly AOEShapeCone _strikeLimb = new(11.6f, 45f.Degrees());
+    private readonly Dictionary<ulong, (AID Aid, int Count, DateTime Last)> _last = [];
+
+    // gaps between casts of each aid, after the first; past the end the last gap repeats
+    private static float[] Gaps(AID aid) => aid switch
+    {
+        AID.FluidSwing => [16.2f, 9.4f, 14.2f],
+        AID.FluidSwingFinal => [3.1f, 24.4f, 6.5f, 15.3f],
+        AID.FluidStrike => [17.3f, 3.1f, 3.1f],
+        AID.FluidStrikeHands => [5.1f, 2.1f],
+        _ => [],
+    };
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        foreach (var (id, l) in _last)
+        {
+            var src = WorldState.Actors.Find(id);
+            if (src == null || src.IsDead || !src.IsTargetable)
+                continue;
+            var gaps = Gaps(l.Aid);
+            if (gaps.Length == 0)
+                continue;
+            var gap = l.Aid == AID.FluidStrikeHands ? gaps[(l.Count - 1) % gaps.Length] : gaps[Math.Min(l.Count - 1, gaps.Length - 1)];
+            var next = l.Last.AddSeconds(gap);
+            var left = (next - WorldState.CurrentTime).TotalSeconds;
+            if (left is < ShowAhead and > -2)
+                yield return new(l.Aid is AID.FluidSwing or AID.FluidSwingFinal ? _swing : src.OID == (uint)OID.LiquidLimb ? _strikeLimb : _strikeHand, src.Position, src.Rotation, next);
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        var aid = (AID)spell.Action.ID;
+        if (aid is AID.FluidSwing or AID.FluidSwingFinal or AID.FluidStrike or AID.FluidStrikeHands)
+        {
+            var count = _last.TryGetValue(caster.InstanceID, out var l) && l.Aid == aid ? l.Count + 1 : 1;
+            _last[caster.InstanceID] = (aid, count, WorldState.CurrentTime);
+        }
+    }
+
+    public override void OnStatusGain(Actor actor, in ActorStatus status)
+    {
+        if ((SID)status.ID is SID.Anthropomorph or SID.Chiromorph or SID.Anemomorph)
+            _last.Clear();
+    }
+}
+
 class ProteanWave(BossModule module) : Components.GroupedAOEs(module, [AID.ProteanWaveBoss, AID.ProteanWave], new AOEShapeCone(39.5f, 15f.Degrees()));
 class SluiceSpread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Sluice, AID.SluiceSpread, 5f, 6f);
 class SluicePuddle(BossModule module) : Components.StandardAOEs(module, AID.SluicePuddle, 5f);
 class Cascade(BossModule module) : Components.RaidwideCast(module, AID.Cascade);
-class WashAway(BossModule module) : Components.RaidwideCast(module, AID.WashAway, "Knockback, stay away from the walls!");
+class CascadeEnrage(BossModule module) : Components.CastHint(module, AID.CascadeEnrage, "Enrage!", true);
+class Pools(BossModule module) : Components.Voidzone(module, 8f, OID.Pool);
 
+// every player flies ~20y in a direction of their own, and the platform is 22.5y: only the middle is safe
+class WashAway(BossModule module) : Components.CastCounter(module, AID.WashAway)
+{
+    private DateTime _activation;
+
+    private static bool Immune(Actor a) => a.FindStatus(ClassShared.SID.Surecast) != null || a.FindStatus(WAR.SID.ArmsLength) != null;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.WashAway)
+            _activation = Module.CastFinishAt(spell);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == AID.WashAway)
+        {
+            _activation = default;
+            ++NumCasts;
+        }
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (_activation != default && !Immune(actor))
+            hints.Add("Wash Away: stand in the very middle (or use knockback immunity)!", !actor.Position.InCircle(Module.Center, 2.5f));
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (_activation != default && !Immune(actor))
+            hints.AddForbiddenZone(ShapeDistance.InvertedCircle(Module.Center, 2f), _activation);
+    }
+
+    public override void DrawArenaBackground(int pcSlot, Actor pc)
+    {
+        if (_activation != default)
+            Arena.ZoneCircle(Module.Center, 2f, ArenaColor.SafeFromAOE);
+    }
+}
+
+// Tornado: the tether sits on someone and jumps to whoever steps between them and the boss; ~8s after it first appears,
+// Drainage hits a 6y circle on the holder. A tank should take it and stay away from everyone.
+class Drainage(BossModule module) : Components.GenericBaitAway(module, AID.Drainage, centerAtTarget: true, damageType: AIHints.PredictedDamageType.Tankbuster)
+{
+    private static readonly AOEShapeCircle _circle = new(6f);
+    private Actor? _holder;
+    private DateTime _activation;
+
+    public override void Update()
+    {
+        CurrentBaits.Clear();
+        if (_holder != null)
+            CurrentBaits.Add(new(Module.PrimaryActor, _holder, _circle, _activation));
+    }
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.Drainage)
+        {
+            if (_activation == default)
+                _activation = WorldState.FutureTime(8.1f);
+            _holder = source;
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == AID.Drainage)
+        {
+            _holder = null;
+            _activation = default;
+            ++NumCasts;
+        }
+    }
+
+    private Actor? Interceptor() => _holder == null || _holder.Role == Role.Tank ? null : Raid.WithoutSlot().Where(p => p.Role == Role.Tank && !p.IsDead).MinBy(p => (p.Position - _holder.Position).LengthSq());
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (actor == _holder && actor.Role != Role.Tank)
+            hints.Add("Drainage tether: let a tank step between you and the boss!");
+        else if (actor == Interceptor())
+            hints.Add("Take the Drainage tether: stand between its holder and the boss");
+        base.AddHints(slot, actor, hints);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (_holder != null && actor == Interceptor())
+        {
+            var boss = Module.PrimaryActor.Position;
+            var spot = boss + (_holder.Position - boss) * 0.5f;
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(spot, 1.5f, 5f));
+        }
+    }
+}
+
+// Ferrofluid: same charges push ~10y apart, so stack in the middle; opposite charges pull ~12-14y each, so start 30y+ apart
 class Ferrofluid(BossModule module) : BossComponent(module)
 {
     private readonly List<(Actor A, Actor B)> _pairs = [];
+    private DateTime _activation;
+
+    private static bool Opposite(Actor a, Actor b) => (a.FindStatus(SID.PositiveCharge) != null) != (b.FindStatus(SID.PositiveCharge) != null);
+
+    private Actor? Partner(Actor actor)
+    {
+        foreach (var (a, b) in _pairs)
+        {
+            if (a == actor)
+                return b;
+            if (b == actor)
+                return a;
+        }
+        return null;
+    }
 
     public override void OnTethered(Actor source, in ActorTetherInfo tether)
     {
@@ -92,36 +260,55 @@ class Ferrofluid(BossModule module) : BossComponent(module)
             _pairs.Add((source, target));
     }
 
-    public override void OnUntethered(Actor source, in ActorTetherInfo tether)
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
-        if (tether.ID != (uint)TetherID.Ferrofluid)
-            return;
-        for (var i = _pairs.Count - 1; i >= 0; --i)
-            if (_pairs[i].A == source)
-                _pairs.RemoveAt(i);
+        if ((AID)spell.Action.ID == AID.Ferrofluid)
+            _activation = Module.CastFinishAt(spell, 1.1f);
     }
 
-    private static bool Opposite(Actor a, Actor b) => (a.FindStatus((uint)SID.PositiveCharge) != null) != (b.FindStatus((uint)SID.PositiveCharge) != null);
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID is AID.Magnetism or AID.Repel)
+        {
+            _pairs.Clear();
+            _activation = default;
+        }
+    }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        var count = _pairs.Count;
-        for (var i = 0; i < count; ++i)
+        if (Partner(actor) is { } partner)
         {
-            var (a, b) = _pairs[i];
-            if (a == actor || b == actor)
-                hints.Add(Opposite(a, b) ? "Opposite charges: get away from partner!" : "Same charges: get close to partner!", false);
+            if (Opposite(actor, partner))
+                hints.Add("Opposite charges: get 30y+ away from your partner!", (actor.Position - partner.Position).Length() < 30f);
+            else
+                hints.Add("Same charges: stack with your partner in the middle!", !actor.Position.InCircle(Module.Center, 3f));
+        }
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Partner(actor) is not { } partner)
+            return;
+        var activation = _activation != default ? _activation : WorldState.FutureTime(7f);
+        if (Opposite(actor, partner))
+        {
+            // go to the far side of the platform from the partner
+            var dir = (actor.Position - partner.Position).Normalized();
+            if (dir == default)
+                dir = new(1, 0);
+            hints.AddForbiddenZone(ShapeDistance.InvertedCircle(Module.Center + dir * 16f, 5f), activation);
+        }
+        else
+        {
+            hints.AddForbiddenZone(ShapeDistance.InvertedCircle(Module.Center, 2.5f), activation);
         }
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        var count = _pairs.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            var (a, b) = _pairs[i];
+        foreach (var (a, b) in _pairs)
             Arena.AddLine(a.Position, b.Position, Opposite(a, b) ? ArenaColor.Danger : ArenaColor.Safe);
-        }
     }
 }
 
@@ -130,26 +317,41 @@ class A3NLivingLiquidStates : StateMachineBuilder
     public A3NLivingLiquidStates(BossModule module) : base(module)
     {
         TrivialPhase()
-            .ActivateOnEnter<FluidSwing>()
+            .ActivateOnEnter<TimedCleaves>()
             .ActivateOnEnter<ProteanWave>()
             .ActivateOnEnter<SluiceSpread>()
             .ActivateOnEnter<SluicePuddle>()
             .ActivateOnEnter<Cascade>()
+            .ActivateOnEnter<CascadeEnrage>()
+            .ActivateOnEnter<Pools>()
             .ActivateOnEnter<WashAway>()
+            .ActivateOnEnter<Drainage>()
             .ActivateOnEnter<Ferrofluid>();
     }
 }
 
+// The platform is a 22.5y circle; the floor beyond is an electric field (stun, paralysis, damage), so it's left out of the
+// bounds and the AI walks back in if it gets pushed there.
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 114, NameID = 3765, Incomplete = true)]
-public class A3NLivingLiquid(ModuleInit init) : BossModule(init, ArenaCenter, arena)
+public class A3NLivingLiquid(ModuleInit init) : BossModule(init, new(58f, -63f), new ArenaBoundsCircle(22.5f))
 {
-    private static readonly WPos[] vertices = [new(34.5f, -97f), new(81.5f, -97f), new(92f, -86.5f), new(92f, -39.5f), new(81.5f, -29f), new(34.5f, -29f), new(24f, -39.5f), new(24f, -86.5f)];
-    private static readonly WPos ArenaCenter = new(58.0f, -63.0f);
-    private static readonly ArenaBoundsCustom arena = new(41.3f, new PolygonClipper().Simplify(new(vertices.Select(v => v - ArenaCenter))));
+    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var e in hints.PotentialTargets)
+        {
+            e.Priority = (OID)e.Actor.OID switch
+            {
+                OID.GearLubricant => 2,
+                _ when e.Actor.FindStatus(SID.Invincibility) != null => AIHints.Enemy.PriorityPointless,
+                _ => 0
+            };
+        }
+    }
 
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
         Arena.Actor(PrimaryActor, ArenaColor.Enemy);
-        Arena.Actors(Enemies((uint)OID.LiquidLimb), ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.LiquidLimb), ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.GearLubricant), ArenaColor.Enemy);
     }
 }
