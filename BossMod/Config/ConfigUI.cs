@@ -45,7 +45,7 @@ public sealed partial class ConfigUI : IDisposable
     private readonly List<List<string>> _filterNodes = [];
     private readonly EventSubscriptions _subscriptions;
 
-    public ConfigUI(WorldState ws, [KeyFilter(Keys.ReplayDirectory)] DirectoryInfo replayDir, RotationDatabase rotationDB)
+    public ConfigUI(WorldState ws, [KeyFilter(Keys.ReplayDirectory)] DirectoryInfo replayDir, RotationDatabase rotationDB, IEnumerable<ActionTweaks.CustomCombos.CustomComboTab> combosTab)
     {
         _root = Service.Config;
         _ws = ws;
@@ -58,6 +58,8 @@ public sealed partial class ConfigUI : IDisposable
         _tabs.Add("Settings", DrawSettings);
         _tabs.Add("Supported Bosses", () => _mv.Draw(_tree, _ws));
         _tabs.Add("Autorotation Presets", () => _presets?.Draw());
+        foreach (var t in combosTab)
+            _tabs.Add(ActionTweaks.CustomCombos.CustomComboTab.Name, t.Draw, () => t.Visible);
 
         _subscriptions = new(BossModuleRegistry.Modified.ExecuteAndSubscribe(RebuildTree));
     }
