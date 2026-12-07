@@ -1,4 +1,4 @@
-namespace BossMod.Heavensward.Raid.A6NVortexer;
+﻿namespace BossMod.Heavensward.Raid.A6NVortexer;
 
 public enum OID : uint
 {
@@ -44,25 +44,62 @@ public enum IconID : uint
     IceMissile = 67, // player->self
 }
 
-class EarthMissile(BossModule module) : Components.StandardAOEs(module, AID.EarthMissile, 5f);
+// Earth Missile lands 4 meteors and leaves a sludge puddle on each ~0.7s later (Sludge + Leaden, ~15s);
+// players picked up Sludge up to ~5.8y from the puddle centre, so both are drawn at 6y
+class EarthMissile(BossModule module) : Components.StandardAOEs(module, AID.EarthMissile, 6f);
+class Sludge(BossModule module) : Components.Voidzone(module, 6f, OID.SludgeVoidzone);
+class IcePatch(BossModule module) : Components.Voidzone(module, 6f, OID.IceVoidzone);
 class SuperCyclone(BossModule module) : Components.RaidwideCast(module, AID.SuperCyclone);
 class SuperCycloneKnockback(BossModule module) : Components.KnockbackFromCastTarget(module, AID.SuperCyclone, 20f, stopAtWall: true);
-class CrashingWave(BossModule module) : Components.StackWithIcon(module, (uint)IconID.CompressedWater, AID.CrashingWave, 8f, 21f, 3)
+
+// Compressed Water: 21s later Crashing Wave (8y) goes off where the marked player stands and a Waterspout spawns there.
+// It's meant to be dropped alone (it hit 1, 2 and 3 players in three logs), so it's a spread, not a stack; the AI only
+// moves for it in the last 6s so nobody gets dragged around for 21s.
+class CrashingWave(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.CompressedWater, AID.CrashingWave, 8f, 21f)
 {
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Spreads.Count != 0 && Spreads[0].Activation < WorldState.FutureTime(8f))
+            base.AddHints(slot, actor, hints);
+        else if (IsSpreadTarget(actor))
+            hints.Add("Water on you: drop it away from the party", false);
+    }
+
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (Stacks.Count != 0 && Stacks.Ref(0).Activation < WorldState.FutureTime(6f))
+        if (Spreads.Count != 0 && Spreads[0].Activation < WorldState.FutureTime(6f))
             base.AddAIHints(slot, actor, assignment, hints);
     }
 }
 
+// Ice Missile (6y on four players, 5.2s after the icon) leaves an ice patch; one landing within ~5y of the Waterspout
+// freezes it into a Gelid Gaol (4.7-5.3y froze it, 9y+ didn't). The ice target nearest the spout takes it there,
+// the rest spread as usual.
 class IceMissile(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.IceMissile, AID.IceMissile, 6f, 5.2f)
 {
+    private Actor? Spout => Module.Enemies((uint)OID.GelidGaol).Count == 0 ? Module.Enemies((uint)OID.Waterspout).FirstOrDefault(a => !a.IsDead) : null;
+
+    private Actor? Freezer(Actor spout) => Spreads.Select(s => s.Target).MinBy(t => (t.Position - spout.Position).LengthSq());
+
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         base.AddHints(slot, actor, hints);
-        if (IsSpreadTarget(actor) && Module.Enemies((uint)OID.Waterspout).Count != 0)
-            hints.Add("Freeze the waterspout!", false);
+        if (Spout is { } spout && Freezer(spout) == actor)
+            hints.Add("Freeze the waterspout: stand next to it!", !actor.Position.InCircle(spout.Position, 4f));
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (Spout is { } spout && Freezer(spout) == actor)
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(spout.Position, 4f, 5f));
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        base.DrawArenaForeground(pcSlot, pc);
+        if (Spout is { } spout && Freezer(spout) == pc)
+            Arena.AddCircle(spout.Position, 4f, ArenaColor.Safe);
     }
 }
 
@@ -71,16 +108,14 @@ class UltraFlash(BossModule module) : Components.CastLineOfSightAOE(module, AID.
     public override IEnumerable<Actor> BlockerActors() => Module.Enemies((uint)OID.GelidGaol);
 }
 
-// TODO: Sludge (BMR Voidzone) not ported
-
-// TODO: IcePatch (BMR Voidzone) not ported
-
 class A6NVortexerStates : StateMachineBuilder
 {
     public A6NVortexerStates(BossModule module) : base(module)
     {
         TrivialPhase()
             .ActivateOnEnter<EarthMissile>()
+            .ActivateOnEnter<Sludge>()
+            .ActivateOnEnter<IcePatch>()
             .ActivateOnEnter<SuperCyclone>()
             .ActivateOnEnter<SuperCycloneKnockback>()
             .ActivateOnEnter<CrashingWave>()
