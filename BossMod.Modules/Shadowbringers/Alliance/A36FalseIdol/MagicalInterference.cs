@@ -29,7 +29,10 @@ class MagicalInterference(BossModule module) : Components.GenericAOEs(module, AI
         if (spell.Action == WatchedAction)
         {
             NumCasts++;
-            _casters.RemoveAll(c => c.Source.AlmostEqual(caster.Position, 1));
+            // back-to-back waves can reuse a lane, so only the earliest entry for this lane has fired
+            var index = _casters.FindIndex(c => c.Source.AlmostEqual(caster.Position, 1));
+            if (index >= 0)
+                _casters.RemoveAt(index);
         }
     }
 }
