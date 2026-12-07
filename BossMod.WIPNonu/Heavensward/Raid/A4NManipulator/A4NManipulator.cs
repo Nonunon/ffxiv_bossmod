@@ -219,9 +219,12 @@ class SteamGasket(BossModule module) : BossComponent(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        foreach (var (g, taker) in Assignments())
-            if (taker == actor)
-                hints.GoalZones.Add(AIHints.GoalSingleTarget(g.Position, 1.5f, 10f));
+        var mine = Assignments().FirstOrDefault(a => a.taker == actor).gasket;
+        if (mine != null)
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(mine.Position, 1.5f, 10f));
+        else if (actor != _target)
+            foreach (var g in Gaskets) // orbs chasing the marked player went through Nonu after her two, so the rest keep clear of them and their 4y burst
+                hints.AddForbiddenZone(ShapeDistance.Circle(g.Position, 4f));
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
