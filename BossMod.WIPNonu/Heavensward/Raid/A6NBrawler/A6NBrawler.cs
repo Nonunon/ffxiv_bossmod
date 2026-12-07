@@ -1,4 +1,4 @@
-namespace BossMod.Heavensward.Raid.A6NBrawler;
+﻿namespace BossMod.Heavensward.Raid.A6NBrawler;
 
 public enum OID : uint
 {
@@ -27,9 +27,28 @@ public enum SID : uint
     MagicVulnerabilityUp = 658, // Boss->player, extra=0x1/0x2/0x3
 }
 
+// Attachment (no cast) is followed 6.1s later by one of Single Buster (8y wide laser), Double Buster (16y wide) or Rocket Drill
+// (single target, usually the off tank); the first is always Single, the rest come in no fixed order (three logs). The arm
+// glow that tells them apart isn't in the log, so the tank's bait is drawn at the Single width and everyone else keeps out
+// of the Double width
 class Attachment(BossModule module) : Components.GenericBaitAway(module, damageType: AIHints.PredictedDamageType.Tankbuster)
 {
-    private static readonly AOEShapeRect _shape = new(72.3f, 8f);
+    private static readonly AOEShapeRect _single = new(72.3f, 4f);
+    private static readonly AOEShapeRect _double = new(72.3f, 8f);
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        base.AddHints(slot, actor, hints);
+        if (ActiveBaitsOn(actor).Any())
+            hints.Add(NumCasts == 0 ? "Single laser on you: face him away" : "Laser or drill on you: one arm lit = narrow laser, both = wide laser", false);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        foreach (var b in ActiveBaitsNotOn(actor))
+            hints.AddForbiddenZone(_double, b.Source.Position, b.Rotation, b.Activation);
+    }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
@@ -37,7 +56,7 @@ class Attachment(BossModule module) : Components.GenericBaitAway(module, damageT
         {
             case (uint)AID.Attachment:
                 if (WorldState.Actors.Find(caster.TargetID) is { } target)
-                    CurrentBaits.Add(new(caster, target, _shape, WorldState.FutureTime(6.1f)));
+                    CurrentBaits.Add(new(caster, target, _single, WorldState.FutureTime(6.1f)));
                 break;
             case (uint)AID.SingleBuster:
             case (uint)AID.DoubleBuster:
