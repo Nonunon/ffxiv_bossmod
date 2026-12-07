@@ -73,4 +73,14 @@ class D183LavaScorpionStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 221, NameID = 5531, Incomplete = true)]
-public class D183LavaScorpion(ModuleInit init) : SimpleBossModule(init); // TODO: BMR arena and enemy drawing not ported
+public class D183LavaScorpion(ModuleInit init) : BossModule(init, ArenaCenter, arena)
+{
+    // TODO: BMR's LavaArena (tiles that turn to lava) not ported
+    private static readonly WPos[] vertices = [new(131.4f, -278.3f), new(136.9f, -278.3f), new(138.9f, -281.5f), new(143.3f, -284.1f), new(146.9f, -287.3f), new(149.9f, -291f),
+        new(152f, -295.1f), new(153.3f, -299.3f), new(153.9f, -305.5f), new(153.6f, -309.5f), new(152f, -315f), new(149.3f, -319.8f), new(147f, -322.6f), new(143f, -326.1f),
+        new(138.4f, -328.8f), new(131.4f, -330.7f), new(127.6f, -331f), new(119.7f, -329.8f), new(114f, -326.9f), new(110.5f, -324.1f), new(106f, -318.8f), new(103.8f, -314.4f),
+        new(102.4f, -309.5f), new(102.1f, -304.3f), new(102.8f, -299.1f), new(104.5f, -294f), new(107.4f, -289.3f), new(111.1f, -285.4f), new(113.3f, -283.6f), new(120.5f, -279.4f),
+        new(123.1f, -278.6f)];
+    private static readonly WPos ArenaCenter = new(128, -304.65f);
+    private static readonly ArenaBoundsCustom arena = new(28, new PolygonClipper().Simplify(new(vertices.Select(v => v - ArenaCenter))));
+}

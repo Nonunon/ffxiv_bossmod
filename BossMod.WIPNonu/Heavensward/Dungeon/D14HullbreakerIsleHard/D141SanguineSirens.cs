@@ -58,4 +58,15 @@ class D141SanguineSirensStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4848, Incomplete = true)]
-public class D141SanguineSirens(ModuleInit init) : SimpleBossModule(init); // TODO: BMR arena and enemy drawing not ported
+public class D141SanguineSirens(ModuleInit init) : BossModule(init, ArenaCenter, arena)
+{
+    private static readonly WPos[] vertices = [new(220f, 10.8f), new(230.2f, 10.8f), new(232.4f, 6.7f), new(236.6f, 3f), new(240.4f, -1.5f), new(242f, -9.1f), new(241.8f, -16.8f),
+        new(239.6f, -24.7f), new(237.5f, -28.5f), new(232.1f, -31.9f), new(229.2f, -36.1f), new(224.9f, -39.1f), new(220f, -38.6f), new(217.6f, -38.3f), new(215.1f, -38.6f),
+        new(212.8f, -37.7f), new(210.7f, -36.5f), new(207.3f, -32.9f), new(206.9f, -29.7f), new(205.7f, -28f), new(200.7f, -24.5f), new(199.7f, -22.7f), new(198.4f, -16.8f),
+        new(197.4f, -15f), new(197.4f, -9f), new(198.4f, -7.2f), new(200.3f, 0.3f), new(207.2f, 7.2f), new(214.2f, 10.8f)];
+    private static readonly WPos ArenaCenter = new(219.7f, -14.15f);
+    private static readonly ArenaBoundsCustom arena = new(27.2f, new PolygonClipper().Simplify(new(vertices.Select(v => v - ArenaCenter))));
+    private static readonly uint[] _trash = [(uint)OID.Targirl, (uint)OID.Lodeswoman, (uint)OID.Gunner, (uint)OID.BattleCoeurl];
+
+    protected override bool CheckPull() => !PrimaryActor.IsTargetable && _trash.SelectMany(Enemies).Any(a => a.InCombat);
+}

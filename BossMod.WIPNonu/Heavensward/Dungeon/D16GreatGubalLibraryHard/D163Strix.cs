@@ -79,4 +79,15 @@ class D163StrixStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 196, NameID = 5219, Incomplete = true)]
-public class D163Strix(ModuleInit init) : SimpleBossModule(init); // TODO: BMR arena and enemy drawing not ported
+public class D163Strix(ModuleInit init) : BossModule(init, ArenaCenter, arena)
+{
+    private static readonly WPos ArenaCenter = new(364, -154);
+    private static readonly ArenaBoundsCustom arena = new(25.2f, new PolygonClipper().Union(new(CurveApprox.Circle(24.5f, 1 / 90f)),
+        new(new WPos[] { new(338.9f, -158.9f), new(342.1f, -158.9f), new(342.1f, -149.1f), new(338.9f, -149.1f) }.Select(p => p - ArenaCenter))));
+
+    protected override void DrawEnemies(int pcSlot, Actor pc)
+    {
+        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.Meteor), ArenaColor.Object, true);
+    }
+}

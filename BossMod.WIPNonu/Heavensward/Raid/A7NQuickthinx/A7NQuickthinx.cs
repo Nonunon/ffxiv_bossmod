@@ -96,4 +96,31 @@ class A7NQuickthinxStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 138, NameID = 3376, Incomplete = true)]
-public class A7NQuickthinx(ModuleInit init) : SimpleBossModule(init); // TODO: BMR arena and enemy drawing not ported
+public class A7NQuickthinx(ModuleInit init) : BossModule(init, default, new ArenaBoundsSquare(29.5f))
+{
+    private static readonly uint[] _adds = [(uint)OID.TrueHeart, (uint)OID.Padlock, (uint)OID.SturmDoll, (uint)OID.PanzerDoll, (uint)OID.Vangob];
+
+    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var count = hints.PotentialTargets.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            var e = hints.PotentialTargets[i];
+            e.Priority = e.Actor.OID switch
+            {
+                (uint)OID.TrueHeart => 5,
+                (uint)OID.Padlock => 4,
+                (uint)OID.SturmDoll => 3,
+                (uint)OID.PanzerDoll => 2,
+                (uint)OID.Vangob => 1,
+                _ => e.Priority
+            };
+        }
+    }
+
+    protected override void DrawEnemies(int pcSlot, Actor pc)
+    {
+        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        Arena.Actors(_adds.SelectMany(Enemies), ArenaColor.Enemy);
+    }
+}

@@ -192,6 +192,8 @@ class SealOfNightAndDay(BossModule module) : Components.CastCounter(module, AID.
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         var spots = GoodSpots(actor);
+        if (spots.Length == 0)
+            return;
         var best = spots[0];
         var bestDistSq = (best - actor.Position).LengthSq();
         for (var i = 1; i < spots.Length; ++i)
@@ -259,4 +261,9 @@ class D162LiquidFlameStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 196, NameID = 5218, Incomplete = true)]
-public class D162LiquidFlame(ModuleInit init) : SimpleBossModule(init); // TODO: BMR arena and enemy drawing not ported
+public class D162LiquidFlame(ModuleInit init) : BossModule(init, ArenaCenter, arena)
+{
+    private static readonly WPos ArenaCenter = new(177.79f, 27.12f);
+    private static readonly ArenaBoundsCustom arena = new(24.35f, new PolygonClipper().Difference(new(CurveApprox.Circle(24.35f, 1 / 90f)),
+        new PolygonClipper.Operand(new PolygonClipper().Union(new(new WPos[] { new(169.79f, 1.34f), new(185.79f, 1.34f), new(185.79f, 3.34f), new(169.79f, 3.34f) }.Select(p => p - ArenaCenter)), new(new WPos[] { new(169.79f, 50.88f), new(185.79f, 50.88f), new(185.79f, 52.88f), new(169.79f, 52.88f) }.Select(p => p - ArenaCenter))))));
+}

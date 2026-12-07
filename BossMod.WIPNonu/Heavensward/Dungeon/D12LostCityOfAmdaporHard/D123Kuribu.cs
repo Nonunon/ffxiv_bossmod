@@ -117,4 +117,14 @@ class D123KuribuStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 140, NameID = 4747, Incomplete = true)]
-public class D123Kuribu(ModuleInit init) : SimpleBossModule(init); // TODO: BMR arena and enemy drawing not ported
+public class D123Kuribu(ModuleInit init) : BossModule(init, ArenaCenter, arena)
+{
+    private static readonly WPos[] vertices = [new(232f, 428.8f), new(236.9f, 428.3f), new(240f, 427.3f), new(243f, 425.7f), new(247f, 422.6f), new(250.9f, 416.9f), new(252.1f, 413.5f),
+        new(252.8f, 408.2f), new(252.5f, 404.5f), new(251.5f, 400.9f), new(249.8f, 397.5f), new(246.2f, 393.1f), new(243f, 390.9f), new(232f, 387.8f), new(228.1f, 388f), new(224.4f, 389.1f),
+        new(219.4f, 392f), new(216.7f, 394.7f), new(214.5f, 397.7f), new(212.9f, 401.1f), new(211.9f, 404.6f), new(211.6f, 408.2f), new(211.9f, 411.8f), new(213.5f, 416.7f), new(216.1f, 421.1f),
+        new(218.4f, 423.6f), new(224f, 427.1f), new(228.7f, 428.5f)];
+    private static readonly WPos ArenaCenter = new(232.2f, 408.3f);
+    private static readonly ArenaBoundsCustom arena = new(20.7f, new PolygonClipper().Simplify(new(vertices.Select(v => v - ArenaCenter))));
+
+    protected override void DrawEnemies(int pcSlot, Actor pc) => Arena.Actor(PrimaryActor, ArenaColor.Enemy, true);
+}

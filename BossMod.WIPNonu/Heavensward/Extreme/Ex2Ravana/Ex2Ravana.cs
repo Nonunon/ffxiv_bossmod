@@ -538,4 +538,30 @@ class TheRoseOfConquestOrbs(BossModule module) : Components.GenericAOEs(module, 
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 87, NameID = 3660, Incomplete = true)]
-public class Ex2Ravana(ModuleInit init) : SimpleBossModule(init); // TODO: BMR arena and enemy drawing not ported
+public class Ex2Ravana(ModuleInit init) : BossModule(init, default, new ArenaBoundsCircle(20f))
+{
+    private static readonly uint[] _adds = [(uint)OID.MoonGana, (uint)OID.SpiritGana];
+
+    protected override void DrawEnemies(int pcSlot, Actor pc)
+    {
+        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        Arena.Actors(_adds.SelectMany(Enemies), ArenaColor.Enemy);
+    }
+
+    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var count = hints.PotentialTargets.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            var e = hints.PotentialTargets[i];
+            var casting = e.Actor.CastInfo != null ? 1 : 0;
+            e.Priority = e.Actor.OID switch
+            {
+                (uint)OID.MoonGana => 3 + casting,
+                (uint)OID.SpiritGana => 2 + casting,
+                (uint)OID.IronGate => AIHints.Enemy.PriorityForbidden,
+                _ => e.Priority
+            };
+        }
+    }
+}
