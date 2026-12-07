@@ -1,4 +1,4 @@
-namespace BossMod.Heavensward.Raid.A6NBlaster;
+﻿namespace BossMod.Heavensward.Raid.A6NBlaster;
 
 public enum OID : uint
 {
@@ -21,7 +21,7 @@ public enum AID : uint
     Minefield = 5901, // Helper->location, 3.0s cast, range 5 circle
     Mirage = 5906, // BlasterMirage->location, no cast, range 5 circle
     Supercharge = 5907, // BlasterMirage->self, 5.0s cast, range 70+R width 5 rect
-    Mine = 5902,
+    Mine = 5902, // SteamBomb->self, no cast, range 12 circle
 }
 
 public enum IconID : uint
@@ -32,7 +32,36 @@ public enum IconID : uint
 class Minefield(BossModule module) : Components.StandardAOEs(module, AID.Minefield, 5f);
 class Supercharge(BossModule module) : Components.StandardAOEs(module, AID.Supercharge, new AOEShapeRect(72.3f, 2.5f));
 
-// TODO: SteamBomb (BMR Voidzone) not ported
+// Steam Bombs land 0.4s after Ballistic Missile, stay ~39s (or until Blaster dies) and explode for 12y when set off;
+// drawn as 5y puddles (the Minefield cast at their spots) for their whole life
+class SteamBomb(BossModule module) : Components.Voidzone(module, 5f, OID.SteamBomb, a => a.IsDead);
+
+// no cast; ~21-22s apart after the first, ~8s into the fight
+class MindBlast(BossModule module) : Components.CastCounter(module, AID.MindBlast)
+{
+    private DateTime _next;
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action.ID == (uint)AID.MindBlast)
+        {
+            ++NumCasts;
+            _next = WorldState.FutureTime(20.5f);
+        }
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_next != default && _next < WorldState.FutureTime(4))
+            hints.Add("Raidwide (Mind Blast)");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (_next != default && _next < WorldState.FutureTime(4))
+            hints.AddPredictedDamage(Raid.WithSlot().Mask(), _next > WorldState.CurrentTime ? _next : WorldState.FutureTime(0.5f));
+    }
+}
 
 class Mirage(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Mirage, AID.Mirage, 5f, 5.1f)
 {
@@ -49,6 +78,8 @@ class A6NBlasterStates : StateMachineBuilder
     {
         TrivialPhase()
             .ActivateOnEnter<Minefield>()
+            .ActivateOnEnter<SteamBomb>()
+            .ActivateOnEnter<MindBlast>()
             .ActivateOnEnter<Supercharge>()
             .ActivateOnEnter<Mirage>();
     }
