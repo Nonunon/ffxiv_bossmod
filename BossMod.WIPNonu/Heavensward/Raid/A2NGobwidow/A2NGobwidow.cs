@@ -2,14 +2,14 @@ namespace BossMod.Heavensward.Raid.A2NGobwidow;
 
 public enum OID : uint
 {
-    Boss = 0x11AD, // R2.240, x2
+    Boss = 0x1E9C59, // R2.000, x1, EventObj type, centre marker that stays for the whole fight
+    GobwalkerMount = 0x11AD, // R2.240, x2, the two parked Gobwalkers, despawn when a player boards one
     Actor1e9837 = 0x1E9837, // R2.000, x2, EventObj type
     SteamSpoutingContraption = 0x1E99B3, // R2.000, x1, EventObj type
     Actor1e99b4 = 0x1E99B4, // R2.000, x1, EventObj type
     Actor1e8536 = 0x1E8536, // R2.000, x1, EventObj type
     Actor1e8fb8 = 0x1E8FB8, // R2.000, x2, EventObj type
     Actor1e8f2f = 0x1E8F2F, // R0.500, x1, EventObj type
-    Actor1e9c59 = 0x1E9C59, // R2.000, x1, EventObj type
     MagitekGobwalkerGVII = 0x1E9886, // R0.500, x1, EventObj type
     MagitekGobwalkerGVII1 = 0x1E99E2, // R0.500, x1, EventObj type
     Exit = 0x1E9941, // R2.000, x1, EventObj type
@@ -61,10 +61,11 @@ class Kaltstrahl(BossModule module) : Components.Cleave(module, AID.Kaltstrahl, 
 class Blitzstrahl(BossModule module) : Components.StandardAOEs(module, AID.Blitzstrahl, 4f);
 class Bangyzoom(BossModule module) : Components.CastHint(module, AID.Bangyzoom, "Buffs nearby soldiers");
 
+// bombs light their fuse (model state 1) 9.7-12.9s after spawning and explode 4s later; pale until 9s after spawn or the fuse, whichever is first
 class Explosion(BossModule module) : Components.GenericAOEs(module, AID.Explosion)
 {
     private static readonly AOEShapeCircle _shape = new(24f);
-    private readonly List<(Actor Bomb, DateTime Activation)> _bombs = [];
+    private readonly List<(Actor Bomb, DateTime Spawn, DateTime Fuse)> _bombs = [];
     private readonly List<AOEInstance> _aoes = [];
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
@@ -74,15 +75,28 @@ class Explosion(BossModule module) : Components.GenericAOEs(module, AID.Explosio
         for (var i = 0; i < count; ++i)
         {
             var b = _bombs[i];
-            _aoes.Add(new(_shape, b.Bomb.Position, default, b.Activation));
+            var lit = b.Fuse != default || WorldState.CurrentTime >= b.Spawn.AddSeconds(9d);
+            var activation = b.Fuse != default ? b.Fuse.AddSeconds(4d) : b.Spawn.AddSeconds(14d);
+            _aoes.Add(new(_shape, b.Bomb.Position, default, activation, lit ? ArenaColor.Danger : ArenaColor.AOE, lit));
         }
         return _aoes;
     }
 
+    public override void OnActorCreated(Actor actor)
+    {
+        if (actor.OID == (uint)OID.Bomb)
+            _bombs.Add((actor, WorldState.CurrentTime, default));
+    }
+
     public override void OnActorModelStateChange(Actor actor, byte modelState, byte animState1, byte animState2)
     {
-        if (actor.OID == (uint)OID.Bomb && animState1 == 1)
-            _bombs.Add((actor, WorldState.FutureTime(4f)));
+        if (actor.OID != (uint)OID.Bomb || animState1 != 1)
+            return;
+        var i = _bombs.FindIndex(b => b.Bomb == actor);
+        if (i >= 0)
+            _bombs[i] = _bombs[i] with { Fuse = WorldState.CurrentTime };
+        else
+            _bombs.Add((actor, WorldState.CurrentTime, WorldState.CurrentTime));
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -110,21 +124,24 @@ class A2NGobwidowStates : StateMachineBuilder
 {
     public A2NGobwidowStates(BossModule module) : base(module)
     {
-        TrivialPhase()
+        // the module hangs on a centre marker (the parked Gobwalkers vanish when boarded), so the fight ends when the exit lights up
+        SimplePhase(0, id => SimpleState(id, 10000f, "Enrage"), "Fight")
             .ActivateOnEnter<Heavydoom>()
             .ActivateOnEnter<Kaltstrahl>()
             .ActivateOnEnter<Blitzstrahl>()
             .ActivateOnEnter<Bangyzoom>()
-            .ActivateOnEnter<Explosion>();
+            .ActivateOnEnter<Explosion>()
+            .Raw.Update = () => Module.PrimaryActor.IsDestroyed || Module.Enemies(OID.Exit1).Any(e => e.IsTargetable);
     }
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 113, NameID = 3758, Incomplete = true)]
 public class A2NGobwidow(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
-    private static readonly WPos[] vertices = [new(-24f, -95f), new(24f, -95f), new(24f, -55f), new(-24f, -55f), new(-29f, -60f), new(-29f, -90f)];
-    private static readonly WPos ArenaCenter = new(-2.5f, -75.0f);
-    private static readonly ArenaBoundsCustom arena = new(33.2f, new PolygonClipper().Simplify(new(vertices.Select(v => v - ArenaCenter))));
+    // 59x41 room with 45 degree cut corners (Nonu's AST loop, 2026-12-07): walls at x +-29.5 and z -95.5/-54.5, |x| + |z + 75| <= 44.3
+    private static readonly WPos ArenaCenter = new(0f, -75f);
+    private static readonly WDir[] vertices = [new(-23.8f, -20.5f), new(23.8f, -20.5f), new(29.5f, -14.8f), new(29.5f, 14.8f), new(23.8f, 20.5f), new(-23.8f, 20.5f), new(-29.5f, 14.8f), new(-29.5f, -14.8f)];
+    private static readonly ArenaBoundsCustom arena = new(33f, new RelSimplifiedComplexPolygon([.. vertices]));
     public static readonly uint[] Waves = [(uint)OID.GordianSoldier, (uint)OID.GordianSniper, (uint)OID.GordianHardhelm, (uint)OID.GordianHardmind, (uint)OID.Gobwalker, (uint)OID.JagdDoll, (uint)OID.Gobwidow];
 
     protected override bool CheckPull() => Waves.SelectMany(Enemies).Any(a => a.InCombat);
