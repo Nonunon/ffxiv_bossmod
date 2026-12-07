@@ -69,7 +69,8 @@ class SeedOfTheSky(BossModule module) : Components.StandardAOEs(module, AID.Seed
 class MortalRevolutionQuarantine(BossModule module) : Components.StandardAOEs(module, AID.MortalRevolutionQuarantine, 10f);
 class EmergencyQuarantine(BossModule module) : Components.CastHint(module, AID.EmergencyQuarantine, "Two players get quarantined");
 // Carnage: three Steam Bits tether one player, anyone crossing a line takes that tether; each resolves as a 4y blast on its holder.
-// AI: a free player is sent onto each extra line of a multi-tether holder, holders keep off other lines.
+// AI: a free player is sent onto each extra line of a multi-tether holder (other free players head for the nearest spare line too),
+// holders keep off other lines.
 class Carnage(BossModule module) : Components.BaitAwayTethers(module, new AOEShapeCircle(4f), (uint)TetherID.Carnage, centerAtTarget: true)
 {
     private const float KeepOff = 6f; // intercept at least this far from the holder, clear of their blast
@@ -79,9 +80,7 @@ class Carnage(BossModule module) : Components.BaitAwayTethers(module, new AOESha
         List<(Actor, Actor, Actor)> res = [];
         var baits = ActiveBaits.ToList();
         var holders = baits.Select(b => b.Target).ToHashSet();
-        var boss = WorldState.Actors.Find(Module.PrimaryActor.TargetID);
-        var free = Raid.WithoutSlot().Where(p => !holders.Contains(p) && p != boss && p.FindStatus((uint)SID.Quarantine) == null
-            && p.FindStatus((uint)SID.DecreeNisiA) == null && p.FindStatus((uint)SID.DecreeNisiB) == null).ToList();
+        var free = Raid.WithoutSlot().Where(p => !holders.Contains(p) && CanGrab(p)).ToList();
         foreach (var g in baits.GroupBy(b => b.Target).Where(g => g.Count() > 1))
         {
             foreach (var b in g.OrderBy(b => b.Source.InstanceID).Skip(1))
@@ -127,10 +126,22 @@ class Carnage(BossModule module) : Components.BaitAwayTethers(module, new AOESha
                 hints.AddForbiddenZone(ShapeDistance.Rect(b.Source.Position, b.Target.Position, 1f));
             return;
         }
-        foreach (var (bit, holder, taker) in Assignments())
-            if (taker == actor)
-                hints.GoalZones.Add(AIHints.GoalSingleTarget(InterceptPoint(bit, holder, actor.Position), 1f, 10f));
+        var assigned = Assignments();
+        var mine = assigned.FirstOrDefault(a => a.taker == actor);
+        if (mine.bit != null)
+        {
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(InterceptPoint(mine.bit, mine.holder, actor.Position), 1f, 10f));
+        }
+        else if (CanGrab(actor) && assigned.Count > 0)
+        {
+            // not picked, but still free: help out on the nearest spare line, whoever gets there first takes it
+            var p = assigned.Select(a => InterceptPoint(a.bit, a.holder, actor.Position)).MinBy(p => (p - actor.Position).LengthSq());
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(p, 1f, 5f));
+        }
     }
+
+    private bool CanGrab(Actor p) => p != WorldState.Actors.Find(Module.PrimaryActor.TargetID) && p.FindStatus((uint)SID.Quarantine) == null
+        && p.FindStatus((uint)SID.DecreeNisiA) == null && p.FindStatus((uint)SID.DecreeNisiB) == null;
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
@@ -163,7 +174,7 @@ class CarnageZero(BossModule module) : Components.CastHint(module, AID.CarnageZe
 }
 
 // Discoid: a player gets the orb icon, then Steam Gaskets drift in from the edge toward them in pairs and burst on whoever touches them.
-// The party soaks them so the marked player isn't hit six times: tanks take as many as they meet, everyone else up to two.
+// The party soaks them so the marked player isn't hit six times: tanks take as many as they meet, healers up to four, the rest two.
 class SteamGasket(BossModule module) : BossComponent(module)
 {
     private Actor? _target;
@@ -188,14 +199,16 @@ class SteamGasket(BossModule module) : BossComponent(module)
                     ++_taken[s];
     }
 
+    // tanks eat as many as they meet, healers can heal through a few more
+    private static int Cap(Actor a) => a.Role switch { Role.Tank => 99, Role.Healer => 4, _ => 2 };
+
     private List<(Actor gasket, Actor taker)> Assignments()
     {
         List<(Actor, Actor)> res = [];
         if (_target == null)
             return res;
         List<(int slot, Actor p)> free = [.. Raid.WithSlot().Where(ip => ip.Item2 != _target && ip.Item2.FindStatus((uint)SID.Quarantine) == null
-            && ip.Item2.FindStatus((uint)SID.DecreeNisiA) == null && ip.Item2.FindStatus((uint)SID.DecreeNisiB) == null
-            && (ip.Item2.Role == Role.Tank || _taken[ip.Item1] < 2))];
+            && _taken[ip.Item1] < Cap(ip.Item2))];
         foreach (var g in Gaskets.OrderBy(g => (g.Position - _target.Position).LengthSq()))
         {
             var best = free.MinBy(ip => (ip.p.Position - g.Position).LengthSq() - (ip.p.Role == Role.Tank ? 25 : 0));
@@ -282,12 +295,20 @@ class Targets(BossModule module) : BossComponent(module)
 
     private IEnumerable<Actor> Legs => Module.Enemies((uint)OID.RightForeleg).Concat(Module.Enemies((uint)OID.LeftForeleg)).Where(l => l.IsTargetable && !l.IsDead);
 
+    private static float Pct(Actor a) => a.HPMP.MaxHP > 0 ? (float)a.HPMP.CurHP / a.HPMP.MaxHP : 1;
+
     public override void Update()
     {
-        if (_leg != null && _leg.IsTargetable && !_leg.IsDead)
-            return;
-        var party = Raid.WithoutSlot();
-        _leg = Legs.OrderByDescending(l => party.Count(p => p.TargetID == l.InstanceID)).ThenBy(l => l.HPMP.CurHP).FirstOrDefault();
+        if (_leg == null || !_leg.IsTargetable || _leg.IsDead)
+        {
+            var party = Raid.WithoutSlot();
+            _leg = Legs.OrderByDescending(l => party.Count(p => p.TargetID == l.InstanceID)).ThenBy(l => l.HPMP.CurHP).FirstOrDefault();
+        }
+        // whoever opened decides nothing: once the party's damage shows the other leg going down faster, follow it
+        else if (Legs.FirstOrDefault(l => l != _leg && Pct(l) <= Pct(_leg) - 0.03f) is { } lower)
+        {
+            _leg = lower;
+        }
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
