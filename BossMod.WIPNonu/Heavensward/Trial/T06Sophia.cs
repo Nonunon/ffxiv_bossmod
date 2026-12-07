@@ -2,90 +2,186 @@ namespace BossMod.Heavensward.Trial.T06Sophia;
 
 public enum OID : uint
 {
-    Boss = 0x178A, // R5.000, x1
-    Helper = 0x19A, // R0.500, x8
-    Helper2 = 0x1B2, // R0.500, x21, Helper type
-    Barbelo = 0x178B, // R5.000, x1
-    TheSecondDemiurge = 0x178D, // R0.750, x1
-    TheThirdDemiurge = 0x178E, // R0.750, x1
-    TheFirstDemiurge = 0x178F, // R0.750, x1
-    Actor1EA199 = 0x1EA199, // R0.500, x1, EventObj type
+    Boss = 0x178A,
+    Barbelo = 0x178B,
+    TheSecondDemiurge = 0x178D,
+    TheThirdDemiurge = 0x178E,
+    TheFirstDemiurge = 0x178F,
+    Helper1 = 0x19A,
+    Helper2 = 0x1B2,
+    ArenaTilt = 0x1EA12C,
+    RingOfPain = 0x1EA199
 }
 
 public enum AID : uint
 {
-    AutoAttack = 870, // TheFirstDemiurge->player, no cast, single-target
-    AutoAttack1 = 871, // TheThirdDemiurge->player, no cast, single-target
-    AutoAttack2 = 872, // TheSecondDemiurge->player, no cast, single-target
-    Quasar = 6510, // Boss->self, 2.7s cast, single-target
-    Quasar1 = 6511, // Helper2->location, 5.2s cast, range 1 circle
-    Ability6512 = 6512, // Helper->player, no cast, single-target
-    ThunderIII = 6514, // Boss->self, 3.0s cast, range 15+R circle
-    AeroIII = 6515, // Boss->self, 3.0s cast, range 5+R circle
-    ThunderII = 6516, // Boss->self, 3.0s cast, range 15+R 90-degree cone
-    DischordantDamnation = 6517, // Helper2->self, no cast, range 40 circle
-    DischordantDamnation1 = 6519, // Helper2->self, no cast, range 40 circle
-    RingOfPain = 6524, // TheThirdDemiurge->self, 3.0s cast, range 5 circle
-    HorizontalKenoma = 6526, // TheFirstDemiurge->self, 2.0s cast, single-target
-    Revengeance = 6527, // Helper2->player, no cast, single-target
-    CloudyHeavens = 6528, // Boss->self, 3.0s cast, range 50+R circle
-    TheScalesOfWisdom = 6529, // Boss->self, no cast, range 60 circle
-    LightDew = 6530, // Barbelo->self, 1.0s cast, range 50+R width 18 rect
-    Ability6531 = 6531, // Boss->self, no cast, single-target
-    Ability6532 = 6532, // Boss->self, no cast, single-target
-    Onrush = 6533, // Boss->self, 1.0s cast, range 50+R width 16 rect
-    AutoAttack3 = 6534, // Boss->player, no cast, single-target
-    Cintamani = 6535, // Boss->self, no cast, range 45+R circle
-    Ability6732 = 6732, // Helper2->self, no cast, range 80 circle
-    Quasar2 = 6792, // Helper2->location, 5.0s cast, range 15 circle
-    TheScalesOfWisdom1 = 6881, // Helper2->self, no cast, range 80+R circle
+    AutoAttackBoss = 6534,
+    AutoAttackFirst = 870,
+    AutoAttackThird = 871,
+    AutoAttackSecond = 872,
+    QuasarVisual = 6510,
+    QuasarMeteor = 6511,
+    QuasarKnockbackShort = 6512,
+    QuasarKnockbackLong = 6513,
+    ThunderIII = 6514,
+    AeroIII = 6515,
+    ThunderII = 6516,
+    DischordantDamnation1 = 6517,
+    DischordantCleansing1 = 6518,
+    DischordantDamnation2 = 6519,
+    DischordantCleansing2 = 6520,
+    DivineSpark = 6521,
+    CureII = 6522,
+    GnosticSpear = 6523,
+    RingOfPain = 6524,
+    VerticalKenoma = 6525,
+    HorizontalKenoma = 6526,
+    Revengeance = 6527,
+    CloudyHeavens = 6528,
+    ScalesOfWisdomStart = 6529,
+    LightDew = 6530,
+    BarbeloSeparate = 6531,
+    BarbeloRejoin = 6532,
+    Onrush = 6533,
+    Cintamani = 6535,
+    QuasarKnockbackMicro = 6537,
+    QuasarTilt = 6732,
+    QuasarProximity = 6792,
+    ScalesOfWisdomRaidwide = 6881
 }
 
 public enum IconID : uint
 {
-    Icon77 = 77, // player
-    Icon78 = 78, // player
+    Pairs1 = 77,
+    Pairs2 = 78
 }
 
-public enum TetherID : uint
+class ThunderIII(BossModule module) : Components.StandardAOEs(module, AID.ThunderIII, new AOEShapeDonut(5f, 20f));
+class AeroIII(BossModule module) : Components.StandardAOEs(module, AID.AeroIII, 10f);
+class ThunderII(BossModule module) : Components.StandardAOEs(module, AID.ThunderII, new AOEShapeCone(20f, 45f.Degrees()));
+class QuasarProximity(BossModule module) : Components.StandardAOEs(module, AID.QuasarProximity, 15f);
+class LightDew(BossModule module) : Components.GenericAOEs(module, AID.LightDew)
 {
-    Tether17 = 17, // Helper2->Boss
+    private static readonly AOEShapeRect _shape = new(55f, 9f);
+    private AOEInstance[] _aoe = [];
+    private DateTime _pending;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoe;
+
+    public override void Update()
+    {
+        if (_pending != default && _aoe.Length == 0)
+            Predict();
+    }
+
+    private void Predict()
+    {
+        var barbelo = Module.Enemies((uint)OID.Barbelo);
+        if (barbelo.Count == 0)
+            return;
+        var b = barbelo[0];
+        if (Math.Abs(b.Position.Z - Arena.Center.Z) < 12f)
+            return;
+        _aoe = [new(_shape, (b.Position - 3.1f * b.Rotation.ToDirection()), b.Rotation, _pending)];
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action == WatchedAction)
+            _aoe = [new(_shape, spell.LocXZ, spell.Rotation, Module.CastFinishAt(spell))];
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action.ID == (uint)AID.BarbeloSeparate)
+        {
+            _pending = WorldState.FutureTime(5.1f);
+            Predict();
+        }
+        else if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            _aoe = [];
+            _pending = default;
+        }
+    }
 }
 
-class ThunderIII(BossModule module) : Components.StandardAOEs(module, AID.ThunderIII, 20);
-class AeroIII(BossModule module) : Components.StandardAOEs(module, AID.AeroIII, 10);
-class ThunderII(BossModule module) : Components.StandardAOEs(module, AID.ThunderII, new AOEShapeCone(20, 45.Degrees()));
-class RingOfPain(BossModule module) : Components.StandardAOEs(module, AID.RingOfPain, 5);
+class Onrush(BossModule module) : Components.GenericAOEs(module, AID.Onrush)
+{
+    private static readonly AOEShapeRect _shape = new(55f, 8f);
+    private AOEInstance[] _aoe = [];
+    private bool _armed = true;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoe;
+
+    public override void Update()
+    {
+        var boss = Module.PrimaryActor;
+        if (boss.IsTargetable)
+        {
+            _armed = true;
+            return;
+        }
+        if (_armed && _aoe.Length == 0 && Math.Abs(boss.Position.X - Arena.Center.X) > 18f)
+        {
+            _aoe = [new(_shape, (boss.Position - 3f * boss.Rotation.ToDirection()), boss.Rotation, WorldState.FutureTime(3.1f))];
+            _armed = false;
+        }
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action == WatchedAction)
+            _aoe = [new(_shape, spell.LocXZ, spell.Rotation, Module.CastFinishAt(spell))];
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            _aoe = [];
+            _armed = false;
+        }
+    }
+}
 class CloudyHeavens(BossModule module) : Components.RaidwideCast(module, AID.CloudyHeavens);
-class LightDew(BossModule module) : Components.StandardAOEs(module, AID.LightDew, new AOEShapeRect(55, 9));
-class Onrush(BossModule module) : Components.StandardAOEs(module, AID.Onrush, new AOEShapeRect(55, 8));
-class Quasar2(BossModule module) : Components.StandardAOEs(module, AID.Quasar2, 15);
+class DivineSpark(BossModule module) : Components.CastGaze(module, AID.DivineSpark);
+class CureII(BossModule module) : Components.CastInterruptHint(module, AID.CureII);
+class GnosticSpear(BossModule module) : Components.StandardAOEs(module, AID.GnosticSpear, new AOEShapeRect(20.75f, 2f));
 
-// TODO: Icon77 -> DischordantDamnation1 (cast type 2, range 40): 2/2 marks, 5.2s later, 6 hit, 2 marked at once
-// TODO: Icon78 -> DischordantDamnation1 (cast type 2, range 40): 1/2 marks, 5.2s later, 6 hit, 2 marked at once
+// TODO: RingOfPain (BMR VoidzoneAtCastTarget) not ported; the lingering voidzone is not drawn, only the cast
+class RingOfPain(BossModule module) : Components.StandardAOEs(module, AID.RingOfPain, 5);
 
-class TheSecondDemiurgeAdds(BossModule module) : Components.Adds(module, (uint)OID.TheSecondDemiurge);
-class TheThirdDemiurgeAdds(BossModule module) : Components.Adds(module, (uint)OID.TheThirdDemiurge);
-class TheFirstDemiurgeAdds(BossModule module) : Components.Adds(module, (uint)OID.TheFirstDemiurge);
+// TODO: Demiurges (BMR DirectionalParry) not ported
+
+// TODO: Pairs (BMR BossComponent) not ported
+
+// TODO: Tilt (BMR GenericKnockback) not ported
+
+// TODO: ScalesOfWisdom (BMR Tilt) not ported
+
+// TODO: Quasar (BMR Tilt) not ported
 
 class T06SophiaStates : StateMachineBuilder
 {
     public T06SophiaStates(BossModule module) : base(module)
     {
         TrivialPhase()
-            .ActivateOnEnter<TheSecondDemiurgeAdds>()
-            .ActivateOnEnter<TheThirdDemiurgeAdds>()
-            .ActivateOnEnter<TheFirstDemiurgeAdds>()
+            .ActivateOnEnter<RingOfPain>()
             .ActivateOnEnter<ThunderIII>()
             .ActivateOnEnter<AeroIII>()
             .ActivateOnEnter<ThunderII>()
-            .ActivateOnEnter<RingOfPain>()
-            .ActivateOnEnter<CloudyHeavens>()
+            .ActivateOnEnter<QuasarProximity>()
             .ActivateOnEnter<LightDew>()
             .ActivateOnEnter<Onrush>()
-            .ActivateOnEnter<Quasar2>();
+            .ActivateOnEnter<CloudyHeavens>()
+            .ActivateOnEnter<DivineSpark>()
+            .ActivateOnEnter<CureII>()
+            .ActivateOnEnter<GnosticSpear>();
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 183, NameID = 5199, Incomplete = true)]
-public class T06Sophia(ModuleInit init) : BossModule(init, new(-0.2f, 1.3f), new ArenaBoundsCircle(19)); // TODO: arena from where players stood, not traced
+[ModuleInfo(Contributors = "LTS, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 183, NameID = 5199, Incomplete = true)]
+public class T06Sophia(ModuleInit init) : BossModule(init, default, new ArenaBoundsRect(20f, 15f));
