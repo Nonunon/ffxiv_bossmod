@@ -111,7 +111,8 @@ class HpRace(BossModule module) : BossComponent(module)
     {
         if (_focus == null || Half is not { } half)
             return;
-        hints.Add($"Oppressor HP: {Pct(Module.PrimaryActor) * 100:f0}%, Oppressor 0.5 HP: {Pct(half) * 100:f0}%: hit {(_focus == half ? "Oppressor 0.5" : "Oppressor")}");
+        hints.Add($"Oppressor HP: {Pct(Module.PrimaryActor) * 100:f0}%{(_focus == half ? "" : " < hit")}");
+        hints.Add($"Oppressor 0.5 HP: {Pct(half) * 100:f0}%{(_focus == half ? " < hit" : "")}");
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
