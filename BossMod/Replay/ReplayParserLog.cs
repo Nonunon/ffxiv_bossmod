@@ -52,6 +52,7 @@ public sealed class ReplayParserLog : IDisposable
         private readonly StreamReader _input = new(stream);
         private string[] _line = [];
         private int _nextPayload;
+        public bool Escaped; // Boss Mod Reborn v32 text logs escape '|' inside fields
 
         protected override void Dispose(bool disposing)
         {
@@ -66,7 +67,7 @@ public sealed class ReplayParserLog : IDisposable
                 if (line.Length == 0 || line[0] == '#')
                     continue; // empty line or comment
 
-                _line = line.Split("|");
+                _line = Escaped ? RebornCompactCodec.SplitEscaped(line) : line.Split("|");
                 if (_line.Length < 2)
                     continue; // invalid string
 
@@ -165,6 +166,20 @@ public sealed class ReplayParserLog : IDisposable
     {
         private readonly BinaryReader _input = new(stream);
 
+        // Boss Mod Reborn compact format (their v32), see RebornCompactCodec; the fields below carry the previous values deltas apply to
+        public bool Compact;
+        public long CurFrameTicks;
+        public ulong LastQpc;
+        public uint LastFrameIndex;
+        public ClientState.Gauge LastGauge;
+        public Angle LastAzimuth;
+        public uint LastErSeq;
+        public uint LastCstGlobalSeq;
+        public readonly Dictionary<ulong, RebornCompactCodec.QuantizedPosRot> LastPosQ = [];
+        public readonly Dictionary<ulong, ActorHPMP> LastHPMP = [];
+        public readonly RebornCompactCodec.RecentEffectsCache RecentEffects = new();
+        public BinaryReader Raw => _input;
+
         protected override void Dispose(bool disposing)
         {
             _input.Dispose();
@@ -173,6 +188,17 @@ public sealed class ReplayParserLog : IDisposable
 
         public override FourCC NextEntry()
         {
+            if (Compact)
+            {
+                var b = _input.BaseStream.ReadByte();
+                if (b < 0)
+                    return default;
+                if (b == RebornCompactCodec.FourCCEscape)
+                    return new(_input.ReadUInt32());
+                var op = RebornCompactCodec.GetFourCC((byte)b);
+                return op != default ? op : throw new InvalidOperationException($"Replay contains unknown compact opcode 0x{b:X2}");
+            }
+
             uint tag;
             try
             {
@@ -205,9 +231,22 @@ public sealed class ReplayParserLog : IDisposable
         public override byte[] ReadBytes() => _input.ReadBytes(_input.ReadInt32());
         public override ActionID ReadAction() => new(_input.ReadUInt32());
         public override Class ReadClass() => (Class)_input.ReadByte();
-        public override ActorStatus ReadStatus() => new(_input.ReadUInt32(), _input.ReadUInt16(), new(_input.ReadInt64()), _input.ReadUInt64());
+        public override ActorStatus ReadStatus()
+        {
+            if (Compact)
+            {
+                var id = (uint)RebornCompactCodec.ReadVarUInt(_input);
+                var extra = _input.ReadUInt16();
+                var deltaMs = RebornCompactCodec.ReadVarSInt(_input);
+                var ticks = Math.Clamp(CurFrameTicks + deltaMs * TimeSpan.TicksPerMillisecond, 0L, DateTime.MaxValue.Ticks);
+                return new(id, extra, new(ticks), RebornCompactCodec.ReadActorId(_input));
+            }
+            return new(_input.ReadUInt32(), _input.ReadUInt16(), new(_input.ReadInt64()), _input.ReadUInt64());
+        }
         public override ActionEffects ReadActionEffects()
         {
+            if (Compact)
+                return RebornCompactCodec.ReadSparseActionEffects(_input);
             var effects = new ActionEffects();
             for (var i = 0; i < ActionEffects.MaxCount; ++i)
                 effects[i] = ReadULong(true);
@@ -215,18 +254,19 @@ public sealed class ReplayParserLog : IDisposable
         }
         public override void ReadTargets(List<ActorCastEvent.Target> list)
         {
-            var count = _input.ReadInt32();
+            var count = Compact ? (int)RebornCompactCodec.ReadVarUInt(_input) : _input.ReadInt32();
             list.Capacity = count;
             for (var i = 0; i < count; ++i)
-                list.Add(new(_input.ReadUInt64(), ReadActionEffects()));
+                list.Add(new(ReadActorID(), ReadActionEffects()));
         }
         public override (float, float) ReadFloatPair() => (_input.ReadSingle(), _input.ReadSingle());
         public override (DateTime, float) ReadTimePair() => (new(_input.ReadInt64()), _input.ReadSingle());
-        public override ulong ReadActorID() => _input.ReadUInt64();
+        public override ulong ReadActorID() => Compact ? RebornCompactCodec.ReadActorId(_input) : _input.ReadUInt64();
     }
 
     // Boss Mod Reborn logs share the format but write a few things differently, which makes a plain read fail or stop early.
     // Such logs get read again as Reborn ones; the oldest also wrote the Beastmaster beast count as an int.
+    // Reborn's version 32 (2026-11-21 on) is a different encoding altogether: binary logs use their compact format, text logs escape fields.
     private enum Flavor { Vbm, Reborn, RebornIntBeastCount }
 
     public static Replay Parse(string path, ref float progress, CancellationToken cancel)
@@ -490,12 +530,26 @@ public sealed class ReplayParserLog : IDisposable
         var gameVersion = _version >= 11 ? _input.ReadString() : "old";
         _tsStart = _input is TextInput ti ? ti.Timestamp : new(_input.ReadLong());
         _invQPF = 1.0 / qpf;
+        if (IsReborn && _version >= 32)
+        {
+            if (_input is BinaryInput bi)
+            {
+                bi.Compact = true;
+                bi.CurFrameTicks = _tsStart.Ticks;
+            }
+            else if (_input is TextInput ti2)
+            {
+                ti2.Escaped = true;
+            }
+        }
         _builder.Start(qpf, gameVersion);
         return null;
     }
 
     private WorldState.OpFrameStart ParseFrameStart()
     {
+        if (_input is BinaryInput { Compact: true } cbi)
+            return ParseFrameStartCompact(cbi);
         var frame = new FrameState();
         var prevUpdateTime = TimeSpan.FromMilliseconds(_input.ReadDouble());
         _input.ReadVoid();
@@ -527,6 +581,39 @@ public sealed class ReplayParserLog : IDisposable
         }
         _legacyPrevTS = frame.Timestamp;
         return new(frame, prevUpdateTime, gauge, _version >= 16 ? _input.ReadAngle() : default);
+    }
+
+    private WorldState.OpFrameStart ParseFrameStartCompact(BinaryInput bi)
+    {
+        var r = bi.Raw;
+        var flags = r.ReadByte();
+        var frame = new FrameState();
+        frame.QPC = (flags & (1 << 6)) != 0 ? r.ReadUInt64() : bi.LastQpc + RebornCompactCodec.ReadVarUInt(r);
+        frame.Duration = r.ReadSingle();
+        var gLo = (flags & (1 << 0)) != 0 ? r.ReadUInt64() : bi.LastGauge.Low;
+        var gHi = (flags & (1 << 1)) != 0 ? r.ReadUInt64() : bi.LastGauge.High;
+        frame.Index = (flags & (1 << 2)) != 0 ? (uint)RebornCompactCodec.ReadVarUInt(r) : bi.LastFrameIndex + 1;
+        frame.DurationRaw = (flags & (1 << 3)) != 0 ? r.ReadSingle() : frame.Duration;
+        frame.TickSpeedMultiplier = (flags & (1 << 4)) != 0 ? r.ReadSingle() : 1f;
+        var azimuth = (flags & (1 << 5)) != 0 ? r.ReadSingle().Radians() : bi.LastAzimuth;
+        if (_qpcStart != 0 && frame.QPC >= _qpcStart)
+        {
+            frame.Timestamp = _tsStart.AddSeconds((frame.QPC - _qpcStart) * _invQPF);
+        }
+        else
+        {
+            if (_qpcStart == 0)
+                _qpcStart = frame.QPC;
+            frame.Timestamp = _tsStart;
+        }
+        var gauge = new ClientState.Gauge(gLo, gHi);
+        bi.LastQpc = frame.QPC;
+        bi.LastFrameIndex = frame.Index;
+        bi.LastGauge = gauge;
+        bi.LastAzimuth = azimuth;
+        bi.CurFrameTicks = frame.Timestamp.Ticks;
+        _legacyPrevTS = frame.Timestamp;
+        return new(frame, default, gauge, azimuth);
     }
 
     private WorldState.OpUserMarker ParseUserMarker() => new(_input.ReadString());
@@ -633,11 +720,28 @@ public sealed class ReplayParserLog : IDisposable
             );
             if (IsReborn && _version >= 27)
                 _input.ReadInt(); // Reborn-only field, not used here
+            if (_input is BinaryInput { Compact: true } bi)
+            {
+                if (RebornCompactCodec.TryQuantize(op.PosRot, out var q))
+                    bi.LastPosQ[op.InstanceID] = q;
+                else
+                    bi.LastPosQ.Remove(op.InstanceID);
+                bi.LastHPMP[op.InstanceID] = op.HPMP;
+            }
             return op;
         }
     }
 
-    private ActorState.OpDestroy ParseActorDestroy() => new(_input.ReadActorID());
+    private ActorState.OpDestroy ParseActorDestroy()
+    {
+        var id = _input.ReadActorID();
+        if (_input is BinaryInput { Compact: true } bi)
+        {
+            bi.LastPosQ.Remove(id);
+            bi.LastHPMP.Remove(id);
+        }
+        return new(id);
+    }
 
     private ActorState.OpRename ParseActorRename()
     {
@@ -666,6 +770,30 @@ public sealed class ReplayParserLog : IDisposable
             var parts = _input.ReadString().Split('/');
             return new(ulong.Parse(parts[0], NumberStyles.HexNumber), new(float.Parse(parts[4]), float.Parse(parts[5]), float.Parse(parts[6]), float.Parse(parts[7]).Degrees().Rad));
         }
+        else if (_input is BinaryInput { Compact: true } bi)
+        {
+            // flag 0x10: absolute position, otherwise changes per axis in 0.001 steps
+            var id = bi.ReadActorID();
+            var r = bi.Raw;
+            var mask = r.ReadByte();
+            if ((mask & 0x10) != 0)
+            {
+                var posRot = new Vector4(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                if (RebornCompactCodec.TryQuantize(posRot, out var seeded))
+                    bi.LastPosQ[id] = seeded;
+                else
+                    bi.LastPosQ.Remove(id);
+                return new(id, posRot);
+            }
+            var prev = bi.LastPosQ.GetValueOrDefault(id);
+            var next = new RebornCompactCodec.QuantizedPosRot(
+                prev.X + ((mask & 1) != 0 ? (int)RebornCompactCodec.ReadVarSInt(r) : 0),
+                prev.Y + ((mask & 2) != 0 ? (int)RebornCompactCodec.ReadVarSInt(r) : 0),
+                prev.Z + ((mask & 4) != 0 ? (int)RebornCompactCodec.ReadVarSInt(r) : 0),
+                prev.Rot + ((mask & 8) != 0 ? (int)RebornCompactCodec.ReadVarSInt(r) : 0));
+            bi.LastPosQ[id] = next;
+            return new(id, RebornCompactCodec.Dequantize(next));
+        }
         else
         {
             return new(_input.ReadULong(true), new(_input.ReadVec3(), _input.ReadAngle().Rad));
@@ -684,7 +812,29 @@ public sealed class ReplayParserLog : IDisposable
     }
     private ActorState.OpRawRotation ParseActorRotationRaw(bool present) => new(_input.ReadActorID(), present ? _input.ReadFloat() : null);
     private ActorState.OpSizeChange ParseActorSizeChange() => new(_input.ReadActorID(), _input.ReadFloat());
-    private ActorState.OpHPMP ParseActorHPMP() => new(_input.ReadActorID(), ReadActorHPMP());
+    private ActorState.OpHPMP ParseActorHPMP()
+    {
+        if (_input is BinaryInput { Compact: true } bi)
+        {
+            var id = bi.ReadActorID();
+            var r = bi.Raw;
+            var mask = r.ReadByte();
+            var hpmp = bi.LastHPMP.GetValueOrDefault(id);
+            if ((mask & 1) != 0)
+                hpmp.CurHP = (uint)RebornCompactCodec.ReadVarUInt(r);
+            if ((mask & 2) != 0)
+                hpmp.MaxHP = (uint)RebornCompactCodec.ReadVarUInt(r);
+            if ((mask & 4) != 0)
+                hpmp.Shield = (uint)RebornCompactCodec.ReadVarUInt(r);
+            if ((mask & 8) != 0)
+                hpmp.CurMP = (uint)RebornCompactCodec.ReadVarUInt(r);
+            if ((mask & 16) != 0)
+                hpmp.MaxMP = (uint)RebornCompactCodec.ReadVarUInt(r);
+            bi.LastHPMP[id] = hpmp;
+            return new(id, hpmp);
+        }
+        return new(_input.ReadActorID(), ReadActorHPMP());
+    }
     private ActorState.OpTargetable ParseActorTargetable(bool targetable) => new(_input.ReadActorID(), targetable);
     private ActorState.OpAlly ParseActorAlly() => new(_input.ReadActorID(), _input.ReadBool());
     private ActorState.OpDead ParseActorDead(bool dead) => new(_input.ReadActorID(), dead);
@@ -733,6 +883,24 @@ public sealed class ReplayParserLog : IDisposable
 
     private ActorState.OpCastEvent ParseActorCastEvent()
     {
+        if (_input is BinaryInput { Compact: true } bi)
+        {
+            var r = bi.Raw;
+            var cactor = bi.ReadActorID();
+            var action = bi.ReadAction();
+            var mainTarget = bi.ReadActorID();
+            var animLock = r.ReadSingle();
+            var maxTargets = (uint)RebornCompactCodec.ReadVarUInt(r);
+            var targetPos = bi.ReadVec3();
+            var globalSeq = (uint)(bi.LastCstGlobalSeq + RebornCompactCodec.ReadVarSInt(r));
+            bi.LastCstGlobalSeq = globalSeq;
+            var sourceSeq = (uint)RebornCompactCodec.ReadVarUInt(r);
+            var cvalue = new ActorCastEvent(action, mainTarget, animLock, maxTargets, targetPos, globalSeq, sourceSeq, bi.ReadAngle());
+            bi.ReadTargets(cvalue.Targets);
+            for (var i = 0; i < cvalue.Targets.Count; ++i)
+                bi.RecentEffects.Record(globalSeq, i, cvalue.Targets[i].Effects);
+            return new(cactor, cvalue);
+        }
         var actor = _input.ReadActorID();
         var value = new ActorCastEvent(_input.ReadAction(), _input.ReadActorID(), _input.ReadFloat(), _input.ReadUInt(false),
             _version >= 6 ? _input.ReadVec3() : default,
@@ -743,9 +911,45 @@ public sealed class ReplayParserLog : IDisposable
         return new(actor, value);
     }
 
-    private ActorState.OpEffectResult ParseActorEffectResult() => new(_input.ReadActorID(), _input.ReadUInt(false), _input.ReadInt());
+    private ActorState.OpEffectResult ParseActorEffectResult()
+    {
+        if (_input is BinaryInput { Compact: true } bi)
+        {
+            var actor = bi.ReadActorID();
+            var seq = (uint)(bi.LastErSeq + RebornCompactCodec.ReadVarSInt(bi.Raw));
+            bi.LastErSeq = seq;
+            return new(actor, seq, (int)RebornCompactCodec.ReadVarSInt(bi.Raw));
+        }
+        return new(_input.ReadActorID(), _input.ReadUInt(false), _input.ReadInt());
+    }
     private ActorState.OpStatus ParseActorStatus(bool gainOrUpdate) => new(_input.ReadActorID(), _input.ReadInt(), gainOrUpdate ? _input.ReadStatus() : default);
-    private ActorState.OpIncomingEffect ParseActorIncomingEffect(bool add) => new(_input.ReadActorID(), _input.ReadInt(), add ? new(_input.ReadUInt(false), _input.ReadInt(), _input.ReadActorID(), _input.ReadAction(), _input.ReadActionEffects()) : default);
+    private ActorState.OpIncomingEffect ParseActorIncomingEffect(bool add)
+    {
+        if (add && _input is BinaryInput { Compact: true } bi)
+        {
+            var r = bi.Raw;
+            var actor = bi.ReadActorID();
+            var matched = r.ReadByte() != 0; // effects match a recent CST! and aren't repeated
+            var idx = (int)RebornCompactCodec.ReadVarSInt(r);
+            var gseq = (uint)RebornCompactCodec.ReadVarUInt(r);
+            var tidx = (int)RebornCompactCodec.ReadVarSInt(r);
+            var src = bi.ReadActorID();
+            var act = bi.ReadAction();
+            ActionEffects effects;
+            if (matched)
+            {
+                if (!bi.RecentEffects.TryGet(gseq, tidx, out effects))
+                    throw new InvalidDataException($"Missing cached ActionEffects for AIE+ seq={gseq} idx={tidx}");
+            }
+            else
+            {
+                effects = RebornCompactCodec.ReadSparseActionEffects(r);
+            }
+            return new(actor, idx, new(gseq, tidx, src, act, effects));
+        }
+        return ParseActorIncomingEffectPlain(add);
+    }
+    private ActorState.OpIncomingEffect ParseActorIncomingEffectPlain(bool add) => new(_input.ReadActorID(), _input.ReadInt(), add ? new(_input.ReadUInt(false), _input.ReadInt(), _input.ReadActorID(), _input.ReadAction(), _input.ReadActionEffects()) : default);
     private ActorState.OpIcon ParseActorIcon() => new(_input.ReadActorID(), _input.ReadUInt(false), _version >= 22 ? _input.ReadActorID() : 0);
     private ActorState.OpVFX ParseActorVFX() => new(_input.ReadActorID(), _input.ReadUInt(false), _input.ReadActorID());
     private ActorState.OpTimelineStateChange ParseActorEventObjectStateChange() => new(_input.ReadActorID(), _input.ReadUShort(true), 0);
@@ -774,7 +978,7 @@ public sealed class ReplayParserLog : IDisposable
         sbyte allianceLetter = -1;
         if (_version is >= 15 and < 31)
             _input.ReadString(); // member name, not stored here anymore (just look them up in worldstate)
-        if (_version >= 32)
+        if (_version >= 32 && !IsReborn)
             allianceLetter = _input.ReadSByte();
         return new(slot, new(cid, iid, cs, (AllianceLetter)allianceLetter));
     }
