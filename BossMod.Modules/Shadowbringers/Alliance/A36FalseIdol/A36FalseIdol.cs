@@ -13,6 +13,7 @@ public enum OID : uint
     WhiteDissonance = 0x1EB16A,
     BlackDissonance = 0x1EB16B,
     RecreateStructure = 0x1EB16C,
+    Pillar = 0x1EB16D,
 }
 
 public enum AID : uint
@@ -127,6 +128,9 @@ class A36FalseIdolStates : StateMachineBuilder
             .ActivateOnEnter<HeavyArms2>()
             .ActivateOnEnter<Distortion>()
             .ActivateOnEnter<Dissonance>()
+            .ActivateOnEnter<ShockwaveCircle>()
+            .ActivateOnEnter<Shockwave>()
+            .ActivateOnEnter<Towerfall>()
             .Raw.Update = () => module.PrimaryActor.IsDeadOrDestroyed
                 && module.Enemies(OID.BossP2).All(i => i.IsDeadOrDestroyed);
     }
