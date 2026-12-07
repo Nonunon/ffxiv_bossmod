@@ -1,0 +1,71 @@
+namespace BossMod.Heavensward.Dungeon.D12LostCityOfAmdaporHard.D122WingedLion;
+
+public enum OID : uint
+{
+    Boss = 0x14D1,
+    Helper = 0xD25,
+    ArcaneSphere = 0x155F,
+    AmdaporiGargoyle = 0x14D2,
+    HolyOrb = 0x1E9F43,
+    WindOrb = 0x1E9F44,
+    StoneOrb = 0x1E9F45
+}
+
+public enum AID : uint
+{
+    AutoAttack = 872,
+
+    Scratch = 5589,
+    AncientAeroVisual = 5582,
+    AncientAero = 5583,
+    AncientAeroExplosion = 5984,
+    Aero = 5585,
+    AncientStoneVisual = 5586,
+    AncientStone = 5587,
+    AncientStoneExplosion = 5755,
+    Stone = 5588,
+    AncientHolyVisual = 5577,
+    AncientHoly1 = 5578,
+    AncientHoly2 = 5581,
+    Holy = 5580,
+    AncientLibraVisual = 5757,
+    AncientLibra = 5590
+}
+
+public enum SID : uint
+{
+    WindResistanceDownII = 1052,
+    EarthResistanceDownII = 1053
+}
+
+class AncientAero(BossModule module) : Components.StandardAOEs(module, AID.AncientAero, 10f);
+class AncientStone(BossModule module) : Components.StandardAOEs(module, AID.AncientStone, 5f);
+class AncientLibra(BossModule module) : Components.RaidwideCastDelay(module, AID.AncientLibraVisual, AID.AncientLibra, 2.1f);
+class AmdaporiGargoyle(BossModule module) : Components.Adds(module, (uint)OID.AmdaporiGargoyle, 1);
+
+// TODO: ArcaneSphere (BMR Adds) not ported
+
+// TODO: Orbs (BMR BossComponent) not ported
+
+class D122WingedLionStates : StateMachineBuilder
+{
+    public D122WingedLionStates(BossModule module) : base(module)
+    {
+        TrivialPhase()
+            .ActivateOnEnter<AncientAero>()
+            .ActivateOnEnter<AncientStone>()
+            .ActivateOnEnter<AncientLibra>()
+            .ActivateOnEnter<AmdaporiGargoyle>();
+    }
+}
+
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 140, NameID = 4745, Incomplete = true)]
+public class D122WingedLion(ModuleInit init) : BossModule(init, ArenaCenter, arena)
+{
+    private static readonly WPos[] vertices = [new(-272f, -204.1f), new(-268.2f, -204.5f), new(-264.6f, -205.6f), new(-261.2f, -207.3f), new(-258.2f, -209.6f), new(-255.8f, -212.4f),
+        new(-253.1f, -217.2f), new(-252.1f, -220.7f), new(-251.8f, -224.2f), new(-252.4f, -229.5f), new(-253.4f, -232.8f), new(-255.1f, -235.8f), new(-258.2f, -239.8f), new(-265.4f, -244.1f),
+        new(-272f, -245f), new(-277f, -244.5f), new(-280.1f, -243.5f), new(-285.9f, -239.9f), new(-288.3f, -237.4f), new(-290.9f, -232.9f), new(-292.1f, -229.5f), new(-292.7f, -224.2f),
+        new(-292.3f, -220.6f), new(-291.3f, -217f), new(-289.6f, -213.7f), new(-287.4f, -210.6f), new(-277.7f, -204.8f)];
+    private static readonly WPos ArenaCenter = new(-272.25f, -224.55f);
+    private static readonly ArenaBoundsCustom arena = new(20.7f, new PolygonClipper().Simplify(new(vertices.Select(v => v - ArenaCenter))));
+}

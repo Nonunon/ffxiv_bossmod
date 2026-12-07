@@ -1,0 +1,106 @@
+namespace BossMod.Heavensward.Dungeon.D14HullbreakerIsleHard.D142Ymir;
+
+public enum OID : uint
+{
+    Boss = 0x1643,
+    YmirIce = 0x1644,
+    Icicle = 0x1645,
+    Helper = 0x1679,
+    Slime = 0x1EA0D7
+}
+
+public enum AID : uint
+{
+    AutoAttack = 872,
+
+    Submerge = 6113,
+    Emerge = 6114,
+    HeadSnatch = 6123,
+    BlanketThunder = 6124,
+    LightningChain = 6125,
+    ExcretionVisual = 6115,
+    Excretion = 6116,
+    MegavoltVisual = 6118,
+    Megavolt = 6117,
+    FlashFreeze = 6119,
+    IcebergVisual = 6120,
+    Iceberg = 6121,
+    Shardstorm = 6122
+}
+
+public enum SID : uint
+{
+    Fetters = 901,
+    ThinIce = 911,
+    LightningChain = 1077,
+    VulnerabilityUp = 64
+}
+
+public enum IconID : uint
+{
+    Megavolt = 23,
+    Iceberg = 67
+}
+
+public enum TetherID : uint
+{
+    LightningChain = 50
+}
+
+// TODO: HeadSnatch (BMR Cleave) not ported
+class BlanketThunder(BossModule module) : Components.RaidwideCast(module, AID.BlanketThunder);
+class FlashFreeze(BossModule module) : Components.RaidwideCast(module, AID.FlashFreeze);
+class LightningChain(BossModule module) : Components.Chains(module, (uint)TetherID.LightningChain, AID.LightningChain);
+class Excretion(BossModule module) : Components.StandardAOEs(module, AID.Excretion, 3f);
+class Iceberg(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Iceberg, AID.Iceberg, 6f, 5.4f);
+// TODO: ThinIce (BMR ThinIce) not ported
+
+// TODO: Megavolt (BMR BossComponent) not ported
+
+// TODO: Shardstorm (BMR GenericAOEs) not ported
+
+class D142YmirStates : StateMachineBuilder
+{
+    public D142YmirStates(BossModule module) : base(module)
+    {
+        TrivialPhase()
+            .ActivateOnEnter<BlanketThunder>()
+            .ActivateOnEnter<FlashFreeze>()
+            .ActivateOnEnter<LightningChain>()
+            .ActivateOnEnter<Excretion>()
+            .ActivateOnEnter<Iceberg>()
+            .Raw.Update = () => AnyDead(module, (uint)OID.Boss) || AnyDead(module, (uint)OID.YmirIce);
+    }
+
+    private static bool AnyDead(BossModule module, uint oid)
+    {
+        var enemies = module.Enemies(oid);
+        var count = enemies.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            if (enemies[i].IsDead)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4911, Incomplete = true)]
+public class D142Ymir(ModuleInit init) : BossModule(init, ArenaCenter, arena)
+{
+    private static readonly WPos[] vertices = [new(-80f, -104.1f), new(-76.4f, -103.7f), new(-72.8f, -104.3f), new(-71.2f, -105.1f), new(-67.2f, -108.7f), new(-66.2f, -110.2f),
+        new(-65.8f, -112.1f), new(-63.4f, -114.4f), new(-61.6f, -117.3f), new(-62.1f, -119.2f), new(-61.4f, -120.7f), new(-61.4f, -129f), new(-61.6f, -130.7f), new(-64f, -133.2f),
+        new(-66f, -138f), new(-69.9f, -141.5f), new(-76.5f, -143.6f), new(-80f, -143.3f), new(-83.2f, -142.3f), new(-90f, -141.3f), new(-93f, -139.5f), new(-94.1f, -138.1f),
+        new(-97.1f, -135.9f), new(-99.7f, -133.2f), new(-98.8f, -130.8f), new(-99.5f, -114.9f), new(-98.2f, -113.5f), new(-96.1f, -112.7f), new(-94.2f, -109.8f), new(-88.7f, -105.3f),
+        new(-87f, -104.8f), new(-85.1f, -104.9f), new(-81.8f, -103.9f)];
+    private static readonly WPos ArenaCenter = new(-80.55f, -123.65f);
+    private static readonly ArenaBoundsCustom arena = new(21.4f, new PolygonClipper().Simplify(new(vertices.Select(v => v - ArenaCenter))));
+
+    protected override void DrawEnemies(int pcSlot, Actor pc)
+    {
+        Arena.Actors(Enemies((uint)OID.Boss), ArenaColor.Enemy);
+        Arena.Actors(Enemies((uint)OID.YmirIce), ArenaColor.Enemy);
+    }
+}

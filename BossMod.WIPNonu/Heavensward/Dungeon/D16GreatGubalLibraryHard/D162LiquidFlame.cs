@@ -1,0 +1,262 @@
+namespace BossMod.Heavensward.Dungeon.D16GreatGubalLibraryHard.D162LiquidFlame;
+
+public enum OID : uint
+{
+    Boss = 0x176B,
+    Helper = 0x1B2,
+    FireRing = 0x1EA1D5,
+    Floor = 0x1EA1D6,
+    FireCenter = 0x1EA1FA
+}
+
+public enum AID : uint
+{
+    AutoAttack = 872,
+    SearingWind1 = 6468,
+    Bibliocide = 6469,
+    SeaOfFlamesVisual = 6470,
+    Slosh = 6471,
+    SearingWind2 = 6472,
+    SealOfNightAndDay = 6473,
+    SealOfNightAndDayFail = 6474,
+    Ferrofluid = 6475,
+    Magnetism = 6476,
+    Repel = 6477,
+    SealOfNightAndDaySuccess = 6483,
+    SeaOfFlames = 6504
+}
+
+public enum SID : uint
+{
+    PositiveCharge = 698,
+    NegativeCharge = 699,
+    Anthropomorph = 766,
+    Chiromorph = 767,
+    Anemomorph = 768,
+    Sunseal = 1135,
+    Moonseal = 1136
+}
+
+public enum TetherID : uint
+{
+    Ferrofluid = 28,
+    Slosh = 57
+}
+
+class SearingWind1(BossModule module) : Components.Cleave(module, AID.SearingWind1, new AOEShapeCone(11f, 30f.Degrees()));
+class SearingWind2(BossModule module) : Components.Cleave(module, AID.SearingWind2, new AOEShapeCone(13f, 30f.Degrees()));
+class Bibliocide(BossModule module) : Components.RaidwideCast(module, AID.Bibliocide);
+class SeaOfFlames(BossModule module) : Components.StandardAOEs(module, AID.SeaOfFlames, 6f);
+
+class Slosh(BossModule module) : Components.BaitAwayChargeCast(module, AID.Slosh, 2f)
+{
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        base.AddHints(slot, actor, hints);
+        var count = CurrentBaits.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            var b = CurrentBaits[i];
+            if (b.Target == actor && actor.Position.InCircle(b.Source.Position, 18f))
+            {
+                hints.Add("Move far away from boss!");
+                return;
+            }
+        }
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        var count = CurrentBaits.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            var b = CurrentBaits[i];
+            if (b.Target == actor)
+            {
+                hints.AddForbiddenZone(ShapeDistance.Circle(b.Source.Position, 18f), b.Activation);
+            }
+        }
+    }
+}
+
+// TODO: VortexFire (BMR GenericAOEs) not ported
+
+// TODO: Ferrofluid (BMR GenericKnockback) not ported
+
+class SealOfNightAndDay(BossModule module) : Components.CastCounter(module, AID.SealOfNightAndDay)
+{
+    private static readonly WPos _nw = new(167.18f, 16.51f);
+    private static readonly WPos _se = new(188.40f, 37.73f);
+    private static readonly WPos _ne = new(188.40f, 16.51f);
+    private static readonly WPos _sw = new(167.18f, 37.73f);
+    private static readonly WPos[] _allSuns = [_se, _nw];
+    private static readonly WPos[] _allMoons = [_ne, _sw];
+    private static readonly WPos[] _northSuns = [_nw];
+    private static readonly WPos[] _northMoons = [_ne];
+    private static readonly WPos[] _southSuns = [_se];
+    private static readonly WPos[] _southMoons = [_sw];
+    private const float SpotRadius = 2.5f;
+
+    private WPos[] _suns = [];
+    private WPos[] _moons = [];
+    private DateTime _activation;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID == (uint)AID.SealOfNightAndDay)
+        {
+            _activation = Module.CastFinishAt(spell, 1.1f);
+        }
+    }
+
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        if (actor.OID != (uint)OID.Floor)
+        {
+            return;
+        }
+
+        switch (state)
+        {
+            case 0x00040008u:
+                _suns = _allSuns;
+                _moons = _allMoons;
+                break;
+            case 0x00200040u:
+                _suns = _northSuns;
+                _moons = _northMoons;
+                break;
+            case 0x01000200u:
+                _suns = _southSuns;
+                _moons = _southMoons;
+                break;
+            default:
+                _suns = [];
+                _moons = [];
+                _activation = default;
+                break;
+        }
+    }
+
+    private WPos[] GoodSpots(Actor actor)
+    {
+        if (actor.FindStatus((uint)SID.Sunseal) != null)
+        {
+            return _suns;
+        }
+        if (actor.FindStatus((uint)SID.Moonseal) != null)
+        {
+            return _moons;
+        }
+        return [];
+    }
+
+    private WPos[] BadSpots(Actor actor)
+    {
+        if (actor.FindStatus((uint)SID.Sunseal) != null)
+        {
+            return _moons;
+        }
+        if (actor.FindStatus((uint)SID.Moonseal) != null)
+        {
+            return _suns;
+        }
+        return [];
+    }
+
+    private static bool InAnySpot(Actor actor, WPos[] spots)
+    {
+        for (var i = 0; i < spots.Length; ++i)
+        {
+            if (actor.Position.InCircle(spots[i], SpotRadius))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (actor.FindStatus((uint)SID.Sunseal) != null)
+        {
+            hints.Add("Go to the glowing sun symbol!", _suns.Length > 0 && !InAnySpot(actor, _suns));
+        }
+        else if (actor.FindStatus((uint)SID.Moonseal) != null)
+        {
+            hints.Add("Go to the glowing moon symbol!", _moons.Length > 0 && !InAnySpot(actor, _moons));
+        }
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var spots = GoodSpots(actor);
+        var best = spots[0];
+        var bestDistSq = (best - actor.Position).LengthSq();
+        for (var i = 1; i < spots.Length; ++i)
+        {
+            var dSq = (spots[i] - actor.Position).LengthSq();
+            if (dSq < bestDistSq)
+            {
+                bestDistSq = dSq;
+                best = spots[i];
+            }
+        }
+        hints.AddForbiddenZone(ShapeDistance.InvertedCircle(best, SpotRadius - 0.5f), _activation != default ? _activation : WorldState.FutureTime(5f));
+    }
+
+    public override void DrawArenaBackground(int pcSlot, Actor pc)
+    {
+        var spots = GoodSpots(pc);
+        for (var i = 0; i < spots.Length; ++i)
+        {
+            Arena.ZoneCircle(spots[i], SpotRadius, ArenaColor.SafeFromAOE);
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        var good = GoodSpots(pc);
+        var bad = BadSpots(pc);
+        if (good.Length > 0)
+        {
+            for (var i = 0; i < good.Length; ++i)
+            {
+                Arena.AddCircle(good[i], SpotRadius, ArenaColor.Safe, 2f);
+            }
+            for (var i = 0; i < bad.Length; ++i)
+            {
+                Arena.AddCircle(bad[i], SpotRadius, ArenaColor.Danger, 2f);
+            }
+        }
+        else
+        {
+            for (var i = 0; i < _suns.Length; ++i)
+            {
+                Arena.AddCircle(_suns[i], SpotRadius, ArenaColor.Object, 2f);
+            }
+            for (var i = 0; i < _moons.Length; ++i)
+            {
+                Arena.AddCircle(_moons[i], SpotRadius, ArenaColor.Object, 2f);
+            }
+        }
+    }
+}
+
+class D162LiquidFlameStates : StateMachineBuilder
+{
+    public D162LiquidFlameStates(BossModule module) : base(module)
+    {
+        TrivialPhase()
+            .ActivateOnEnter<SearingWind1>()
+            .ActivateOnEnter<SearingWind2>()
+            .ActivateOnEnter<Bibliocide>()
+            .ActivateOnEnter<SeaOfFlames>()
+            .ActivateOnEnter<Slosh>()
+            .ActivateOnEnter<SealOfNightAndDay>();
+    }
+}
+
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 196, NameID = 5218, Incomplete = true)]
+public class D162LiquidFlame(ModuleInit init) : SimpleBossModule(init); // TODO: BMR arena and enemy drawing not ported
