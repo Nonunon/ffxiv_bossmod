@@ -75,13 +75,10 @@ public enum TetherID : uint
 }
 
 // The man's Fluid Swings run on a fixed rhythm; show each one only shortly before it is due.
-// The hand and its Liquid Limb strike every few seconds (and the first one isn't predictable), so those stay always on.
 class TimedCleaves(BossModule module) : Components.GenericAOEs(module)
 {
     private const float ShowAhead = 2.5f;
     private static readonly AOEShapeCone _swing = new(11.5f, 45f.Degrees());
-    private static readonly AOEShapeCone _strikeHand = new(11.6f, 45f.Degrees());
-    private static readonly AOEShapeCone _strikeLimb = new(11.6f, 45f.Degrees());
     private readonly Dictionary<ulong, (AID Aid, int Count, DateTime Last)> _last = [];
 
     // gaps between casts of each aid, after the first; past the end the last gap repeats
@@ -94,13 +91,6 @@ class TimedCleaves(BossModule module) : Components.GenericAOEs(module)
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
-        var boss = Module.PrimaryActor;
-        if (boss.IsTargetable && !boss.IsDead && boss.FindStatus(SID.Chiromorph) != null)
-            yield return new(_strikeHand, boss.Position, boss.Rotation);
-        foreach (var limb in Module.Enemies(OID.LiquidLimb))
-            if (limb.IsTargetable && !limb.IsDead)
-                yield return new(_strikeLimb, limb.Position, limb.Rotation);
-
         foreach (var (id, l) in _last)
         {
             var src = WorldState.Actors.Find(id);
@@ -131,6 +121,78 @@ class TimedCleaves(BossModule module) : Components.GenericAOEs(module)
     {
         if ((SID)status.ID is SID.Anthropomorph or SID.Chiromorph or SID.Anemomorph)
             _last.Clear();
+    }
+}
+
+// The hand and its Liquid Limb strike their target every few seconds (the first one isn't predictable), so those are
+// always-on tank cleaves, drawn as outlines.
+class HandStrike(BossModule module) : Components.Cleave(module, AID.FluidStrike, new AOEShapeCone(11.6f, 45f.Degrees()))
+{
+    private bool Active => Module.PrimaryActor.FindStatus(SID.Chiromorph) != null;
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Active)
+            base.AddHints(slot, actor, hints);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Active)
+            base.AddAIHints(slot, actor, assignment, hints);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Active)
+            base.DrawArenaForeground(pcSlot, pc);
+    }
+}
+
+class LimbStrike(BossModule module) : Components.Cleave(module, AID.FluidStrikeHands, new AOEShapeCone(11.6f, 45f.Degrees()), (uint)OID.LiquidLimb);
+
+// three no-cast raidwides in a row, 4.1s after the man's 1st and 2nd Fluid Swing and 6.1s after his 4th, then 2.1s after
+// the 3rd Fluid Swing of the final man
+class Splash(BossModule module) : Components.CastCounter(module, AID.Splash)
+{
+    private DateTime _next;
+    private int _swings, _finalSwings, _hitsLeft;
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.FluidSwing:
+                ++_swings;
+                if (_swings is 1 or 2)
+                    _next = WorldState.FutureTime(4.1f);
+                else if (_swings == 4)
+                    _next = WorldState.FutureTime(6.1f);
+                break;
+            case AID.FluidSwingFinal:
+                if (++_finalSwings == 3)
+                    _next = WorldState.FutureTime(2.1f);
+                break;
+            case AID.Splash:
+                ++NumCasts;
+                if (_hitsLeft <= 0)
+                    _hitsLeft = 3;
+                if (--_hitsLeft <= 0)
+                    _next = default;
+                break;
+        }
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if ((_next != default && (_next - WorldState.CurrentTime).TotalSeconds < 5) || _hitsLeft > 0)
+            hints.Add("Raidwide x3 (Splash)");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (_next != default)
+            hints.AddPredictedDamage(Raid.WithSlot().Mask(), _next, AIHints.PredictedDamageType.Raidwide, 3, _next.AddSeconds(2.2f));
     }
 }
 
@@ -315,6 +377,23 @@ class Ferrofluid(BossModule module) : BossComponent(module)
         }
     }
 
+    // green line = the pair is set up right: opposite charges 30y+ apart, same charges together with both push landings
+    // (~11y out along the partner line) on the platform and out of the pools
+    private bool PairSafe(Actor a, Actor b)
+    {
+        var sep = (a.Position - b.Position).Length();
+        if (Opposite(a, b))
+            return sep >= 30f;
+        if (sep > 3f)
+            return false;
+        var dir = (a.Position - b.Position).Normalized();
+        if (dir == default)
+            return false;
+        var pools = Module.Enemies(OID.Pool).Where(p => !p.IsDestroyed).ToList();
+        bool Clear(WPos land) => land.InCircle(Module.Center, 22f) && !pools.Any(p => land.InCircle(p.Position, PoolRadius));
+        return Clear(a.Position + dir * 11f) && Clear(b.Position - dir * 11f);
+    }
+
     private WPos Spot(Actor actor, Actor partner, WDir axis)
     {
         var side = (actor.Position - partner.Position).Dot(axis) >= 0 ? 1f : -1f;
@@ -347,7 +426,7 @@ class Ferrofluid(BossModule module) : BossComponent(module)
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
         foreach (var (a, b, _) in _pairs)
-            Arena.AddLine(a.Position, b.Position, Opposite(a, b) ? ArenaColor.Danger : ArenaColor.Safe);
+            Arena.AddLine(a.Position, b.Position, PairSafe(a, b) ? ArenaColor.Safe : ArenaColor.Danger);
         if (Pair(pc) is var (partner, axis))
             Arena.AddCircle(Spot(pc, partner, axis), Opposite(pc, partner) ? 2f : 1f, ArenaColor.Safe);
     }
@@ -359,6 +438,9 @@ class A3NLivingLiquidStates : StateMachineBuilder
     {
         TrivialPhase()
             .ActivateOnEnter<TimedCleaves>()
+            .ActivateOnEnter<HandStrike>()
+            .ActivateOnEnter<LimbStrike>()
+            .ActivateOnEnter<Splash>()
             .ActivateOnEnter<ProteanWave>()
             .ActivateOnEnter<SluiceSpread>()
             .ActivateOnEnter<SluicePuddle>()
