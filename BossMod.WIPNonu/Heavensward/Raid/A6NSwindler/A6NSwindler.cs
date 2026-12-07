@@ -3,8 +3,12 @@ namespace BossMod.Heavensward.Raid.A6NSwindler;
 public enum OID : uint
 {
     Boss = 0x15CF, // R2.250, x1
-    Vortexer = 0x15D0, // R2.250, x1
-    Helper = 0x15D3, // R0.500, x49, Helper type
+    Helper = 0x15D3, // R0.500, x10, Helper type
+    Actor1e8fb8 = 0x1E8FB8, // R2.000, x6, EventObj type
+    Actor1e8f2f = 0x1E8F2F, // R0.500, x3, EventObj type
+    Actor1e9fcd = 0x1E9FCD, // R2.000, x1, EventObj type
+    Brawler = 0x15CE, // R2.250, x1
+    Actor1e9fc8 = 0x1E9FC8, // R2.000, x1, EventObj type
     Exit = 0x1E850B, // R0.500, x1, EventObj type
     Exit1 = 0x1E9941, // R2.000, x1, EventObj type
 }
@@ -15,31 +19,49 @@ public enum AID : uint
     MagickedMark = 5915, // Boss->player, no cast, single-target
     Height = 5916, // Boss->self, 5.0s cast, single-target
     HeightError = 5917, // Helper->player, no cast, single-target
-    Enumeration = 5918, // Helper->self, no cast, range 5 ???
     BioArithmeticks = 5919, // Boss->self, 3.0s cast, range 80+R circle
+    Enumeration = 5918, // Helper->self, no cast, range 5 ???
+}
+
+public enum SID : uint
+{
+    MagneticLevitation = 1044, // none->player, extra=0x1E
+    LowArithmeticks = 1021, // none->player, extra=0x0
+    HighArithmeticks = 1022, // none->player, extra=0x0
+    VulnerabilityUp = 202, // Helper->player, extra=0x1/0x2
 }
 
 public enum IconID : uint
 {
-    Icon37 = 37, // player
-    Icon64 = 64, // player
-    Icon66 = 66, // player
+    Height = 37, // player->self
+    IconAlex2RoboBallistick0t = 64, // player->self
+    Enumeration = 66,
 }
 
 class BioArithmeticks(BossModule module) : Components.RaidwideCast(module, AID.BioArithmeticks);
+class Enumeration(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Enumeration, AID.Enumeration, 5f, 5.1f, 3, 3);
 
-// TODO: Icon37 -> HeightError (cast type 1, range 0): 1/24 marks, 5.1s later, 1 hit, 8 marked at once
-// TODO: Icon64 -> Enumeration (cast type 6, range 5): 1/1 marks, 5.1s later, 1 hit, 1 marked at once
-// TODO: Icon66 -> Enumeration (cast type 6, range 5): 1/1 marks, 5.1s later, 1 hit, 1 marked at once
+class Height(BossModule module) : Components.CastCounter(module, AID.Height)
+{
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (actor.FindStatus((uint)SID.HighArithmeticks) != null)
+            hints.Add("Go to low ground!", false);
+        else if (actor.FindStatus((uint)SID.LowArithmeticks) != null)
+            hints.Add("Go to high ground!", false);
+    }
+}
 
 class A6NSwindlerStates : StateMachineBuilder
 {
     public A6NSwindlerStates(BossModule module) : base(module)
     {
         TrivialPhase()
-            .ActivateOnEnter<BioArithmeticks>();
+            .ActivateOnEnter<BioArithmeticks>()
+            .ActivateOnEnter<Enumeration>()
+            .ActivateOnEnter<Height>();
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 137, NameID = 4705, Incomplete = true)]
-public class A6NSwindler(ModuleInit init) : BossModule(init, new(-0.9f, -248.9f), new ArenaBoundsCircle(17)); // TODO: arena from where players stood, not traced
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 137, NameID = 4705, Incomplete = true)]
+public class A6NSwindler(ModuleInit init) : BossModule(init, new(0f, -248f), new ArenaBoundsSquare(19f));

@@ -3,123 +3,174 @@ namespace BossMod.Heavensward.Raid.A12NAlexanderPrime;
 public enum OID : uint
 {
     Boss = 0x180E, // R8.000, x1
-    AlexanderPrime = 0x17C1, // R8.000, x1
-    Actor17C2 = 0x17C2, // R0.750, x8
-    Actor17F6 = 0x17F6, // R0.750, x1
-    Actor17F7 = 0x17F7, // R0.750, x1
-    Actor17F8 = 0x17F8, // R1.000, x1
-    ArrhidaeussLanner = 0x180F, // R1.275, x6
-    TheGeneralsMight = 0x1810, // R2.040, x2
-    TheGeneralsWing = 0x1811, // R1.700, x4
-    ArrhidaeussLanner1 = 0x1812, // R1.275, x8
-    Helper = 0x1813, // R0.500, x57, Helper type
-    Exit = 0x1E850B, // R0.500, x2, EventObj type
-    Actor1EA1AC = 0x1EA1AC, // R0.500, x6, EventObj type
-    Actor1EA1CB = 0x1EA1CB, // R0.500, x21, EventObj type
-    Actor1EA1EE = 0x1EA1EE, // R0.500, x4, EventObj type
+    Helper = 0x1813, // R0.500, x28, mixed types
+    Actor1e8536 = 0x1E8536, // R2.000, x1, EventObj type
+    Actor1ea1ac = 0x1EA1AC, // R0.500, x5, EventObj type
+    Actor1ea1a1 = 0x1EA1A1, // R2.000, x8, EventObj type
+    Exit = 0x1E850B, // R0.500, x1, EventObj type
+    ArrhidaeussLanner1 = 0x180F, // R1.275, x0 (spawn during fight)
+    TheGeneralsMight = 0x1810, // R2.040, x0 (spawn during fight)
+    TheGeneralsWing = 0x1811, // R1.700, x0 (spawn during fight)
+    ArrhidaeussLanner2 = 0x1812, // R1.275, x0 (spawn during fight)
+    Actor1ea1ee = 0x1EA1EE, // R0.500, x0 (spawn during fight), EventObj type
+    Actor17c2 = 0x17C2, // R0.750, x0 (spawn during fight)
+    Alexander = 0x17C1, // R8.000, x0 (spawn during fight)
+    Actor17f6 = 0x17F6, // R0.750, x0 (spawn during fight)
+    Actor17f8 = 0x17F8, // R1.000, x0 (spawn during fight)
+    Actor17f7 = 0x17F7, // R0.750, x0 (spawn during fight)
+    CommunionVoidzone = 0x1EA1CB, // R0.500, x0 (spawn during fight), EventObj type
 }
 
 public enum AID : uint
 {
-    AutoAttack = 872, // ArrhidaeussLanner/TheGeneralsMight->player, no cast, single-target
-    AutoAttack1 = 6499, // ArrhidaeussLanner1->player, no cast, single-target
-    Chronofoil = 6650, // Boss->self, 3.0s cast, single-target
-    Timegate = 6659, // Boss->self, 4.0s cast, single-target
-    SummonAlexander = 6666, // Boss->self, 3.0s cast, single-target
-    DivineJudgment = 6680, // Helper->location, no cast, range 80 circle
-    AutoAttack2 = 6882, // Boss->player, no cast, single-target
+    AutoAttack = 6882, // Boss->player, no cast, single-target
     DivineSpear = 6883, // Boss->self, no cast, range 17+R ?-degree cone
-    PunishingHeat = 6884, // Boss->player, 4.0s cast, range 5 circle
-    Sacrament = 6885, // Boss->self, 5.0s cast, single-target
-    Sacrament1 = 6886, // Helper->self, no cast, range 60+R width 16 rect
     MegaHoly = 6887, // Boss->self, 4.0s cast, range 80+R circle
-    BlazingScourge = 6888, // Boss->self, 3.0s cast, single-target
-    BlazingScourge1 = 6889, // Helper->players, no cast, range 4 circle
-    GravitationalAnomaly = 6890, // Boss->self, 3.0s cast, single-target
-    GravitationalAnomaly1 = 6891, // Helper->location, 5.0s cast, range 8 circle
+    PunishingHeat = 6884, // Boss->player, 4.0s cast, range 5 circle
+    SacramentVisual = 6885, // Boss->self, 5.0s cast, single-target
+    Sacrament = 6886, // Helper->self, no cast, range 60+R width 16 rect
+    BlazingScourgeVisual = 6888, // Boss->self, 3.0s cast, single-target
+    BlazingScourge = 6889, // Helper->player, no cast, range 4 circle
+    AutoAttackAdd = 872, // ArrhidaeussLanner1/TheGeneralsMight->player, no cast, single-target
     Smash = 6892, // TheGeneralsMight->player, no cast, single-target
     AlmostHoly = 6893, // TheGeneralsWing->self, 3.0s cast, range 80+R circle
-    DivineJudgment1 = 6895, // Helper->self, no cast, range 80+R circle
+    DivineJudgmentVisual = 6680, // Helper->location, no cast, range 80 circle
+    DivineJudgment = 6895, // Helper->self, no cast, range 80+R circle
+    Chronofoil = 6650, // Boss->self, 3.0s cast, single-target
     TemporalStasis = 6896, // Boss->self, 5.0s cast, single-target
-    PlaintOfSeverity = 6897, // Helper->player, no cast, single-target
     PlaintOfSolidarity = 6898, // Helper->players, no cast, range 4 circle
-    Communion = 6908, // Helper->players, no cast, range 4 circle
+    PlaintOfSeverity = 6897, // Helper->player, no cast, single-target
+    Timegate = 6659, // Boss->self, 4.0s cast, single-target
+    AutoAttackLanner = 6499, // ArrhidaeussLanner2->player, no cast, single-target
+    GravitationalAnomalyVisual = 6890, // Boss->self, 3.0s cast, single-target
+    GravitationalAnomaly = 6891, // Helper->location, 5.0s cast, range 8 circle
+    SummonAlexander = 6666, // Boss->self, 3.0s cast, single-target
+    Communion = 6908, // Helper->player, no cast, range 4 circle
+}
+public enum SID : uint
+{
+    Prey = 562, // none->player, extra=0x0
+    AggravatedAssault = 1121, // none->player, extra=0x0
+    SharedSentence = 1122, // none->player, extra=0x0
+    TemporalDisplacement = 1119, // none->player/17C2, extra=0x0
+    MagicVulnerabilityUp = 1138, // Helper->player, extra=0x0
+    DamageDown = 1016, // Helper->player, extra=0x1
+    VulnerabilityUp = 202, // Helper->player, extra=0x1
+    Invincibility = 776, // none->player, extra=0x0
+    Bleeding = 1074, // none->player, extra=0x1
 }
 
 public enum IconID : uint
 {
-    Icon16 = 16, // player
-    Icon30 = 30, // player
-    Icon62 = 62, // player
+    BlazingScourge = 30, // player->self
+    AggravatedAssault = 16, // player->self
+    SharedSentence = 62, // player->self
 }
 
 public enum TetherID : uint
 {
-    Tether54 = 54, // Helper->player
+    Communion = 54, // Helper->player
 }
 
-class MegaHoly(BossModule module) : Components.RaidwideCast(module, AID.MegaHoly);
-class GravitationalAnomaly1(BossModule module) : Components.StandardAOEs(module, AID.GravitationalAnomaly1, 8);
-class AlmostHoly(BossModule module) : Components.RaidwideCast(module, AID.AlmostHoly);
-
-class BlazingScourge1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon30, AID.BlazingScourge1, 4, 5.3f);
-class PlaintOfSolidarityStack(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Icon62, AID.PlaintOfSolidarity, 4, 9.1f);
-// TODO: Icon16 -> PlaintOfSolidarity (cast type 2, range 4): 6/32 marks, 9.1s later, 5 hit, 4 marked at once
-
-class CommunionSpread(BossModule module) : Components.UniformStackSpread(module, 0, 4, alwaysShowSpreads: true)
+class DivineSpear(BossModule module) : Components.Cleave(module, AID.DivineSpear, new AOEShapeCone(25f, 45f.Degrees()));
+class PunishingHeat(BossModule module) : Components.BaitAwayCast(module, AID.PunishingHeat, new AOEShapeCircle(5f), true);
+class Sacrament(BossModule module) : Components.GenericAOEs(module, AID.Sacrament)
 {
-    public override void OnTethered(Actor source, in ActorTetherInfo tether)
-    {
-        if (tether.ID == (uint)TetherID.Tether54 && WorldState.Actors.Find(tether.Target) is var target && target != null)
-            AddSpread(target, WorldState.FutureTime(5.1f));
-    }
+    private static readonly AOEShapeCross _shape = new(60.5f, 8f);
+    private AOEInstance[] _aoe = [];
 
-    public override void OnUntethered(Actor source, in ActorTetherInfo tether)
-    {
-        if (tether.ID == (uint)TetherID.Tether54)
-        {
-            var id = tether.Target;
-            Spreads.RemoveAll(sp => sp.Target.InstanceID == id);
-        }
-    }
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoe;
 
-    public override void Update()
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
-        Spreads.RemoveAll(sp => sp.Activation.AddSeconds(1) < WorldState.CurrentTime);
+        if (spell.Action.ID == (uint)AID.SacramentVisual)
+            _aoe = [new(_shape, spell.LocXZ, spell.Rotation, Module.CastFinishAt(spell, 0.6f))];
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        if ((AID)spell.Action.ID == AID.Communion)
-            Spreads.RemoveAll(sp => spell.Targets.Any(t => t.ID == sp.Target.InstanceID));
+        if (spell.Action.ID == (uint)AID.Sacrament)
+        {
+            ++NumCasts;
+            _aoe = [];
+        }
     }
 }
 
-class PunishingHeat(BossModule module) : Components.SpreadFromCastTargets(module, AID.PunishingHeat, 5);
+class MegaHoly(BossModule module) : Components.RaidwideCast(module, AID.MegaHoly);
+class BlazingScourge(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.BlazingScourge, AID.BlazingScourge, 4f, 5.1f);
+class GravitationalAnomaly(BossModule module) : Components.StandardAOEs(module, AID.GravitationalAnomaly, 8f);
+class AlmostHoly(BossModule module) : Components.CastHint(module, AID.AlmostHoly, "Raidwide unless the wings are killed");
+class PlaintOfSolidarity(BossModule module) : Components.StackWithIcon(module, (uint)IconID.SharedSentence, AID.PlaintOfSolidarity, 4f, 9.1f, 3);
+class Communion(BossModule module) : Components.BaitAwayTethers(module, new AOEShapeCircle(4f), (uint)TetherID.Communion, centerAtTarget: true);
 
-class ArrhidaeussLannerAdds(BossModule module) : Components.Adds(module, (uint)OID.ArrhidaeussLanner);
-class TheGeneralsMightAdds(BossModule module) : Components.Adds(module, (uint)OID.TheGeneralsMight);
-class TheGeneralsWingAdds(BossModule module) : Components.Adds(module, (uint)OID.TheGeneralsWing);
-class ArrhidaeussLanner1Adds(BossModule module) : Components.Adds(module, (uint)OID.ArrhidaeussLanner1);
+class AggravatedAssault(BossModule module) : BossComponent(module)
+{
+    private BitMask _targets;
+
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (iconID == (uint)IconID.AggravatedAssault)
+            _targets.Set(Raid.FindSlot(actor.InstanceID));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action.ID is (uint)AID.PlaintOfSeverity or (uint)AID.PlaintOfSolidarity)
+            _targets = default;
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (_targets[slot])
+            hints.Add("Stay away from the stack!", false);
+    }
+}
+
+// TODO: CommunionVoidzone (BMR Voidzone) not ported
 
 class A12NAlexanderPrimeStates : StateMachineBuilder
 {
     public A12NAlexanderPrimeStates(BossModule module) : base(module)
     {
         TrivialPhase()
-            .ActivateOnEnter<ArrhidaeussLannerAdds>()
-            .ActivateOnEnter<TheGeneralsMightAdds>()
-            .ActivateOnEnter<TheGeneralsWingAdds>()
-            .ActivateOnEnter<ArrhidaeussLanner1Adds>()
+            .ActivateOnEnter<DivineSpear>()
             .ActivateOnEnter<PunishingHeat>()
-            .ActivateOnEnter<CommunionSpread>()
-            .ActivateOnEnter<BlazingScourge1Spread>()
-            .ActivateOnEnter<PlaintOfSolidarityStack>()
+            .ActivateOnEnter<Sacrament>()
             .ActivateOnEnter<MegaHoly>()
-            .ActivateOnEnter<GravitationalAnomaly1>()
-            .ActivateOnEnter<AlmostHoly>();
+            .ActivateOnEnter<BlazingScourge>()
+            .ActivateOnEnter<GravitationalAnomaly>()
+            .ActivateOnEnter<AlmostHoly>()
+            .ActivateOnEnter<PlaintOfSolidarity>()
+            .ActivateOnEnter<Communion>()
+            .ActivateOnEnter<AggravatedAssault>();
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 189, NameID = 5193, Incomplete = true)]
-public class A12NAlexanderPrime(ModuleInit init) : BossModule(init, new(-0.2f, 2.0f), new ArenaBoundsCircle(26)); // TODO: arena from where players stood, not traced
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 189, NameID = 5193, Incomplete = true)]
+public class A12NAlexanderPrime(ModuleInit init) : BossModule(init, default, new ArenaBoundsCircle(26f))
+{
+    private static readonly uint[] _adds = [(uint)OID.ArrhidaeussLanner1, (uint)OID.ArrhidaeussLanner2, (uint)OID.TheGeneralsMight, (uint)OID.TheGeneralsWing];
+
+    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var count = hints.PotentialTargets.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            var e = hints.PotentialTargets[i];
+            e.Priority = e.Actor.OID switch
+            {
+                (uint)OID.TheGeneralsWing => 3,
+                (uint)OID.ArrhidaeussLanner1 or (uint)OID.ArrhidaeussLanner2 => 2,
+                (uint)OID.TheGeneralsMight => 1,
+                _ => e.Priority
+            };
+        }
+    }
+
+    protected override void DrawEnemies(int pcSlot, Actor pc)
+    {
+        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        Arena.Actors(_adds.SelectMany(Enemies), ArenaColor.Enemy);
+    }
+}
