@@ -106,6 +106,20 @@ class RecreateStructure(BossModule module) : Components.GenericAOEs(module, AID.
     }
 }
 
+class Energy(BossModule module) : Components.Voidzone(module, 2, uint.MaxValue, null, 8)
+{
+    public override void OnActorPlayActionTimelineEvent(Actor actor, ushort id)
+    {
+        if ((OID)actor.OID == OID.Energy)
+        {
+            if (id == 0x11D2)
+                AddSource(actor);
+            else if (id == 0x11E7)
+                RemoveSource(actor);
+        }
+    }
+}
+
 class HeavyArms1(BossModule module) : Components.StandardAOEs(module, AID.HeavyArmsSides, new AOEShapeRect(44, 50));
 class HeavyArms2(BossModule module) : Components.StandardAOEs(module, AID.HeavyArmsMiddle, new AOEShapeRect(100, 6));
 
@@ -131,6 +145,7 @@ class A36FalseIdolStates : StateMachineBuilder
             .ActivateOnEnter<ShockwaveCircle>()
             .ActivateOnEnter<Shockwave>()
             .ActivateOnEnter<Towerfall>()
+            .ActivateOnEnter<Energy>()
             .Raw.Update = () => module.PrimaryActor.IsDeadOrDestroyed
                 && module.Enemies(OID.BossP2).All(i => i.IsDeadOrDestroyed);
     }
@@ -143,5 +158,6 @@ public class A36FalseIdol(ModuleInit init) : BossModule(init, new(-700, -700), n
     {
         Arena.Actor(PrimaryActor, ArenaColor.Enemy);
         Arena.Actors(Enemies(OID.BossP2), ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.RedGirl), ArenaColor.Object);
     }
 }
