@@ -124,8 +124,9 @@ class Gobbledygroper(BossModule module) : Components.Adds(module, (uint)OID.Gobb
 class Goblixers(BossModule module) : BossComponent(module)
 {
     public static readonly WPos TowerPos = new(0f, -190f);
-    public static readonly WPos VulturePos = new(-14.5f, -190f);
-    public static readonly WPos SasquatchPos = new(14.5f, -190f);
+    public static readonly WPos VulturePos = new(-16f, -190f);
+    public static readonly WPos SasquatchPos = new(16f, -190f);
+    public const float Radius = 4f; // tower and both puddles, measured in game
     private const float CornerOffset = 17f;
 
     public bool PuddlesLit { get; private set; }
@@ -203,8 +204,9 @@ class Goblixers(BossModule module) : BossComponent(module)
     {
         if (NeedVulture(actor) || NeedSasquatch(actor))
         {
-            var dest = !PuddlesLit ? TowerPos : NeedVulture(actor) ? VulturePos : SasquatchPos;
-            var radius = PuddlesLit ? 1.5f : 3f;
+            // aim a bit inside the room from the puddle centres, which sit 4y off the wall
+            var dest = !PuddlesLit ? TowerPos : NeedVulture(actor) ? VulturePos + new WDir(1.5f, 0) : SasquatchPos - new WDir(1.5f, 0);
+            var radius = PuddlesLit ? 2f : Radius - 1f;
             if (NeedVulture(actor))
                 hints.AddForbiddenZone(ShapeDistance.InvertedCircle(dest, radius), _boostEnd);
             else
@@ -258,18 +260,18 @@ class Goblixers(BossModule module) : BossComponent(module)
         if (NeedVulture(pc) || NeedSasquatch(pc))
         {
             if (!lit)
-                Arena.ZoneCircle(TowerPos, 3f, ArenaColor.SafeFromAOE);
+                Arena.ZoneCircle(TowerPos, Radius, ArenaColor.SafeFromAOE);
             else
-                Arena.ZoneCircle(NeedVulture(pc) ? VulturePos : SasquatchPos, 1.5f, ArenaColor.SafeFromAOE);
+                Arena.ZoneCircle(NeedVulture(pc) ? VulturePos : SasquatchPos, Radius, ArenaColor.SafeFromAOE);
         }
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        Arena.AddCircle(TowerPos, 2f, ArenaColor.Object);
+        Arena.AddCircle(TowerPos, Radius, ArenaColor.Object);
         var color = PuddlesLit ? ArenaColor.Safe : ArenaColor.Object;
-        Arena.AddCircle(VulturePos, 1.5f, color);
-        Arena.AddCircle(SasquatchPos, 1.5f, color);
+        Arena.AddCircle(VulturePos, Radius, color);
+        Arena.AddCircle(SasquatchPos, Radius, color);
         if (IsSasquatch(pc) && BombsToPush().Any())
             Arena.AddCircle(BombCorner(), 6f, ArenaColor.Safe);
     }
