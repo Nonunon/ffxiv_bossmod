@@ -68,17 +68,268 @@ class MortalRevolution(BossModule module) : Components.RaidwideCast(module, AID.
 class SeedOfTheSky(BossModule module) : Components.StandardAOEs(module, AID.SeedOfTheSky, 5f);
 class MortalRevolutionQuarantine(BossModule module) : Components.StandardAOEs(module, AID.MortalRevolutionQuarantine, 10f);
 class EmergencyQuarantine(BossModule module) : Components.CastHint(module, AID.EmergencyQuarantine, "Two players get quarantined");
-class CarnageZero(BossModule module) : Components.CastHint(module, AID.CarnageZero, "Lasers target random players");
-class LaserDiffusion(BossModule module) : Components.BaitAwayTethers(module, new AOEShapeCircle(4f), (uint)TetherID.Carnage, centerAtTarget: true);
-class ManipulatorAdds(BossModule module) : Components.AddsMulti(module, [(uint)OID.PanzerDoll, (uint)OID.JagdDoll], 1);
+// Carnage: three Steam Bits tether one player, anyone crossing a line takes that tether; each resolves as a 4y blast on its holder.
+// AI: a free player is sent onto each extra line of a multi-tether holder, holders keep off other lines.
+class Carnage(BossModule module) : Components.BaitAwayTethers(module, new AOEShapeCircle(4f), (uint)TetherID.Carnage, centerAtTarget: true)
+{
+    private const float KeepOff = 6f; // intercept at least this far from the holder, clear of their blast
 
-// TODO: SteamGasket (BMR Voidzone) not ported
+    private List<(Actor bit, Actor holder, Actor taker)> Assignments()
+    {
+        List<(Actor, Actor, Actor)> res = [];
+        var baits = ActiveBaits.ToList();
+        var holders = baits.Select(b => b.Target).ToHashSet();
+        var boss = WorldState.Actors.Find(Module.PrimaryActor.TargetID);
+        var free = Raid.WithoutSlot().Where(p => !holders.Contains(p) && p != boss && p.FindStatus((uint)SID.Quarantine) == null
+            && p.FindStatus((uint)SID.DecreeNisiA) == null && p.FindStatus((uint)SID.DecreeNisiB) == null).ToList();
+        foreach (var g in baits.GroupBy(b => b.Target).Where(g => g.Count() > 1))
+        {
+            foreach (var b in g.OrderBy(b => b.Source.InstanceID).Skip(1))
+            {
+                var taker = free.MinBy(p => (p.Position - InterceptPoint(b.Source, b.Target, p.Position)).Length());
+                if (taker == null)
+                    return res;
+                free.Remove(taker);
+                res.Add((b.Source, b.Target, taker));
+            }
+        }
+        return res;
+    }
 
-// TODO: Exhaust (BMR Voidzone) not ported
+    private static WPos InterceptPoint(Actor bit, Actor holder, WPos from)
+    {
+        var dir = holder.Position - bit.Position;
+        var len = dir.Length();
+        if (len <= KeepOff)
+            return bit.Position;
+        dir /= len;
+        var t = Math.Clamp((from - bit.Position).Dot(dir), 0, len - KeepOff);
+        return bit.Position + dir * t;
+    }
 
-// TODO: JudgmentNisi (BMR BossComponent) not ported; Nonu skeleton kept the casts as tankbusters
-class JudgmentNisiA(BossModule module) : Components.SingleTargetCast(module, AID.JudgmentNisiA);
-class JudgmentNisiB(BossModule module) : Components.SingleTargetCast(module, AID.JudgmentNisiB);
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        base.AddHints(slot, actor, hints);
+        var mine = ActiveBaitsOn(actor).Count();
+        if (mine > 1)
+            hints.Add($"{mine} tethers on you: let others take the extras");
+        else if (Assignments().Any(a => a.taker == actor))
+            hints.Add("Take a tether: step into its line");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (ActiveBaitsOn(actor).Any())
+        {
+            // a holder crossing another line would take a second tether
+            foreach (var b in ActiveBaitsNotOn(actor))
+                hints.AddForbiddenZone(ShapeDistance.Rect(b.Source.Position, b.Target.Position, 1f));
+            return;
+        }
+        foreach (var (bit, holder, taker) in Assignments())
+            if (taker == actor)
+                hints.GoalZones.Add(AIHints.GoalSingleTarget(InterceptPoint(bit, holder, actor.Position), 1f, 10f));
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        base.DrawArenaForeground(pcSlot, pc);
+        foreach (var (bit, holder, taker) in Assignments())
+            if (taker == pc)
+                Arena.AddCircle(InterceptPoint(bit, holder, pc.Position), 1f, ArenaColor.Safe, 2);
+    }
+}
+
+// Carnage Zero: Steam Bits pass the laser around and blast random players for 4y, so spread until it resolves.
+class CarnageZero(BossModule module) : Components.CastHint(module, AID.CarnageZero, "Lasers on random players: spread")
+{
+    private DateTime _until;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        base.OnCastStarted(caster, spell);
+        if (spell.Action.ID == (uint)AID.CarnageZero)
+            _until = Module.CastFinishAt(spell, 3.5f);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (WorldState.CurrentTime > _until)
+            return;
+        foreach (var p in Raid.WithoutSlot().Exclude(actor))
+            hints.AddForbiddenZone(ShapeDistance.Circle(p.Position, 4f), _until);
+    }
+}
+
+// Discoid: a player gets the orb icon, then Steam Gaskets drift in from the edge toward them in pairs and burst on whoever touches them.
+// The party soaks them so the marked player isn't hit six times: tanks take as many as they meet, everyone else up to two.
+class SteamGasket(BossModule module) : BossComponent(module)
+{
+    private Actor? _target;
+    private readonly int[] _taken = new int[PartyState.MaxPartySize];
+
+    private IEnumerable<Actor> Gaskets => Module.Enemies((uint)OID.SteamGasket).Where(g => !g.IsDead);
+
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (iconID == (uint)IconID.Discoid)
+        {
+            _target = actor;
+            Array.Clear(_taken);
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action.ID == (uint)AID.Explosion)
+            foreach (var t in spell.Targets)
+                if (Raid.FindSlot(t.ID) is var s && s >= 0)
+                    ++_taken[s];
+    }
+
+    private List<(Actor gasket, Actor taker)> Assignments()
+    {
+        List<(Actor, Actor)> res = [];
+        if (_target == null)
+            return res;
+        List<(int slot, Actor p)> free = [.. Raid.WithSlot().Where(ip => ip.Item2 != _target && ip.Item2.FindStatus((uint)SID.Quarantine) == null
+            && ip.Item2.FindStatus((uint)SID.DecreeNisiA) == null && ip.Item2.FindStatus((uint)SID.DecreeNisiB) == null
+            && (ip.Item2.Role == Role.Tank || _taken[ip.Item1] < 2))];
+        foreach (var g in Gaskets.OrderBy(g => (g.Position - _target.Position).LengthSq()))
+        {
+            var best = free.MinBy(ip => (ip.p.Position - g.Position).LengthSq() - (ip.p.Role == Role.Tank ? 25 : 0));
+            if (best.p == null)
+                break;
+            free.Remove(best);
+            res.Add((g, best.p));
+        }
+        return res;
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (!Gaskets.Any())
+            return;
+        if (actor == _target)
+            hints.Add("Orbs chasing you: let the party catch them", false);
+        else if (Assignments().Any(a => a.taker == actor))
+            hints.Add("Catch an orb: walk into it", false);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var (g, taker) in Assignments())
+            if (taker == actor)
+                hints.GoalZones.Add(AIHints.GoalSingleTarget(g.Position, 1.5f, 10f));
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        var mine = Assignments().FirstOrDefault(a => a.taker == pc).gasket;
+        foreach (var g in Gaskets)
+            Arena.AddCircle(g.Position, 1.5f, g == mine ? ArenaColor.Safe : ArenaColor.Danger, g == mine ? 2 : 1);
+    }
+}
+
+// Judgment Nisi: two players get Decree Nisi A/B (5 stacks ticking down). Standing within ~4y of someone spreads it to them,
+// and A meeting B kills both, so holders stay apart from everyone.
+class JudgmentNisi(BossModule module) : BossComponent(module)
+{
+    private const float Radius = 5f;
+
+    private static uint Nisi(Actor a) => a.FindStatus((uint)SID.DecreeNisiA) != null ? (uint)SID.DecreeNisiA : a.FindStatus((uint)SID.DecreeNisiB) != null ? (uint)SID.DecreeNisiB : 0;
+
+    private IEnumerable<Actor> Danger(Actor actor)
+    {
+        var own = Nisi(actor);
+        return Raid.WithoutSlot().Exclude(actor).Where(p => Nisi(p) is var n && n != own && (n | own) != 0);
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Nisi(actor) != 0)
+            hints.Add("Nisi on you: stay away from everyone", Danger(actor).Any(p => p.Position.InCircle(actor.Position, Radius)));
+        else if (Danger(actor).Any(p => p.Position.InCircle(actor.Position, Radius)))
+            hints.Add("Too close to a Nisi player!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var p in Danger(actor))
+            hints.AddForbiddenZone(ShapeDistance.Circle(p.Position, Radius));
+    }
+
+    public override PlayerPriority CalcPriority(int pcSlot, Actor pc, int playerSlot, Actor player, ref uint customColor)
+        => Nisi(player) != 0 && Nisi(player) != Nisi(pc) ? PlayerPriority.Danger : PlayerPriority.Irrelevant;
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        foreach (var p in Danger(pc).Where(p => Nisi(p) != 0))
+            Arena.AddCircle(p.Position, Radius, ArenaColor.Danger);
+    }
+}
+
+// Jagd Dolls stack Luminous Aetheroplasm with their Exhaust (four stacks kill), so they come first.
+// Panzer Dolls sit in the quarantine room: only the quarantined pair should go for them.
+// Legs: everyone sticks to one foreleg, the one most of the party is already on; the boss itself only opens up after a leg dies.
+class Targets(BossModule module) : BossComponent(module)
+{
+    private Actor? _leg;
+
+    private IEnumerable<Actor> Legs => Module.Enemies((uint)OID.RightForeleg).Concat(Module.Enemies((uint)OID.LeftForeleg)).Where(l => l.IsTargetable && !l.IsDead);
+
+    public override void Update()
+    {
+        if (_leg != null && _leg.IsTargetable && !_leg.IsDead)
+            return;
+        var party = Raid.WithoutSlot();
+        _leg = Legs.OrderByDescending(l => party.Count(p => p.TargetID == l.InstanceID)).ThenBy(l => l.HPMP.CurHP).FirstOrDefault();
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var quarantined = actor.FindStatus((uint)SID.Quarantine) != null;
+        foreach (var e in hints.PotentialTargets)
+        {
+            switch ((OID)e.Actor.OID)
+            {
+                case OID.JagdDoll:
+                    e.Priority = 2;
+                    break;
+                case OID.PanzerDoll:
+                    e.Priority = quarantined ? 2 : AIHints.Enemy.PriorityForbidden;
+                    break;
+                case OID.RightForeleg or OID.LeftForeleg:
+                    if (_leg != null && e.Actor != _leg)
+                        e.Priority = AIHints.Enemy.PriorityPointless;
+                    else
+                        e.Priority = 1;
+                    break;
+            }
+        }
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        var aeth = actor.FindStatus((uint)SID.LuminousAetheroplasm);
+        if (aeth != null && aeth.Value.Extra >= 2)
+            hints.Add($"Aetheroplasm x{aeth.Value.Extra}: get away from the Jagd Dolls!");
+    }
+}
+
+class Exhaust(BossModule module) : BossComponent(module)
+{
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        // three stacks is one hit from death, so stop eating Exhausts
+        if (actor.FindStatus((uint)SID.LuminousAetheroplasm) is { } s && s.Extra >= 2)
+            foreach (var d in Module.Enemies((uint)OID.JagdDoll).Where(d => !d.IsDead))
+                hints.AddForbiddenZone(ShapeDistance.Circle(d.Position, 8.8f));
+    }
+}
+
+class JudgmentNisiA(BossModule module) : Components.SingleTargetCast(module, AID.JudgmentNisiA, "Nisi incoming", AIHints.PredictedDamageType.None);
 
 class A4NManipulatorStates : StateMachineBuilder
 {
@@ -86,14 +337,16 @@ class A4NManipulatorStates : StateMachineBuilder
     {
         TrivialPhase()
             .ActivateOnEnter<JudgmentNisiA>()
-            .ActivateOnEnter<JudgmentNisiB>()
+            .ActivateOnEnter<JudgmentNisi>()
             .ActivateOnEnter<MortalRevolution>()
             .ActivateOnEnter<SeedOfTheSky>()
             .ActivateOnEnter<MortalRevolutionQuarantine>()
             .ActivateOnEnter<EmergencyQuarantine>()
             .ActivateOnEnter<CarnageZero>()
-            .ActivateOnEnter<LaserDiffusion>()
-            .ActivateOnEnter<ManipulatorAdds>();
+            .ActivateOnEnter<Carnage>()
+            .ActivateOnEnter<SteamGasket>()
+            .ActivateOnEnter<Exhaust>()
+            .ActivateOnEnter<Targets>();
     }
 }
 
