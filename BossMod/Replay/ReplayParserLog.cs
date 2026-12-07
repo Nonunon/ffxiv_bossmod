@@ -164,7 +164,7 @@ public sealed class ReplayParserLog : IDisposable
 
     sealed class BinaryInput(Stream stream) : Input
     {
-        private readonly BinaryReader _input = new(stream);
+        public BinaryReader Raw { get; } = new(stream);
 
         // Boss Mod Reborn compact format (their v32), see RebornCompactCodec; the fields below carry the previous values deltas apply to
         public bool Compact;
@@ -178,11 +178,10 @@ public sealed class ReplayParserLog : IDisposable
         public readonly Dictionary<ulong, RebornCompactCodec.QuantizedPosRot> LastPosQ = [];
         public readonly Dictionary<ulong, ActorHPMP> LastHPMP = [];
         public readonly RebornCompactCodec.RecentEffectsCache RecentEffects = new();
-        public BinaryReader Raw => _input;
 
         protected override void Dispose(bool disposing)
         {
-            _input.Dispose();
+            Raw.Dispose();
             base.Dispose(disposing);
         }
 
@@ -190,11 +189,11 @@ public sealed class ReplayParserLog : IDisposable
         {
             if (Compact)
             {
-                var b = _input.BaseStream.ReadByte();
+                var b = Raw.BaseStream.ReadByte();
                 if (b < 0)
                     return default;
                 if (b == RebornCompactCodec.FourCCEscape)
-                    return new(_input.ReadUInt32());
+                    return new(Raw.ReadUInt32());
                 var op = RebornCompactCodec.GetFourCC((byte)b);
                 return op != default ? op : throw new InvalidOperationException($"Replay contains unknown compact opcode 0x{b:X2}");
             }
@@ -202,7 +201,7 @@ public sealed class ReplayParserLog : IDisposable
             uint tag;
             try
             {
-                tag = _input.ReadUInt32();
+                tag = Raw.ReadUInt32();
             }
             catch (EndOfStreamException)
             {
@@ -214,39 +213,39 @@ public sealed class ReplayParserLog : IDisposable
 
         public override bool CanRead() => true;
         public override void ReadVoid() { }
-        public override string ReadString() => _input.ReadString();
-        public override float ReadFloat() => _input.ReadSingle();
-        public override double ReadDouble() => _input.ReadDouble();
-        public override Vector3 ReadVec3() => new(_input.ReadSingle(), _input.ReadSingle(), _input.ReadSingle());
-        public override Angle ReadAngle() => _input.ReadSingle().Radians();
-        public override bool ReadBool() => _input.ReadBoolean();
-        public override sbyte ReadSByte() => _input.ReadSByte();
-        public override short ReadShort() => _input.ReadInt16();
-        public override int ReadInt() => _input.ReadInt32();
-        public override long ReadLong() => _input.ReadInt64();
-        public override byte ReadByte(bool hex) => _input.ReadByte();
-        public override ushort ReadUShort(bool hex) => _input.ReadUInt16();
-        public override uint ReadUInt(bool hex) => _input.ReadUInt32();
-        public override ulong ReadULong(bool hex) => _input.ReadUInt64();
-        public override byte[] ReadBytes() => _input.ReadBytes(_input.ReadInt32());
-        public override ActionID ReadAction() => new(_input.ReadUInt32());
-        public override Class ReadClass() => (Class)_input.ReadByte();
+        public override string ReadString() => Raw.ReadString();
+        public override float ReadFloat() => Raw.ReadSingle();
+        public override double ReadDouble() => Raw.ReadDouble();
+        public override Vector3 ReadVec3() => new(Raw.ReadSingle(), Raw.ReadSingle(), Raw.ReadSingle());
+        public override Angle ReadAngle() => Raw.ReadSingle().Radians();
+        public override bool ReadBool() => Raw.ReadBoolean();
+        public override sbyte ReadSByte() => Raw.ReadSByte();
+        public override short ReadShort() => Raw.ReadInt16();
+        public override int ReadInt() => Raw.ReadInt32();
+        public override long ReadLong() => Raw.ReadInt64();
+        public override byte ReadByte(bool hex) => Raw.ReadByte();
+        public override ushort ReadUShort(bool hex) => Raw.ReadUInt16();
+        public override uint ReadUInt(bool hex) => Raw.ReadUInt32();
+        public override ulong ReadULong(bool hex) => Raw.ReadUInt64();
+        public override byte[] ReadBytes() => Raw.ReadBytes(Raw.ReadInt32());
+        public override ActionID ReadAction() => new(Raw.ReadUInt32());
+        public override Class ReadClass() => (Class)Raw.ReadByte();
         public override ActorStatus ReadStatus()
         {
             if (Compact)
             {
-                var id = (uint)RebornCompactCodec.ReadVarUInt(_input);
-                var extra = _input.ReadUInt16();
-                var deltaMs = RebornCompactCodec.ReadVarSInt(_input);
+                var id = (uint)RebornCompactCodec.ReadVarUInt(Raw);
+                var extra = Raw.ReadUInt16();
+                var deltaMs = RebornCompactCodec.ReadVarSInt(Raw);
                 var ticks = Math.Clamp(CurFrameTicks + deltaMs * TimeSpan.TicksPerMillisecond, 0L, DateTime.MaxValue.Ticks);
-                return new(id, extra, new(ticks), RebornCompactCodec.ReadActorId(_input));
+                return new(id, extra, new(ticks), RebornCompactCodec.ReadActorId(Raw));
             }
-            return new(_input.ReadUInt32(), _input.ReadUInt16(), new(_input.ReadInt64()), _input.ReadUInt64());
+            return new(Raw.ReadUInt32(), Raw.ReadUInt16(), new(Raw.ReadInt64()), Raw.ReadUInt64());
         }
         public override ActionEffects ReadActionEffects()
         {
             if (Compact)
-                return RebornCompactCodec.ReadSparseActionEffects(_input);
+                return RebornCompactCodec.ReadSparseActionEffects(Raw);
             var effects = new ActionEffects();
             for (var i = 0; i < ActionEffects.MaxCount; ++i)
                 effects[i] = ReadULong(true);
@@ -254,14 +253,14 @@ public sealed class ReplayParserLog : IDisposable
         }
         public override void ReadTargets(List<ActorCastEvent.Target> list)
         {
-            var count = Compact ? (int)RebornCompactCodec.ReadVarUInt(_input) : _input.ReadInt32();
+            var count = Compact ? (int)RebornCompactCodec.ReadVarUInt(Raw) : Raw.ReadInt32();
             list.Capacity = count;
             for (var i = 0; i < count; ++i)
                 list.Add(new(ReadActorID(), ReadActionEffects()));
         }
-        public override (float, float) ReadFloatPair() => (_input.ReadSingle(), _input.ReadSingle());
-        public override (DateTime, float) ReadTimePair() => (new(_input.ReadInt64()), _input.ReadSingle());
-        public override ulong ReadActorID() => Compact ? RebornCompactCodec.ReadActorId(_input) : _input.ReadUInt64();
+        public override (float, float) ReadFloatPair() => (Raw.ReadSingle(), Raw.ReadSingle());
+        public override (DateTime, float) ReadTimePair() => (new(Raw.ReadInt64()), Raw.ReadSingle());
+        public override ulong ReadActorID() => Compact ? RebornCompactCodec.ReadActorId(Raw) : Raw.ReadUInt64();
     }
 
     // Boss Mod Reborn logs share the format but write a few things differently, which makes a plain read fail or stop early.
@@ -587,9 +586,11 @@ public sealed class ReplayParserLog : IDisposable
     {
         var r = bi.Raw;
         var flags = r.ReadByte();
-        var frame = new FrameState();
-        frame.QPC = (flags & (1 << 6)) != 0 ? r.ReadUInt64() : bi.LastQpc + RebornCompactCodec.ReadVarUInt(r);
-        frame.Duration = r.ReadSingle();
+        var frame = new FrameState
+        {
+            QPC = (flags & (1 << 6)) != 0 ? r.ReadUInt64() : bi.LastQpc + RebornCompactCodec.ReadVarUInt(r),
+            Duration = r.ReadSingle()
+        };
         var gLo = (flags & (1 << 0)) != 0 ? r.ReadUInt64() : bi.LastGauge.Low;
         var gHi = (flags & (1 << 1)) != 0 ? r.ReadUInt64() : bi.LastGauge.High;
         frame.Index = (flags & (1 << 2)) != 0 ? (uint)RebornCompactCodec.ReadVarUInt(r) : bi.LastFrameIndex + 1;
