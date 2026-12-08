@@ -1,4 +1,4 @@
-﻿namespace BossMod.Heavensward.Raid.A1NOppressor;
+namespace BossMod.Heavensward.Raid.A1NOppressor;
 
 public enum OID : uint
 {
@@ -54,7 +54,49 @@ public enum TetherID : uint
     DamageUp = 6, // Boss->OppressorZeroFive
 }
 
-class RoyalFount(BossModule module) : Components.Cleave(module, AID.RoyalFount, new AOEShapeCone(21.5f, 45f.Degrees()));
+// Royal Fount comes on a fixed script in every log (9 pulls): one right after the pull, two after Hydrothermal Missile
+// (+7s, +11s from its cast start) and one after the second Photon Spaser (+5.5s); none once 0.5 is out.
+// The cone only shows while one is due.
+class RoyalFount(BossModule module) : Components.Cleave(module, AID.RoyalFount, new AOEShapeCone(21.5f, 45f.Degrees()))
+{
+    private int _due = 1;
+    private int _spasers;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (caster != Module.PrimaryActor)
+            return;
+        if ((AID)spell.Action.ID == AID.HydrothermalMissileVisual && NumCasts == 1)
+            _due = 2;
+        else if ((AID)spell.Action.ID == AID.PhotonSpaser && ++_spasers == 2 && NumCasts == 3)
+            _due = 1;
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if (spell.Action == WatchedAction && _due > 0)
+            --_due;
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (_due > 0)
+            base.AddHints(slot, actor, hints);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (_due > 0)
+            base.AddAIHints(slot, actor, assignment, hints);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (_due > 0)
+            base.DrawArenaForeground(pcSlot, pc);
+    }
+}
 class PhotonSpaser(BossModule module) : Components.StandardAOEs(module, AID.PhotonSpaser, new AOEShapeRect(64.5f, 5f));
 class ResinBomb(BossModule module) : Components.StandardAOEs(module, AID.ResinBomb, 5f);
 class ParticleCollision(BossModule module) : Components.StandardAOEs(module, AID.ParticleCollision, 3f);
@@ -111,8 +153,8 @@ class HpRace(BossModule module) : BossComponent(module)
     {
         if (_focus == null || Half is not { } half)
             return;
-        hints.Add($"Oppressor HP: {Pct(Module.PrimaryActor) * 100:f0}%{(_focus == half ? "" : " < hit")}");
-        hints.Add($"Oppressor 0.5 HP: {Pct(half) * 100:f0}%{(_focus == half ? " < hit" : "")}");
+        hints.Add($"Oppressor HP: {Pct(Module.PrimaryActor) * 100:f0}%{(_focus == half ? "" : " (hit this)")}");
+        hints.Add($"Oppressor 0.5 HP: {Pct(half) * 100:f0}%{(_focus == half ? " (hit this)" : "")}");
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
