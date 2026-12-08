@@ -34,12 +34,43 @@ public enum SID : uint
 public enum IconID : uint
 {
     Height = 37, // player->self
-    IconAlex2RoboBallistick0t = 64, // player->self
-    Enumeration = 66,
+    Enumeration2 = 64, // player->self
+    Enumeration3 = 65, // player->self
+    Enumeration4 = 66, // player->self
 }
 
 class BioArithmeticks(BossModule module) : Components.RaidwideCast(module, AID.BioArithmeticks);
-class Enumeration(BossModule module) : Components.StackWithIcon(module, (uint)IconID.Enumeration, AID.Enumeration, 5f, 5.1f, 3, 3);
+// Enumeration: the icon's orbs are how many players must stand in the 5y circle (64 = 2, 65 = 3, 66 = 4, per cactbot; 64 and 66
+// both seen in four logs), resolving 5.1s later. The nearest players fill it at icon time, the boss's target stays out,
+// everyone else keeps away so the count stays exact.
+class Enumeration(BossModule module) : Components.GenericStackSpread(module)
+{
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (iconID is < (uint)IconID.Enumeration2 or > (uint)IconID.Enumeration4)
+            return;
+        var count = (int)(iconID - (uint)IconID.Enumeration2) + 2;
+        var forbidden = Raid.WithSlot().Mask();
+        forbidden.Clear(Raid.FindSlot(actor.InstanceID));
+        var tank = WorldState.Actors.Find(Module.PrimaryActor.TargetID);
+        foreach (var (slot, _) in Raid.WithSlot().Where(p => p.Item2 != actor && p.Item2 != tank && !p.Item2.IsDead).OrderBy(p => (p.Item2.Position - actor.Position).LengthSq()).Take(count - 1))
+            forbidden.Clear(slot);
+        Stacks.Add(new(actor, 5f, count, count, WorldState.FutureTime(5.1f), forbidden));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action.ID == (uint)AID.Enumeration)
+            Stacks.Clear();
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        base.AddHints(slot, actor, hints);
+        if (Stacks.Count > 0 && Stacks[0].Target == actor)
+            hints.Add($"Exactly {Stacks[0].MinSize} players in your circle", false);
+    }
+}
 
 // The floor is a 4x4 grid of 9.5y panels; the controller's timeline state raises one checkerboard colour
 // (0x0010: row+column even, 0x0004: odd, 0x0001: flat; row from the north, column from the west), settling ~2s after the change.
