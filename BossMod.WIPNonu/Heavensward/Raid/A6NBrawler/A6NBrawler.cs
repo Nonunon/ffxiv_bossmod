@@ -27,44 +27,65 @@ public enum SID : uint
     MagicVulnerabilityUp = 658, // Boss->player, extra=0x1/0x2/0x3
 }
 
-// Attachment (no cast) is followed 6.1s later by one of Single Buster (8y wide laser), Double Buster (16y wide) or Rocket Drill
-// (single target, usually the off tank); the first is always Single, the rest come in no fixed order (three logs). The arm
-// glow that tells them apart isn't in the log, so the tank's bait is drawn at the Single width and everyone else keeps out
-// of the Double width
-class Attachment(BossModule module) : Components.GenericBaitAway(module, damageType: AIHints.PredictedDamageType.Tankbuster)
+// Attachment (no cast) is followed ~6.1s later by one of Single Buster (8y wide laser), Double Buster (16y wide) or Rocket Drill
+// (one player, usually the off tank). The first is always Single, the rest are random (S D S D, S Drill D Drill, S D Drill,
+// S Drill D S in four logs). The arms that tell them apart aren't in the log at all. Both lasers are shared: a Double did
+// 19.8k to a lone tank (dead) but 2-4k each split eight ways, so the party always stacks in the line right behind the tank,
+// which is safe whichever comes (wiki: "everyone else stacks right behind it").
+class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.SingleBuster, AID.DoubleBuster, AID.RocketDrill])
 {
-    private static readonly AOEShapeRect _single = new(72.3f, 4f);
     private static readonly AOEShapeRect _double = new(72.3f, 8f);
+    private const float StackHalfWidth = 2.5f;
+    private Actor? _tank;
+    private DateTime _activation;
+
+    private WDir Dir(Actor tank) => (tank.Position - Module.PrimaryActor.Position).Normalized();
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if (caster != Module.PrimaryActor)
+            return;
+        if (spell.Action.ID == (uint)AID.Attachment)
+        {
+            _tank = WorldState.Actors.Find(caster.TargetID);
+            _activation = WorldState.FutureTime(6.1f);
+        }
+        else if (spell.Action.ID is (uint)AID.SingleBuster or (uint)AID.DoubleBuster or (uint)AID.RocketDrill)
+        {
+            _tank = null;
+        }
+    }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        base.AddHints(slot, actor, hints);
-        if (ActiveBaitsOn(actor).Any())
-            hints.Add(NumCasts == 0 ? "Single laser on you: face him away" : "Laser or drill on you: one arm lit = narrow laser, both = wide laser", false);
+        if (_tank is not { } tank)
+            return;
+        if (actor == tank)
+            hints.Add("Laser on you: face him away from the party, they stack behind you", false);
+        else
+            hints.Add("Stack behind the tank in the laser line!", !actor.Position.InRect(tank.Position, Dir(tank), 8f, 1f, StackHalfWidth));
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        base.AddAIHints(slot, actor, assignment, hints);
-        foreach (var b in ActiveBaitsNotOn(actor))
-            hints.AddForbiddenZone(_double, b.Source.Position, b.Rotation, b.Activation);
+        if (_tank is not { } tank)
+            return;
+        hints.AddPredictedDamage(Raid.WithSlot().Mask(), _activation, AIHints.PredictedDamageType.Shared);
+        if (actor != tank)
+            hints.AddForbiddenZone(ShapeDistance.InvertedRect(tank.Position, Dir(tank), 7f, 0.5f, StackHalfWidth), _activation);
     }
 
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    public override void DrawArenaBackground(int pcSlot, Actor pc)
     {
-        switch (spell.Action.ID)
-        {
-            case (uint)AID.Attachment:
-                if (WorldState.Actors.Find(caster.TargetID) is { } target)
-                    CurrentBaits.Add(new(caster, target, _single, WorldState.FutureTime(6.1f)));
-                break;
-            case (uint)AID.SingleBuster:
-            case (uint)AID.DoubleBuster:
-            case (uint)AID.RocketDrill:
-                ++NumCasts;
-                CurrentBaits.Clear();
-                break;
-        }
+        if (_tank is { } tank && pc != tank)
+            Arena.ZoneRect(tank.Position, Dir(tank), 7f, 0.5f, StackHalfWidth, ArenaColor.SafeFromAOE);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (_tank is { } tank)
+            _double.Outline(Arena, Module.PrimaryActor.Position, Angle.FromDirection(Dir(tank)));
     }
 }
 
