@@ -1,4 +1,4 @@
-﻿namespace BossMod.Heavensward.Raid.A6NVortexer;
+namespace BossMod.Heavensward.Raid.A6NVortexer;
 
 public enum OID : uint
 {
@@ -68,7 +68,23 @@ class CrashingWave(BossModule module) : Components.SpreadFromIcon(module, (uint)
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (Spreads.Count != 0 && Spreads[0].Activation < WorldState.FutureTime(6f))
-            base.AddAIHints(slot, actor, assignment, hints);
+            TankHolds.AddAIHints(this, slot, actor, assignment, hints, () => base.AddAIHints(slot, actor, assignment, hints));
+    }
+}
+
+// a marked player who is holding the boss would otherwise run from all the melee and drag the boss around (12-07 GNB run):
+// the tank stays put and only keeps out of other markers, everyone else steps away from the tank
+static class TankHolds
+{
+    public static void AddAIHints(Components.GenericStackSpread comp, int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints, Action baseHints)
+    {
+        if (comp.Module.PrimaryActor.TargetID != actor.InstanceID || !comp.IsSpreadTarget(actor))
+        {
+            baseHints();
+            return;
+        }
+        foreach (var s in comp.ActiveSpreads.Where(s => s.Target != actor))
+            hints.AddForbiddenZone(ShapeDistance.Circle(s.Target.Position, s.Radius), s.Activation);
     }
 }
 
@@ -90,7 +106,7 @@ class IceMissile(BossModule module) : Components.SpreadFromIcon(module, (uint)Ic
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        base.AddAIHints(slot, actor, assignment, hints);
+        TankHolds.AddAIHints(this, slot, actor, assignment, hints, () => base.AddAIHints(slot, actor, assignment, hints));
         if (Spout is { } spout && Freezer(spout) == actor)
             hints.GoalZones.Add(AIHints.GoalSingleTarget(spout.Position, 4f, 5f));
     }
