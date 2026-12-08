@@ -194,7 +194,7 @@ class A1NOppressorStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 112, NameID = 3747, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 112, NameID = 3747)]
 public class A1NOppressor(ModuleInit init) : BossModule(init, new(0f, -160.75f), new ArenaBoundsRect(19f, 22.5f))
 {
     protected override void DrawEnemies(int pcSlot, Actor pc)
