@@ -50,7 +50,7 @@ public enum AID : uint
     Cracklyplume = 4914, // player->self, range 10 cone, damage only in Normal (no stun seen)
     PilotMeltyspume = 4915, // player->enemy
     Stickyloom = 4916, // player->enemy, pulls the target into melee range, used to drag bombs
-    Recharge = 4917, // player->enemy, 2.0s cast
+    Recharge = 4917, // player->enemy, 2.0s cast, range 3, "saps a target of its electrical charge": +1500 EP, only on a Boomtype Gobwalker with Severe Damage
 }
 public enum SID : uint
 {
@@ -147,9 +147,14 @@ class Gobbieboom(BossModule module) : BossComponent(module)
 }
 
 // a player riding a Magitek Gobwalker G-VII (mount 61): drag bombs into the corner farthest from the party with Stickyloom
-// (it pulls the bomb into melee range), otherwise Cracklyplume groups of goblins and Meltyspume the target
+// (it pulls the bomb into melee range), otherwise Cracklyplume groups of goblins and Meltyspume the target.
+// EP is the pilot's MP while mounted (10000, no regen): Heavydoom 1000, Cracklyplume 1500, Meltyspume 100, Stickyloom and
+// Recharge free. Recharge (2s cast, 3y) gave +1500 EP once in four logs: on a Boomtype Gobwalker that had Severe Damage (713),
+// which it gains at ~15% HP, 0.4-3.9s before dying. Recharges on anything else (goblins, dolls, the Gobwidow) did nothing.
 class GobwalkerPilot(BossModule module) : BossComponent(module)
 {
+    private const float StickyRange = 14.5f; // Stickyloom range 15
+    private const float WalkWhileCloser = 12.5f; // walk the bomb toward the corner while it is this close, hold still out to StickyRange
     public const uint Mount = 61;
     private static readonly WPos[] Corners = [new(-25f, -90f), new(25f, -90f), new(-25f, -60f), new(25f, -60f)];
     private static readonly uint[] Goblins = [(uint)OID.GordianSoldier, (uint)OID.GordianSniper, (uint)OID.GordianHardhelm, (uint)OID.GordianHardmind];
@@ -178,14 +183,31 @@ class GobwalkerPilot(BossModule module) : BossComponent(module)
         if (bomb != null)
         {
             var dist = (bomb.Position - actor.Position).Length();
-            if (dist is <= 14.5f and > 4f)
+            if (dist is <= StickyRange and > 4f)
                 Press(hints, AID.Stickyloom, bomb, actor);
-            hints.GoalZones.Add(dist > 13f ? AIHints.GoalSingleTarget(bomb.Position, 12f, 2f) : AIHints.GoalSingleTarget(corner, 2f, 2f));
+            // three bands so the goal never flips at one distance (that made the walker flicker in place, 12-08):
+            // close = walk toward the corner, middle = hold still until Stickyloom is back, far = close in again
+            if (dist <= WalkWhileCloser)
+                hints.GoalZones.Add(AIHints.GoalSingleTarget(corner, 2f, 2f));
+            else if (dist <= StickyRange)
+                hints.GoalZones.Add(AIHints.GoalSingleTarget(actor.Position, 1f, 2f));
+            else
+                hints.GoalZones.Add(AIHints.GoalSingleTarget(bomb.Position, WalkWhileCloser, 2f));
+            return;
+        }
+
+        var ep = actor.HPMP.CurMP;
+        if (ep < 1500 && Module.Enemies(OID.Gobwalker).Where(g => !g.IsDead && g.IsTargetable && (g.HPRatio <= 0.25f || g.FindStatus(SID.SevereDamage) != null)).MinBy(g => (g.Position - actor.Position).LengthSq()) is { } drained)
+        {
+            // stand in Recharge range of a dying Boomtype and start the 2s cast so it lands after Severe Damage (~15% HP)
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(drained.Position, 2.5f + drained.HitboxRadius, 3f));
+            if (drained.Position.InCircle(actor.Position, 3f + drained.HitboxRadius) && (drained.HPRatio <= 0.2f || drained.FindStatus(SID.SevereDamage) != null))
+                Press(hints, AID.Recharge, drained, actor);
             return;
         }
 
         var goblins = Goblins.SelectMany(Module.Enemies).Where(g => !g.IsDead && g.Position.InCircle(actor.Position, 9f + g.HitboxRadius)).ToList();
-        if (goblins.Count >= 2)
+        if (goblins.Count >= 2 && ep >= 1500)
         {
             var aim = goblins.MaxBy(g => goblins.Count(o => o.Position.InCone(actor.Position, Angle.FromDirection(g.Position - actor.Position), 45f.Degrees())))!;
             Press(hints, AID.Cracklyplume, actor, actor, Angle.FromDirection(aim.Position - actor.Position));
@@ -195,7 +217,7 @@ class GobwalkerPilot(BossModule module) : BossComponent(module)
         if (target != null && target.IsTargetable && !target.IsAlly && target.OID != (uint)OID.Bomb)
         {
             hints.GoalZones.Add(AIHints.GoalSingleTarget(target.Position, 8f + target.HitboxRadius, 1f));
-            if (target.Position.InCircle(actor.Position, 9.5f + target.HitboxRadius))
+            if (ep >= 100 && target.Position.InCircle(actor.Position, 9.5f + target.HitboxRadius))
                 Press(hints, AID.PilotMeltyspume, target, actor);
         }
     }
