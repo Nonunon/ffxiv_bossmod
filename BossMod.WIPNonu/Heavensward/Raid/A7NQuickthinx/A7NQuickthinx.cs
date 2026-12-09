@@ -90,11 +90,14 @@ class Prey(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.P
 
 // Spikes cover the whole floor outside the 15y centre circle and the four corner cages, up except while Shanoa is out.
 // Standing on them bleeds (Flesh Wound + Vulnerability Up, no action). They rise over ~2s (0x00100020, then 0x00010002).
+// An opened cage has no dry way out (8y of spikes to the circle), so anyone leaving a corner may run across to get in range.
 class Spikes(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly AOEShapeCustom _shape = new(BuildShape());
+    private const float CrossTime = 8f; // the pathfinder only enters a zone it can leave before it activates; covers the far end of a cage to the circle
     private bool _up = true;
     private DateTime _rising;
+    private BitMask _crossing; // went into a corner, not back in the circle yet
 
     private static RelSimplifiedComplexPolygon BuildShape()
     {
@@ -107,9 +110,21 @@ class Spikes(BossModule module) : Components.GenericAOEs(module)
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
         if (_up)
-            yield return new(_shape, Arena.Center, Color: ArenaColor.Danger);
+            yield return new(_shape, Arena.Center, default, _crossing[slot] ? WorldState.FutureTime(CrossTime) : default, ArenaColor.Danger);
         else if (_rising != default)
             yield return new(_shape, Arena.Center, default, _rising, ArenaColor.AOE, false);
+    }
+
+    public override void Update()
+    {
+        foreach (var (slot, player) in Raid.WithSlot())
+        {
+            var off = (player.Position - Arena.Center).Abs();
+            if (off.X > 16.3f && off.Z > 16.3f)
+                _crossing.Set(slot);
+            else if (off.Length() < 15f)
+                _crossing.Clear(slot);
+        }
     }
 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
@@ -171,11 +186,14 @@ class Pyretic(BossModule module) : Components.StayMove(module)
 class Cage(BossModule module) : BossComponent(module)
 {
     private const float HalfSize = 6.85f;
+    private const float VentRadius = 0.2f; // event range in the territory layout; 0.17y off covered it, 0.21y didn't
     private WPos? _center;
     private BitMask _caged;
+    private bool _gas;
 
     public bool Active => _center != null;
     public bool IsCaged(int slot) => _caged[slot];
+    private Actor? Vent => _center is WPos c ? Module.Enemies(OID.PoisonVent).FirstOrDefault(v => !v.IsDestroyed && v.Position.InCircle(c, 9f)) : null;
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
@@ -186,14 +204,13 @@ class Cage(BossModule module) : BossComponent(module)
             foreach (var t in spell.Targets)
                 _caged.Set(Raid.FindSlot(t.ID));
         }
-    private const float VentRadius = 0.2f; // event range in the territory layout; 0.17y off covered it, 0.21y didn't
     }
 
-    private bool _gas;
     public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
+        if (actor.OID == (uint)OID.PoisonVent)
+            _gas = state == 0x00040008;
         if (actor.OID == (uint)OID.CageWall && state == 0x00010000 && _center != null && actor.Position.InCircle(_center.Value, 3f))
-    private Actor? Vent => _center is WPos c ? Module.Enemies(OID.PoisonVent).FirstOrDefault(v => !v.IsDestroyed && v.Position.InCircle(c, 9f)) : null;
         {
             _center = null;
             _caged.Reset();
@@ -211,8 +228,6 @@ class Cage(BossModule module) : BossComponent(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (actor.OID == (uint)OID.PoisonVent)
-            _gas = state == 0x00040008;
         if (_center is not WPos c)
             return;
         if (!_caged[slot])
