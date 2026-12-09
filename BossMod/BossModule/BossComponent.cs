@@ -59,6 +59,7 @@ public class BossComponent(BossModule module)
     public virtual void OnEventIcon(Actor actor, uint iconID, ulong targetID) { }
     public virtual void OnEventVFX(Actor actor, uint vfxID, ulong targetID) { }
     public virtual void OnActorTimelineStateChange(Actor actor, uint state) { }
+    public virtual void OnActorModelControl(Actor actor, uint p1, uint p2, uint p3, uint p4) { }
     public virtual void OnActorPlayActionTimelineEvent(Actor actor, ushort id) { }
     public virtual void OnActorPlayActionTimelineSync(Actor actor, List<(ulong InstanceID, ushort ID)> events) { }
     public virtual void OnActorNpcYell(Actor actor, ushort id) { }

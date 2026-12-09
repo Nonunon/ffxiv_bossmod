@@ -228,6 +228,7 @@ public abstract unsafe class PacketDecoder
             ActorControlCategory.SetTarget => $"{DecodeActor(targetID)}",
             ActorControlCategory.SetAnimationState => $"#{p1} = {p2}",
             ActorControlCategory.SetModelState => $"{p1}",
+            ActorControlCategory.ModelControl => $"{p1:X} {p2:X} {p3:X} {p4:X}",
             ActorControlCategory.SetName => $"'{Service.LuminaRow<Lumina.Excel.Sheets.BNpcName>(p1)?.Singular}' ({p1})",
             ActorControlCategory.SetCompanionOwnerId => $"{DecodeActor(p1)}",
             ActorControlCategory.ForcedMovement => $"dest={Utils.Vec3String(IntToFloatCoords((ushort)p1, (ushort)p2, (ushort)p3))}, rot={IntToFloatAngle((ushort)p4)}deg over {p5 * 0.0001:f4}s, type={p6}",
