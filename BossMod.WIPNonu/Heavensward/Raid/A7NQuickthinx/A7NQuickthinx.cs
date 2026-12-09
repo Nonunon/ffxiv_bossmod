@@ -23,7 +23,7 @@ public enum OID : uint
     FrostCage = 0x1E9E54, // R0.500, x0 (spawn during fight), EventObj type
     SturmDoll = 0x150B, // R2.500, x0 (spawn during fight)
     Vangob = 0x1506, // R2.100, x0 (spawn during fight)
-    PoisonVent = 0x1E9FAE, // R0.500, x0 (spawn during fight), EventObj type; the caged player stands on it or the whole party is poisoned
+    PoisonVent = 0x1E9FAE, // R0.500, x0 (spawn during fight), EventObj type; the caged player stands on it or the whole party is poisoned; timeline 0x00040008 gas out, 0x00100020 covered, 0x00010002 over
     PoisonCage = 0x1E9E7A // R0.500, x0 (spawn during fight), EventObj type
 }
 
@@ -186,11 +186,14 @@ class Cage(BossModule module) : BossComponent(module)
             foreach (var t in spell.Targets)
                 _caged.Set(Raid.FindSlot(t.ID));
         }
+    private const float VentRadius = 0.2f; // event range in the territory layout; 0.17y off covered it, 0.21y didn't
     }
 
+    private bool _gas;
     public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
         if (actor.OID == (uint)OID.CageWall && state == 0x00010000 && _center != null && actor.Position.InCircle(_center.Value, 3f))
+    private Actor? Vent => _center is WPos c ? Module.Enemies(OID.PoisonVent).FirstOrDefault(v => !v.IsDestroyed && v.Position.InCircle(c, 9f)) : null;
         {
             _center = null;
             _caged.Reset();
@@ -199,12 +202,17 @@ class Cage(BossModule module) : BossComponent(module)
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (_center != null && _caged[slot])
-            hints.Add("Stay off the cage walls!", false);
+        if (_center == null || !_caged[slot])
+            return;
+        hints.Add("Stay off the cage walls!", false);
+        if (Vent is Actor vent)
+            hints.Add("Stand exactly on the vent!", _gas && !actor.Position.InCircle(vent.Position, VentRadius));
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        if (actor.OID == (uint)OID.PoisonVent)
+            _gas = state == 0x00040008;
         if (_center is not WPos c)
             return;
         if (!_caged[slot])
@@ -213,23 +221,16 @@ class Cage(BossModule module) : BossComponent(module)
             return;
         }
         hints.AddForbiddenZone(ShapeDistance.InvertedRect(c, new WDir(0f, 1f), HalfSize - 1.5f, HalfSize - 1.5f, HalfSize - 1.5f));
-        foreach (var v in Module.Enemies(OID.PoisonVent))
-            if (v.Position.InCircle(c, 9f))
-            {
-                // a zone under the pathfinding cell size leaves nowhere to stand, so keep it reachable and pull to the middle with a goal
-                hints.AddForbiddenZone(ShapeDistance.InvertedCircle(v.Position, 0.75f));
-                hints.GoalZones.Add(AIHints.GoalSingleTarget(v.Position, 0.25f, 10f));
-            }
+        if (Vent is Actor vent) // smaller than a pathfinding cell
+            hints.AddForbiddenZone(ShapeDistance.PrecisePosition(vent.Position, new WDir(0f, 1f), Arena.Bounds.MapResolution, actor.Position, 0.1f));
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
         if (_center is WPos c)
             Arena.AddRect(c, new WDir(0f, 1f), HalfSize, HalfSize, HalfSize, ArenaColor.Border);
-        if (_center is WPos cc && _caged[pcSlot])
-            foreach (var v in Module.Enemies(OID.PoisonVent))
-                if (v.Position.InCircle(cc, 9f))
-                    Arena.AddCircle(v.Position, 0.5f, ArenaColor.Safe);
+        if (_caged[pcSlot] && Vent is Actor vent)
+            Arena.AddCircle(vent.Position, 0.5f, _gas ? ArenaColor.Danger : ArenaColor.Safe);
     }
 }
 
