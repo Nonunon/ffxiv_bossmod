@@ -215,7 +215,11 @@ class Cage(BossModule module) : BossComponent(module)
         hints.AddForbiddenZone(ShapeDistance.InvertedRect(c, new WDir(0f, 1f), HalfSize - 1.5f, HalfSize - 1.5f, HalfSize - 1.5f));
         foreach (var v in Module.Enemies(OID.PoisonVent))
             if (v.Position.InCircle(c, 9f))
-                hints.AddForbiddenZone(ShapeDistance.InvertedCircle(v.Position, 0.25f));
+            {
+                // a zone under the pathfinding cell size leaves nowhere to stand, so keep it reachable and pull to the middle with a goal
+                hints.AddForbiddenZone(ShapeDistance.InvertedCircle(v.Position, 0.75f));
+                hints.GoalZones.Add(AIHints.GoalSingleTarget(v.Position, 0.25f, 10f));
+            }
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
