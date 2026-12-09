@@ -154,15 +154,35 @@ class HydrothermalMissile(BossModule module) : TimedTankBait(module, AID.Hydroth
     }
 }
 
-// Execution brings two Steam Regulator A and two B at (+-12,+-12); left alone they blow up on the raid
+// Execution brings two Steam Regulator A and two B at (+-12,+-12); every one still alive 22.1s after Execution resolves
+// blows up on the whole raid (Retribution A/B, seen once in the 12-09 DRK run, 1s before the last one died)
 class SteamRegulators(BossModule module) : BossComponent(module)
 {
     private static readonly uint[] _oids = [(uint)OID.SteamRegulatorA, (uint)OID.SteamRegulatorB];
+    private DateTime _explode;
+
+    private bool AnyAlive => _oids.SelectMany(Module.Enemies).Any(a => !a.IsDeadOrDestroyed && a.HPMP.CurHP > 0);
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action.ID == (uint)AID.Execution)
+            _explode = WorldState.FutureTime(22.1f);
+        else if (spell.Action.ID is (uint)AID.RetributionA or (uint)AID.RetributionB)
+            _explode = default;
+    }
 
     public override void AddGlobalHints(GlobalHints hints)
     {
-        if (_oids.SelectMany(Module.Enemies).Any(a => !a.IsDead))
-            hints.Add("Kill the Steam Regulators!");
+        if (!AnyAlive)
+            return;
+        var left = (_explode - WorldState.CurrentTime).TotalSeconds;
+        hints.Add(left > 0 ? $"Kill the Steam Regulators! ({left:f0}s)" : "Kill the Steam Regulators!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (_explode > WorldState.CurrentTime && AnyAlive)
+            hints.AddPredictedDamage(Raid.WithSlot().Mask(), _explode);
     }
 }
 
