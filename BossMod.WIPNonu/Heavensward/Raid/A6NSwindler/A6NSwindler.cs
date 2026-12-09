@@ -41,8 +41,8 @@ public enum IconID : uint
 
 class BioArithmeticks(BossModule module) : Components.RaidwideCast(module, AID.BioArithmeticks);
 // Enumeration: the icon's orbs are how many players must stand in the 5y circle (64 = 2, 65 = 3, 66 = 4, per cactbot; 64 and 66
-// both seen in four logs), resolving 5.1s later. The nearest players fill it at icon time, the boss's target stays out,
-// everyone else keeps away so the count stays exact.
+// both seen in logs), resolving 5.1s later. Not everyone runs the AI, so it's a live count: while the circle is short (not counting
+// me), go in; once it's full without me, stay out.
 class Enumeration(BossModule module) : Components.GenericStackSpread(module)
 {
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
@@ -50,18 +50,28 @@ class Enumeration(BossModule module) : Components.GenericStackSpread(module)
         if (iconID is < (uint)IconID.Enumeration2 or > (uint)IconID.Enumeration4)
             return;
         var count = (int)(iconID - (uint)IconID.Enumeration2) + 2;
-        var forbidden = Raid.WithSlot().Mask();
-        forbidden.Clear(Raid.FindSlot(actor.InstanceID));
-        var tank = WorldState.Actors.Find(Module.PrimaryActor.TargetID);
-        foreach (var (slot, _) in Raid.WithSlot().Where(p => p.Item2 != actor && p.Item2 != tank && !p.Item2.IsDead).OrderBy(p => (p.Item2.Position - actor.Position).LengthSq()).Take(count - 1))
-            forbidden.Clear(slot);
-        Stacks.Add(new(actor, 5f, count, count, WorldState.FutureTime(5.1f), forbidden));
+        Stacks.Add(new(actor, 5f, count, count, WorldState.FutureTime(5.1f)));
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         if (spell.Action.ID == (uint)AID.Enumeration)
             Stacks.Clear();
+    }
+
+    private int OthersInside(Stack s, Actor actor) => Raid.WithoutSlot().Exclude(actor).InRadius(s.Target.Position, s.Radius).Count();
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var s in Stacks)
+        {
+            if (s.Target == actor)
+                continue;
+            if (OthersInside(s, actor) < s.MinSize)
+                hints.AddForbiddenZone(ShapeDistance.InvertedCircle(s.Target.Position, s.Radius - 1.5f), s.Activation);
+            else // full without me (or one too many with me), so stay out
+                hints.AddForbiddenZone(ShapeDistance.Circle(s.Target.Position, s.Radius + 1f), s.Activation);
+        }
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
@@ -79,6 +89,7 @@ class Enumeration(BossModule module) : Components.GenericStackSpread(module)
 class Height(BossModule module) : Components.CastCounter(module, AID.Height)
 {
     private const float Tile = 9.5f;
+    private const float Pad = 1f; // the game judged a player 0.13y inside the right tile as wrong height, so keep a margin from the edges
     private int _raised = -1; // parity of raised tiles, -1 = flat
     private DateTime _resolve;
 
@@ -92,6 +103,14 @@ class Height(BossModule module) : Components.CastCounter(module, AID.Height)
         var c = Math.Clamp((int)MathF.Floor((off.X + 2 * Tile) / Tile), 0, 3);
         var r = Math.Clamp((int)MathF.Floor((off.Z + 2 * Tile) / Tile), 0, 3);
         return _raised >= 0 && (r + c) % 2 == _raised;
+    }
+
+    private static bool InsidePadded(WPos p)
+    {
+        var off = p - new WPos(0f, -248f);
+        var fx = ((off.X + 2 * Tile) % Tile + Tile) % Tile;
+        var fz = ((off.Z + 2 * Tile) % Tile + Tile) % Tile;
+        return fx >= Pad && fx <= Tile - Pad && fz >= Pad && fz <= Tile - Pad;
     }
 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
@@ -110,7 +129,7 @@ class Height(BossModule module) : Components.CastCounter(module, AID.Height)
     {
         if (NeedHigh(actor) is not bool high)
             return;
-        var ok = _raised >= 0 && IsHigh(actor.Position) == high;
+        var ok = _raised >= 0 && IsHigh(actor.Position) == high && InsidePadded(actor.Position);
         hints.Add(high ? ok ? "Stay on high ground" : "Go to high ground!" : ok ? "Stay on low ground" : "Go to low ground!", !ok);
     }
 
@@ -122,7 +141,7 @@ class Height(BossModule module) : Components.CastCounter(module, AID.Height)
         for (var r = 0; r < 4; ++r)
             for (var c = 0; c < 4; ++c)
                 if (((r + c) % 2 == _raised) != high)
-                    hints.AddForbiddenZone(ShapeDistance.Rect(TileCenter(r, c), new WDir(0, 1), Tile / 2, Tile / 2, Tile / 2), activation);
+                    hints.AddForbiddenZone(ShapeDistance.Rect(TileCenter(r, c), new WDir(0, 1), Tile / 2 + Pad, Tile / 2 + Pad, Tile / 2 + Pad), activation);
     }
 
     public override void DrawArenaBackground(int pcSlot, Actor pc)
@@ -131,7 +150,11 @@ class Height(BossModule module) : Components.CastCounter(module, AID.Height)
             return;
         for (var r = 0; r < 4; ++r)
             for (var c = 0; c < 4; ++c)
-                Arena.ZoneRect(TileCenter(r, c), new WDir(0, 1), Tile / 2, Tile / 2, Tile / 2, ((r + c) % 2 == _raised) == high ? ArenaColor.SafeFromAOE : ArenaColor.AOE);
+            {
+                var good = ((r + c) % 2 == _raised) == high;
+                var half = good ? Tile / 2 - Pad : Tile / 2;
+                Arena.ZoneRect(TileCenter(r, c), new WDir(0, 1), half, half, half, good ? ArenaColor.SafeFromAOE : ArenaColor.AOE);
+            }
     }
 }
 
