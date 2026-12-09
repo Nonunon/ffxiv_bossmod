@@ -156,7 +156,13 @@ class GobwalkerPilot(BossModule module) : BossComponent(module)
     private const float StickyRange = 14.5f; // Stickyloom range 15
     private const float WalkWhileCloser = 12.5f; // walk the bomb toward the corner while it is this close, hold still out to StickyRange
     public const uint Mount = 61;
-    private static readonly WPos[] Corners = [new(-25f, -90f), new(25f, -90f), new(-25f, -60f), new(25f, -60f)];
+    // deepest spot of each cut corner: the cut |x| + |z + 75| = 44.3 runs from (29.5, 14.8) to (23.8, 20.5) off the centre,
+    // its midpoint moved 1.5y inward
+    private static readonly WPos[] Corners = [new(-25.6f, -91.6f), new(25.6f, -91.6f), new(-25.6f, -58.4f), new(25.6f, -58.4f)];
+    private const float DoneRadius = 5f; // a bomb this close to its corner is done; Stickyloom leaves it in the pilot's melee range
+    // each bomb keeps the corner it was given when first dragged, even as the party moves ("do my best, everyone adjusts");
+    // re-picking every frame dragged bombs back out of a corner into the party (12-08: 7 hit)
+    private readonly Dictionary<ulong, WPos> _bombCorner = [];
     private static readonly uint[] Goblins = [(uint)OID.GordianSoldier, (uint)OID.GordianSniper, (uint)OID.GordianHardhelm, (uint)OID.GordianHardmind];
 
     private static void Press(AIHints hints, AID aid, Actor target, Actor actor, Angle? facing = null)
@@ -178,10 +184,16 @@ class GobwalkerPilot(BossModule module) : BossComponent(module)
         if (actor.MountId != Mount)
             return;
 
-        var corner = BombCorner(actor);
-        var bomb = Module.Enemies(OID.Bomb).Where(b => !b.IsDead && !b.Position.InCircle(corner, 6f)).MinBy(b => (b.Position - actor.Position).LengthSq());
+        foreach (var id in _bombCorner.Keys.Where(id => WorldState.Actors.Find(id) is not { IsDead: false }).ToList())
+            _bombCorner.Remove(id);
+        foreach (var b in Module.Enemies(OID.Bomb).Where(b => !b.IsDead && !_bombCorner.ContainsKey(b.InstanceID)))
+            if (Corners.FirstOrDefault(c => b.Position.InCircle(c, DoneRadius)) is var home && home != default)
+                _bombCorner[b.InstanceID] = home; // already in a corner (another pilot's work): leave it there
+        var bomb = Module.Enemies(OID.Bomb).Where(b => !b.IsDead && !(_bombCorner.TryGetValue(b.InstanceID, out var c) && b.Position.InCircle(c, DoneRadius))).MinBy(b => (b.Position - actor.Position).LengthSq());
         if (bomb != null)
         {
+            if (!_bombCorner.TryGetValue(bomb.InstanceID, out var corner))
+                _bombCorner[bomb.InstanceID] = corner = BombCorner(actor);
             var dist = (bomb.Position - actor.Position).Length();
             if (dist is <= StickyRange and > 4f)
                 Press(hints, AID.Stickyloom, bomb, actor);
