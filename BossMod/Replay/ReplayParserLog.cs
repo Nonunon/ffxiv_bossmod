@@ -419,7 +419,6 @@ public sealed class ReplayParserLog : IDisposable
             [new("ESTA"u8)] = ParseActorEventObjectStateChange,
             [new("EANM"u8)] = ParseActorEventObjectAnimation,
             [new("PATE"u8)] = ParseActorPlayActionTimelineEvent,
-            [new("MCTL"u8)] = ParseActorModelControl,
             [new("PATS"u8)] = ParseActorPlayActionTimelineSync,
             [new("NYEL"u8)] = ParseActorEventNpcYell,
             [new("OPNT"u8)] = ParseActorEventOpenTreasure,
@@ -956,7 +955,6 @@ public sealed class ReplayParserLog : IDisposable
     private ActorState.OpVFX ParseActorVFX() => new(_input.ReadActorID(), _input.ReadUInt(false), _input.ReadActorID());
     private ActorState.OpTimelineStateChange ParseActorEventObjectStateChange() => new(_input.ReadActorID(), _input.ReadUShort(true), 0);
     private ActorState.OpTimelineStateChange ParseActorEventObjectAnimation() => new(_input.ReadActorID(), _input.ReadUShort(true), _input.ReadUShort(true));
-    private ActorState.OpModelControl ParseActorModelControl() => new(_input.ReadActorID(), _input.ReadUInt(true), _input.ReadUInt(true), _input.ReadUInt(true), _input.ReadUInt(true));
     private ActorState.OpPlayActionTimelineEvent ParseActorPlayActionTimelineEvent() => new(_input.ReadActorID(), _input.ReadUShort(true));
     private ActorState.OpPlayActionTimelineSync ParseActorPlayActionTimelineSync()
     {

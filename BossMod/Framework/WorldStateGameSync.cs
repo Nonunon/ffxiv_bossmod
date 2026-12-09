@@ -1143,9 +1143,6 @@ sealed unsafe class WorldStateGameSync(
             case Network.ServerIPC.ActorControlCategory.EObjAnimation:
                 _actorOps.GetOrAdd(actorID).Add(new ActorState.OpTimelineStateChange(actorID, (ushort)p1, (ushort)p2));
                 break;
-            case Network.ServerIPC.ActorControlCategory.ModelControl:
-                _actorOps.GetOrAdd(actorID).Add(new ActorState.OpModelControl(actorID, p1, p2, p3, p4));
-                break;
             case Network.ServerIPC.ActorControlCategory.PlayActionTimeline:
                 _actorOps.GetOrAdd(actorID).Add(new ActorState.OpPlayActionTimelineEvent(actorID, (ushort)p1));
                 break;

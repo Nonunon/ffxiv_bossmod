@@ -614,15 +614,6 @@ public sealed class ActorState : IEnumerable<Actor>
         public override void Write(ReplayRecorder.Output output) => output.EmitFourCC("EANM"u8).EmitActor(InstanceID).Emit(State, "X4").Emit(Mask, "X4");
     }
 
-    // actor control 31: sets the timeline model state (p1), two model container values (p2, p3) and another timeline value (p4);
-    // unlike SetModelState, the change doesn't show in the polled model state
-    public Event<Actor, (uint P1, uint P2, uint P3, uint P4)> ModelControl = new();
-    public sealed record class OpModelControl(ulong InstanceID, uint P1, uint P2, uint P3, uint P4) : Operation(InstanceID)
-    {
-        protected override void ExecActor(WorldState ws, Actor actor) => ws.Actors.ModelControl.Fire(actor, (P1, P2, P3, P4));
-        public override void Write(ReplayRecorder.Output output) => output.EmitFourCC("MCTL"u8).EmitActor(InstanceID).Emit(P1, "X").Emit(P2, "X").Emit(P3, "X").Emit(P4, "X");
-    }
-
     // TODO: this needs more reversing...
     public Event<Actor, ushort> PlayActionTimelineEvent = new();
     public sealed record class OpPlayActionTimelineEvent(ulong InstanceID, ushort ActionTimelineID) : Operation(InstanceID)

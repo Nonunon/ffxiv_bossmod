@@ -121,7 +121,6 @@ public abstract class BossModule : IDisposable
             WorldState.Actors.IconAppeared.Subscribe(OnActorIcon),
             WorldState.Actors.VFXAppeared.Subscribe(OnActorVFX),
             WorldState.Actors.CastEvent.Subscribe(OnActorCastEvent),
-            WorldState.Actors.ModelControl.Subscribe(OnActorModelControl),
             WorldState.Actors.PlayActionTimelineEvent.Subscribe(OnActorPlayActionTimelineEvent),
             WorldState.Actors.PlayActionTimelineSync.Subscribe(OnActorPlayActionTimelineSync),
             WorldState.Actors.EventNpcYell.Subscribe(OnActorNpcYell),
@@ -656,12 +655,6 @@ public abstract class BossModule : IDisposable
         var state = ((uint)p1 << 16) | p2;
         foreach (var comp in _components)
             comp.OnActorTimelineStateChange(actor, state);
-    }
-
-    private void OnActorModelControl(Actor actor, (uint P1, uint P2, uint P3, uint P4) p)
-    {
-        foreach (var comp in _components)
-            comp.OnActorModelControl(actor, p.P1, p.P2, p.P3, p.P4);
     }
 
     private void OnActorPlayActionTimelineEvent(Actor actor, ushort id)
