@@ -254,7 +254,7 @@ class A2NGobwidowStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 113, NameID = 3758, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 113, NameID = 3758)]
 public class A2NGobwidow(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
     // 59x41 room with 45 degree cut corners (Nonu's AST loop, 2026-12-07): walls at x +-29.5 and z -95.5/-54.5, |x| + |z + 75| <= 44.3
