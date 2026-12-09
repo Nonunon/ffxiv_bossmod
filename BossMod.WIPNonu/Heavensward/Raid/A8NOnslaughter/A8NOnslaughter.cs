@@ -2,54 +2,89 @@ namespace BossMod.Heavensward.Raid.A8NOnslaughter;
 
 public enum OID : uint
 {
-    Boss = 0x15D4, // R6.400, x1
+    Boss = 0x15D4, // R6.400, x1, Onslaughter; leaves at ~1 HP, comes back for one Mega Beam in the split
     Helper = 0x15DF, // R0.500, x30, mixed types
-    Exit = 0x1E850B, // R0.500, x1, EventObj type
-    Actor1e9fc8 = 0x1E9FC8, // R2.000, x1, EventObj type
-    Exit1 = 0x1E9941, // R2.000, x1, EventObj type
-    Actor1e8536 = 0x1E8536, // R2.000, x1, EventObj type
-    Actor1e9fcd = 0x1E9FCD, // R2.000, x1, EventObj type
-    SteamRegulatorB = 0x15D7, // R1.000, x0 (spawn during fight)
     SteamRegulatorA = 0x15D6, // R1.000, x0 (spawn during fight)
-    Brawler = 0x15DC, // R2.250, x0 (spawn during fight)
-    Vortexer = 0x15DA, // R2.250, x0 (spawn during fight)
-    IceVoidzone = 0x1E958D, // R0.500, x0 (spawn during fight), EventObj type
-    SludgeVoidzone = 0x1E958C, // R0.500, x0 (spawn during fight), EventObj type
+    SteamRegulatorB = 0x15D7, // R1.000, x0 (spawn during fight)
     Blaster = 0x15D8, // R2.250, x0 (spawn during fight)
-    Swindler = 0x15DB, // R2.250, x0 (spawn during fight)
     BlasterMirage = 0x15D9, // R2.250, x0 (spawn during fight)
-    BruteJustice = 0x15DD
+    Vortexer = 0x15DA, // R2.250, x0 (spawn during fight)
+    Swindler = 0x15DB, // R2.250, x0 (spawn during fight)
+    Brawler = 0x15DC, // R2.250, x0 (spawn during fight)
+    BruteJustice = 0x15DD, // R5.400, x0 (spawn during fight)
+    SteamBomb = 0x15DE, // R1.000, x0 (spawn during fight)
+    SludgeVoidzone = 0x1E958C, // R0.500, x0 (spawn during fight), EventObj type
+    IceVoidzone = 0x1E958D, // R0.500, x0 (spawn during fight), EventObj type
+    Floor = 0x1E9FC8, // R2.000, x1, EventObj type, the panel controller at the centre (same as A6N)
+    Actor1e9fcd = 0x1E9FCD, // R2.000, x1, EventObj type
+    Actor1e8536 = 0x1E8536, // R2.000, x1, EventObj type
+    Exit = 0x1E850B, // R0.500, x1, EventObj type
+    Exit1 = 0x1E9941, // R2.000, x1, EventObj type
 }
 
 public enum AID : uint
 {
+    // Onslaughter
     Discharge = 5934, // Boss->player, no cast, single-target
     HydrothermalMissile = 5935, // Boss->player, no cast, range 3 circle
-    MegaBeam = 5938, // Boss->self, 4.0s cast, range 70+R width 6 rect
     PerpetualRay = 5936, // Boss->player, 4.0s cast, single-target
-    Execution = 5682, // Boss->self, 3.0s cast, single-target
     SeedOfTheSky = 5937, // Helper->self, 3.0s cast, range 5 circle
-    Discoid = 5679, // Boss->self, 3.0s cast, single-target
-    AutoAttackBrawler = 5946, // Brawler->player, no cast, single-target
-    AutoAttackVortexer = 5955, // Vortexer->player, no cast, single-target
-    MagickedMarkBrawler = 5947, // Brawler->player, no cast, single-target
-    BruteForceVortexer = 5956, // Vortexer->player, no cast, single-target
-    BallisticMissile = 5712, // Vortexer->self, no cast, single-target
-    IceMissile = 5958, // Helper->player, no cast, range 6 circle
-    EarthMissile = 5957, // Helper->location, 3.0s cast, range 5 circle
-    Attachment = 5692, // Brawler->self, no cast, single-target
-    DoubleBuster = 5949, // Brawler->self, no cast, range 70+R width 16 rect
-    SuperCyclone = 5959, // Vortexer->self, 3.0s cast, range 80+R circle
-    AutoAttackSwindler = 5950, // Swindler->player, no cast, single-target
+    MegaBeam = 5938, // Boss->self, 4.0s cast, range 70+R width 6 rect
+    Execution = 5682, // Boss->self, 3.0s cast, single-target, summons the regulators
+    Explosion = 5939, // SteamRegulator->self, no cast, range 4 circle
+    RetributionA = 5940, // SteamRegulatorA->self, no cast, range 100 circle
+    RetributionB = 5941, // SteamRegulatorB->self, no cast, range 100 circle
+    HundredMegatonzeShock = 5942, // Boss->self, no cast, range 80+R circle (split)
+    Drop = 5686, // Helper->self, 3.0s cast, range 80+R circle (split)
+
+    // Blaster
     AutoAttackBlaster = 5943, // Blaster->player, no cast, single-target
     BruteForceBlaster = 5944, // Blaster->player, no cast, single-target
-    MagickedMarkSwindler = 5951, // Swindler->player, no cast, single-target
-    Height = 5952, // Swindler->self, 5.0s cast, single-target
-    HeightError = 5953, // Helper->player, no cast, single-target
     MindBlast = 5945, // Blaster->self, no cast, range 80+R circle
     Mirage = 5960, // BlasterMirage->location, no cast, range 5 circle
     Supercharge = 5961, // BlasterMirage->self, 5.0s cast, range 70+R width 5 rect
-    Retribution = 5940,
+
+    // Brawler
+    AutoAttackBrawler = 5946, // Brawler->player, no cast, single-target
+    MagickedMarkBrawler = 5947, // Brawler->player, no cast, single-target
+    Attachment = 5692, // Brawler->self, no cast, single-target
+    SingleBuster = 5948, // Brawler->self, no cast, range 70+R width 8 rect
+    DoubleBuster = 5949, // Brawler->self, no cast, range 70+R width 16 rect
+
+    // Swindler
+    AutoAttackSwindler = 5950, // Swindler->player, no cast, single-target
+    MagickedMarkSwindler = 5951, // Swindler->player, no cast, single-target
+    Height = 5952, // Swindler->self, 5.0s cast, single-target
+    HeightError = 5953, // Helper->player, no cast, single-target
+    Enumeration = 5954, // Helper->self, no cast, range 5 circle
+
+    // Vortexer
+    AutoAttackVortexer = 5955, // Vortexer->player, no cast, single-target
+    BruteForceVortexer = 5956, // Vortexer->player, no cast, single-target
+    BallisticMissile = 5712, // Vortexer->self, no cast, single-target
+    EarthMissile = 5957, // Helper->location, 3.0s cast, range 5 circle
+    IceMissile = 5958, // Helper->player, no cast, range 6 circle
+    SuperCyclone = 5959, // Vortexer->self, 3.0s cast, range 80+R circle
+
+    // split phase
+    Minefield = 5962, // Helper->location, 3.0s cast, range 5 circle
+    Mine = 5963, // SteamBomb->self, no cast, range 12 circle
+
+    // Brute Justice
+    AutoAttack = 5964, // BruteJustice->player, no cast, single-target
+    Flarethrower = 5965, // BruteJustice->self, no cast, range 31+R 90-degree cone
+    DoubleRocketPunch = 5966, // BruteJustice->players, 4.0s cast, range 3 circle
+    MegaBeamBJ = 5967, // BruteJustice->self, 4.0s cast, range 70+R width 6 rect
+    SuperJump = 5968, // BruteJustice->players, 4.0s cast, range 10 circle
+    ApocalypticRayVisual = 5969, // BruteJustice->self, 3.0s cast, single-target
+    ApocalypticRay = 5970, // Helper->self, no cast, range 25+R 90-degree cone
+    ShortNeedle = 5971, // Helper->self, no cast, range 80 circle
+    LongNeedlePuddle = 5972, // Helper->location, 3.0s cast, range 6 circle
+    LongNeedleStack = 5973, // Helper->players, no cast, range 6 circle
+    JKick = 5974, // BruteJustice->self, no cast, range 80+R circle
+    FinalSentence = 5975, // BruteJustice->self, no cast, enrage
+    Transform = 5976, // Helper->self, no cast, range 80 circle
+    MissileCommand = 5736, // BruteJustice->self, no cast, single-target
 }
 
 public enum SID : uint
@@ -59,75 +94,81 @@ public enum SID : uint
     Leaden = 67, // none->player, extra=0x1E
     Frostbite = 285, // none->player, extra=0x0
     AlliedArithmeticks = 1020, // none->Swindler, extra=0x0
+    LowArithmeticks = 1021, // none->player, extra=0x0, stand high
+    HighArithmeticks = 1022, // none->player, extra=0x0, stand low
     MagneticLevitation = 1044, // none->player, extra=0x1E
-    LowArithmeticks = 1021, // none->player, extra=0x0
-    HighArithmeticks = 1022, // none->player, extra=0x0
     VulnerabilityUp = 202, // Helper->player, extra=0x1
 }
 
 public enum IconID : uint
 {
-    IceMissile = 67, // player->self
-    Height = 37, // player->self
     Mirage = 8, // player->self
+    Height = 37, // player->self
+    LongNeedle = 62, // player->self
+    Enumeration2 = 64, // player->self
+    Enumeration3 = 65, // player->self
+    Enumeration4 = 66, // player->self
+    IceMissile = 67, // player->self
 }
 
-class HydrothermalMissile(BossModule module) : Components.Cleave(module, AID.HydrothermalMissile, new AOEShapeCircle(3f), originAtTarget: true);
 class PerpetualRay(BossModule module) : Components.SingleTargetCast(module, AID.PerpetualRay);
 class SeedOfTheSky(BossModule module) : Components.StandardAOEs(module, AID.SeedOfTheSky, 5f);
 class MegaBeam(BossModule module) : Components.StandardAOEs(module, AID.MegaBeam, new AOEShapeRect(76.4f, 3f));
-class EarthMissile(BossModule module) : Components.StandardAOEs(module, AID.EarthMissile, 5f);
-class IceMissile(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.IceMissile, AID.IceMissile, 6f, 5.2f);
-class SuperCyclone(BossModule module) : Components.RaidwideCast(module, AID.SuperCyclone);
-class SuperCycloneKnockback(BossModule module) : Components.KnockbackFromCastTarget(module, AID.SuperCyclone, 20f, stopAtWall: true);
-class Supercharge(BossModule module) : Components.StandardAOEs(module, AID.Supercharge, new AOEShapeRect(72.3f, 2.5f));
 
-class Mirage(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Mirage, AID.Mirage, 5f, 5.1f)
+// Hydrothermal Missile (no cast, 3y on the tank) runs on a fixed script in both kills: 6.2s after the pull, 5.1s and 8.3s after
+// each Perpetual Ray, 4.1s after Execution and 3.2s after the second Mega Beam; only shown while one is due
+class HydrothermalMissile(BossModule module) : TimedTankBait(module, AID.HydrothermalMissile, new AOEShapeCircle(3f), true)
 {
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
-    {
-        if (spell.Action.ID == (uint)AID.Mirage)
-            Spreads.Clear();
-    }
-}
+    private int _beams;
+    private bool _started;
 
-class DoubleBuster(BossModule module) : Components.GenericBaitAway(module, AID.DoubleBuster, damageType: AIHints.PredictedDamageType.Tankbuster)
-{
-    private static readonly AOEShapeRect _shape = new(72.3f, 8f);
+    protected override Actor? Source => Module.PrimaryActor;
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         base.OnEventCast(caster, spell);
-        if (spell.Action.ID == (uint)AID.Attachment)
+        switch ((AID)spell.Action.ID)
         {
-            if (WorldState.Actors.Find(caster.TargetID) is { } target)
-                CurrentBaits.Add(new(caster, target, _shape, WorldState.FutureTime(6.2f)));
-        }
-        else if (spell.Action.ID == (uint)AID.DoubleBuster)
-        {
-            CurrentBaits.Clear();
+            case AID.PerpetualRay:
+                Expect(5.1f);
+                Expect(8.3f);
+                break;
+            case AID.Execution:
+                Expect(4.1f);
+                break;
+            case AID.MegaBeam:
+                if (++_beams == 2)
+                    Expect(3.2f);
+                break;
         }
     }
-}
 
-class Height(BossModule module) : Components.CastCounter(module, AID.Height)
-{
-    public override void AddHints(int slot, Actor actor, TextHints hints)
+    public override void Update()
     {
-        if (actor.FindStatus((uint)SID.HighArithmeticks) != null)
-            hints.Add("Go to low ground!", false);
-        else if (actor.FindStatus((uint)SID.LowArithmeticks) != null)
-            hints.Add("Go to high ground!", false);
+        if (!_started)
+        {
+            _started = true;
+            Expect(6.2f); // first update after the pull
+        }
+        base.Update();
     }
 }
 
-// TODO: Sludge (BMR Voidzone) not ported
+// Execution brings two Steam Regulator A and two B at (+-12,+-12); left alone they blow up on the raid
+class SteamRegulators(BossModule module) : BossComponent(module)
+{
+    private static readonly uint[] _oids = [(uint)OID.SteamRegulatorA, (uint)OID.SteamRegulatorB];
 
-// TODO: IcePatch (BMR Voidzone) not ported
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_oids.SelectMany(Module.Enemies).Any(a => !a.IsDead))
+            hints.Add("Kill the Steam Regulators!");
+    }
+}
 
 class A8NOnslaughterStates : StateMachineBuilder
 {
-    private DateTime _primaryGone;
+    private DateTime _robotsGone;
 
     public A8NOnslaughterStates(BossModule module) : base(module)
     {
@@ -136,41 +177,41 @@ class A8NOnslaughterStates : StateMachineBuilder
             .ActivateOnEnter<PerpetualRay>()
             .ActivateOnEnter<SeedOfTheSky>()
             .ActivateOnEnter<MegaBeam>()
+            .ActivateOnEnter<SteamRegulators>()
+            .ActivateOnEnter<Attachment>()
             .ActivateOnEnter<EarthMissile>()
+            .ActivateOnEnter<Sludge>()
+            .ActivateOnEnter<IcePatch>()
             .ActivateOnEnter<IceMissile>()
             .ActivateOnEnter<SuperCyclone>()
             .ActivateOnEnter<SuperCycloneKnockback>()
-            .ActivateOnEnter<Supercharge>()
+            .ActivateOnEnter<MindBlast>()
             .ActivateOnEnter<Mirage>()
-            .ActivateOnEnter<DoubleBuster>()
-            .ActivateOnEnter<Height>(), "Single phase")
+            .ActivateOnEnter<Supercharge>()
+            .ActivateOnEnter<Height>()
+            .ActivateOnEnter<Enumeration>(), "Onslaughter and robots")
             .Raw.Update = () =>
             {
+                // Onslaughter leaves at ~1 HP and the robots come in pairs; Brute Justice gets its own module
                 if (!module.PrimaryActor.IsDeadOrDestroyed)
                     return false;
                 if (module.Enemies((uint)OID.BruteJustice).Count != 0)
                     return true;
-                List<Actor> robots = [.. A8NOnslaughter.Robots.SelectMany(module.Enemies)];
-                var count = robots.Count;
-                for (var i = 0; i < count; ++i)
+                if (Robots.AnyAlive(module, Robots.All))
                 {
-                    if (!robots[i].IsDestroyed)
-                    {
-                        _primaryGone = default;
-                        return false;
-                    }
+                    _robotsGone = default;
+                    return false;
                 }
-                if (_primaryGone == default)
-                    _primaryGone = module.WorldState.CurrentTime;
-                return (module.WorldState.CurrentTime - _primaryGone).TotalSeconds > 5f;
+                if (_robotsGone == default)
+                    _robotsGone = module.WorldState.CurrentTime;
+                return (module.WorldState.CurrentTime - _robotsGone).TotalSeconds > 10f;
             };
     }
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 139, NameID = 4707, Incomplete = true)]
-public class A8NOnslaughter(ModuleInit init) : BossModule(init, default, new ArenaBoundsSquare(23))
+public class A8NOnslaughter(ModuleInit init) : BossModule(init, default, Robots.Bounds)
 {
-    public static readonly uint[] Robots = [(uint)OID.Blaster, (uint)OID.Vortexer, (uint)OID.Swindler, (uint)OID.Brawler];
     private static readonly uint[] _regulators = [(uint)OID.SteamRegulatorA, (uint)OID.SteamRegulatorB];
 
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
@@ -189,7 +230,7 @@ public class A8NOnslaughter(ModuleInit init) : BossModule(init, default, new Are
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
         Arena.Actor(PrimaryActor, ArenaColor.Enemy);
-        Arena.Actors(Robots.SelectMany(Enemies), ArenaColor.Enemy);
+        Arena.Actors(Robots.All.SelectMany(Enemies), ArenaColor.Enemy);
         Arena.Actors(_regulators.SelectMany(Enemies), ArenaColor.Enemy);
     }
 }
