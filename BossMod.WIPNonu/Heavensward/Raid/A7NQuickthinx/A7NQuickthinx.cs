@@ -90,7 +90,8 @@ class Prey(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.P
 
 // Spikes cover the whole floor outside the 15y centre circle and the four corner cages, up except while Shanoa is out.
 // Standing on them bleeds (Flesh Wound + Vulnerability Up, no action). They rise over ~2s (0x00100020, then 0x00010002).
-// An opened cage has no dry way out (8y of spikes to the circle), so anyone leaving a corner may run across to get in range.
+// An opened cage has no dry way out (8y of spikes to the circle), so everyone left in a corner runs across
+// right away: they stay up until Shanoa, waiting only delays the same bleed out of healing range.
 class Spikes(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly AOEShapeCustom _shape = new(BuildShape());
@@ -110,9 +111,25 @@ class Spikes(BossModule module) : Components.GenericAOEs(module)
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
         if (_up)
-            yield return new(_shape, Arena.Center, default, _crossing[slot] ? WorldState.FutureTime(CrossTime) : default, ArenaColor.Danger);
+            yield return new(_shape, Arena.Center, Color: ArenaColor.Danger, Risky: !MustCross(slot));
         else if (_rising != default)
             yield return new(_shape, Arena.Center, default, _rising, ArenaColor.AOE, false);
+    }
+
+    private bool MustCross(int slot) => (_up || _rising != default) && _crossing[slot] && Module.FindComponent<Cage>()?.IsCaged(slot) != true;
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        base.AddHints(slot, actor, hints);
+        if (MustCross(slot))
+            hints.Add("Run across the spikes to the centre!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (MustCross(slot))
+            hints.AddForbiddenZone(ShapeDistance.InvertedCircle(Arena.Center, 15f), WorldState.FutureTime(CrossTime));
     }
 
     public override void Update()
