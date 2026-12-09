@@ -8,7 +8,7 @@ public enum OID : uint
     Smartbomb = 0x14EA, // R1.600, x0 (spawn during fight)
     Gobbledygroper = 0x14ED, // R3.700, x0 (spawn during fight)
     GlassyEyedCobra = 0x14EF, // R1.200, x0 (spawn during fight)
-    Tower = 0x1E9FB5, // R2.000, x1, EventObj type, standing next to it lights both puddles
+    Tower = 0x1E9FB5, // R2.000, x1, EventObj type, standing next to it lights both puddles; spawns off (0x00080000), usable from 0x00010002 ~45s in
     VulturePuddle = 0x1E9591, // R0.500, x1, EventObj type, violet, west wall
     SasquatchPuddle = 0x1E9590, // R0.500, x1, EventObj type, red, east wall
 }
@@ -64,12 +64,13 @@ public enum TetherID : uint
 class ShockTherapy(BossModule module) : Components.RaidwideCastDelay(module, AID.ShockTherapy, AID.ShockTherapyAOE, 1f);
 class Glupgloop(BossModule module) : Components.StandardAOEs(module, AID.Glupgloop, 8f);
 
-class GlupgloopBait(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeCircle(8f), (uint)IconID.Glupgloop, AID.Glupgloop, 8.1f, true)
+// baited on the marked player's spot at cast start and leaves a puddle, so the marked player spreads from everyone until then
+class GlupgloopBait(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Glupgloop, null, 8f, 8.1f)
 {
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         if ((AID)spell.Action.ID == AID.Glupgloop)
-            CurrentBaits.Clear();
+            Spreads.Clear();
     }
 }
 
@@ -130,6 +131,7 @@ class Goblixers(BossModule module) : BossComponent(module)
     private const float CornerOffset = 17f;
 
     public bool PuddlesLit { get; private set; }
+    public bool TowerOn { get; private set; }
     // from Boost's cast start until his model state drops back from 4 to 0, ~1.5-2s after the 4th Gobswing (after its damage lands;
     // two BMR players died ~1.2s after the 4th cast event). Relaxant is not the end: it follows Gobstraight, 36s later here.
     public bool BoostPending { get; private set; }
@@ -157,20 +159,26 @@ class Goblixers(BossModule module) : BossComponent(module)
         return corners.MaxBy(p => (p - boss).LengthSq());
     }
 
-    public IEnumerable<Actor> BombsToPush()
+    public const float CornerDone = 8f;
+
+    // bombs still worth pushing: out of the corner and with time left to reach them and Browbeat
+    public IEnumerable<Actor> BombsToPush(Actor? pusher = null)
     {
         var corner = BombCorner();
-        return LiveBombs().Where(b => !b.Position.InCircle(corner, 6f));
+        var bursts = Module.FindComponent<BigBurst>();
+        return LiveBombs().Where(b => !b.Position.InCircle(corner, CornerDone) && (bursts == null || bursts.TimeLeft(b) > (pusher == null ? 0f : (b.Position - pusher.Position).Length() / 6f) + 4f));
     }
 
-    private bool NeedVulture(Actor actor) => BoostPending && !IsVulture(actor);
-    private bool NeedSasquatch(Actor actor) => !BoostPending && actor.Role != Role.Tank && !IsVulture(actor) && !IsSasquatch(actor)
+    private bool NeedVulture(Actor actor) => TowerOn && BoostPending && !IsVulture(actor);
+    private bool NeedSasquatch(Actor actor) => TowerOn && !BoostPending && actor.Role != Role.Tank && !IsVulture(actor) && !IsSasquatch(actor)
         && BombsToPush().Any() && !Raid.WithoutSlot().Any(IsSasquatch);
 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
         if ((OID)actor.OID is OID.VulturePuddle or OID.SasquatchPuddle)
             PuddlesLit = state == 0x00040008;
+        else if ((OID)actor.OID == OID.Tower)
+            TowerOn = state == 0x00010002;
     }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
@@ -200,6 +208,8 @@ class Goblixers(BossModule module) : BossComponent(module)
             hints.Add(PuddlesLit ? "Drink the red (east) puddle and Browbeat the bombs into the far corner" : "Stand at the tower to light the puddles for a sasquatch");
         else if (IsVulture(actor) && !BoostPending)
             hints.Add("Boost is over: Apothecary to turn back", false);
+        else if (IsSasquatch(actor) && LiveBombs().Any() && !BombsToPush(actor).Any())
+            hints.Add("No time to Browbeat: get away from the bombs!");
         else if (IsSasquatch(actor) && !BombsToPush().Any())
             hints.Add("Bombs are away: Apothecary to turn back", false);
 
@@ -242,7 +252,9 @@ class Goblixers(BossModule module) : BossComponent(module)
         }
         else if (IsSasquatch(actor))
         {
-            var bomb = BombsToPush().MinBy(b => (b.Position - actor.Position).LengthSq());
+            var bomb = BombsToPush(actor).MinBy(b => (b.Position - actor.Position).LengthSq());
+            if (bomb == null && LiveBombs().Any(b => !b.Position.InCircle(BombCorner(), CornerDone)))
+                return; // too late to push the rest, BigBurst's zones take over
             if (bomb == null)
             {
                 EnsureRegistered(AID.Apothecary);
@@ -264,6 +276,8 @@ class Goblixers(BossModule module) : BossComponent(module)
     public override void DrawArenaBackground(int pcSlot, Actor pc)
     {
         var lit = PuddlesLit;
+        if (!TowerOn)
+            return;
         if (NeedVulture(pc) || NeedSasquatch(pc))
         {
             if (!lit)
@@ -275,12 +289,14 @@ class Goblixers(BossModule module) : BossComponent(module)
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
+        if (!TowerOn)
+            return;
         Arena.AddCircle(TowerPos, Radius, ArenaColor.Object);
         var color = PuddlesLit ? ArenaColor.Safe : ArenaColor.Object;
         Arena.AddCircle(VulturePos, Radius, color);
         Arena.AddCircle(SasquatchPos, Radius, color);
         if (IsSasquatch(pc) && BombsToPush().Any())
-            Arena.AddCircle(BombCorner(), 6f, ArenaColor.Safe);
+            Arena.AddCircle(BombCorner(), CornerDone, ArenaColor.Safe);
     }
 }
 
@@ -290,6 +306,14 @@ class BigBurst(BossModule module) : Components.GenericAOEs(module)
     private static readonly AOEShapeCircle circle = new(35f);
     private readonly List<(Actor Bomb, DateTime Activation)> _bombs = [];
 
+    public float TimeLeft(Actor bomb)
+    {
+        foreach (var b in _bombs)
+            if (b.Bomb == bomb)
+                return (float)(b.Activation - WorldState.CurrentTime).TotalSeconds;
+        return float.MaxValue;
+    }
+
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
         var now = WorldState.CurrentTime;
@@ -298,8 +322,8 @@ class BigBurst(BossModule module) : Components.GenericAOEs(module)
             if (b.Bomb.IsDeadOrDestroyed)
                 continue;
             var risky = (b.Activation - now).TotalSeconds <= RiskyWindow;
-            // the sasquatch has to walk up to the bombs, so only the last seconds count for it
-            if (!risky && Goblixers.IsSasquatch(actor))
+            // the sasquatch has to walk up to the bombs it can still push in time; the rest it runs from like everyone else
+            if (Goblixers.IsSasquatch(actor) && Module.FindComponent<Goblixers>() is var g && g != null && g.BombsToPush(actor).Contains(b.Bomb))
                 continue;
             yield return new(circle, b.Bomb.Position, default, b.Activation, risky ? ArenaColor.Danger : ArenaColor.AOE, risky);
         }
