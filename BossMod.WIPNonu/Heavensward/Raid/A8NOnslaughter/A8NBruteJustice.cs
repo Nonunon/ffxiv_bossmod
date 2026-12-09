@@ -19,7 +19,7 @@ class Flarethrower(BossModule module) : TimedTankBait(module, AID.Flarethrower, 
 {
     private int _punches;
 
-    protected override Actor? Source => Module.PrimaryActor;
+    protected override Actor? Source => Module.Enemies(OID.BruteJustice).FirstOrDefault();
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
@@ -129,46 +129,11 @@ class HundredMegatonzeShock(BossModule module) : Components.RaidwideInstant(modu
     }
 }
 
-class A8NBruteJusticeStates : StateMachineBuilder
+// the robots merge into Brute Justice: Transform hits everyone and knocks back 9.9-10.1s after it spawns (when this phase starts)
+class Transform : Components.RaidwideInstant
 {
-    public A8NBruteJusticeStates(BossModule module) : base(module)
+    public Transform(BossModule module) : base(module, AID.Transform, 10f, "Raidwide + knockback (Transform)")
     {
-        TrivialPhase()
-            .ActivateOnEnter<DoubleRocketPunch>()
-            .ActivateOnEnter<LongNeedlePuddle>()
-            .ActivateOnEnter<LongNeedleStack>()
-            .ActivateOnEnter<Flarethrower>()
-            .ActivateOnEnter<ApocalypticRay>()
-            .ActivateOnEnter<SuperJump>()
-            .ActivateOnEnter<ShortNeedle>()
-            .ActivateOnEnter<MegaBeamBJ>()
-            .ActivateOnEnter<JKick>()
-            .ActivateOnEnter<Minefield>()
-            .ActivateOnEnter<SteamBomb>()
-            .ActivateOnEnter<EarthMissile>()
-            .ActivateOnEnter<Sludge>()
-            .ActivateOnEnter<IcePatch>()
-            .ActivateOnEnter<IceMissile>()
-            .ActivateOnEnter<SuperCyclone>()
-            .ActivateOnEnter<SuperCycloneKnockback>()
-            .ActivateOnEnter<Attachment>()
-            .ActivateOnEnter<Mirage>()
-            .ActivateOnEnter<Supercharge>()
-            .ActivateOnEnter<Height>()
-            .ActivateOnEnter<Enumeration>()
-            .ActivateOnEnter<Drop>()
-            .ActivateOnEnter<HundredMegatonzeShock>()
-            .ActivateOnEnter<MegaBeam>();
-    }
-}
-
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 139, NameID = 4708, PrimaryActorOID = (uint)OID.BruteJustice, Incomplete = true)]
-public class A8NBruteJustice(ModuleInit init) : BossModule(init, default, Robots.Bounds)
-{
-    protected override void DrawEnemies(int pcSlot, Actor pc)
-    {
-        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
-        Arena.Actors(Robots.All.SelectMany(Enemies), ArenaColor.Enemy);
-        Arena.Actors(Enemies(OID.Boss), ArenaColor.Enemy);
+        Activation = WorldState.FutureTime(Delay);
     }
 }

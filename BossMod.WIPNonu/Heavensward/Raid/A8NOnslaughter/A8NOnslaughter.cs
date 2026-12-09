@@ -166,13 +166,13 @@ class SteamRegulators(BossModule module) : BossComponent(module)
     }
 }
 
+// one module for the whole fight: Onslaughter is the primary actor, but it leaves at ~1 HP and the second phase runs on Brute Justice
+// (which only spawns once the robots are dead); a wipe unloads the module through the duty director, so the gone primary is no problem
 class A8NOnslaughterStates : StateMachineBuilder
 {
-    private DateTime _robotsGone;
-
     public A8NOnslaughterStates(BossModule module) : base(module)
     {
-        SimplePhase(default, id => SimpleState(id, 10000f, "Enrage")
+        SimplePhase(0, id => SimpleState(id, 10000f, "Enrage")
             .ActivateOnEnter<HydrothermalMissile>()
             .ActivateOnEnter<PerpetualRay>()
             .ActivateOnEnter<SeedOfTheSky>()
@@ -190,22 +190,35 @@ class A8NOnslaughterStates : StateMachineBuilder
             .ActivateOnEnter<Supercharge>()
             .ActivateOnEnter<Height>()
             .ActivateOnEnter<Enumeration>(), "Onslaughter and robots")
-            .Raw.Update = () =>
-            {
-                // Onslaughter leaves at ~1 HP and the robots come in pairs; Brute Justice gets its own module
-                if (!module.PrimaryActor.IsDeadOrDestroyed)
-                    return false;
-                if (module.Enemies((uint)OID.BruteJustice).Count != 0)
-                    return true;
-                if (Robots.AnyAlive(module, Robots.All))
-                {
-                    _robotsGone = default;
-                    return false;
-                }
-                if (_robotsGone == default)
-                    _robotsGone = module.WorldState.CurrentTime;
-                return (module.WorldState.CurrentTime - _robotsGone).TotalSeconds > 10f;
-            };
+            .Raw.Update = () => module.Enemies(OID.BruteJustice).Count != 0;
+        SimplePhase(1, id => SimpleState(id, 10000f, "Enrage")
+            .ActivateOnEnter<Transform>()
+            .ActivateOnEnter<DoubleRocketPunch>()
+            .ActivateOnEnter<LongNeedlePuddle>()
+            .ActivateOnEnter<LongNeedleStack>()
+            .ActivateOnEnter<Flarethrower>()
+            .ActivateOnEnter<ApocalypticRay>()
+            .ActivateOnEnter<SuperJump>()
+            .ActivateOnEnter<ShortNeedle>()
+            .ActivateOnEnter<MegaBeamBJ>()
+            .ActivateOnEnter<JKick>()
+            .ActivateOnEnter<Minefield>()
+            .ActivateOnEnter<SteamBomb>()
+            .ActivateOnEnter<EarthMissile>()
+            .ActivateOnEnter<Sludge>()
+            .ActivateOnEnter<IcePatch>()
+            .ActivateOnEnter<IceMissile>()
+            .ActivateOnEnter<SuperCyclone>()
+            .ActivateOnEnter<SuperCycloneKnockback>()
+            .ActivateOnEnter<Attachment>()
+            .ActivateOnEnter<Mirage>()
+            .ActivateOnEnter<Supercharge>()
+            .ActivateOnEnter<Height>()
+            .ActivateOnEnter<Enumeration>()
+            .ActivateOnEnter<Drop>()
+            .ActivateOnEnter<HundredMegatonzeShock>()
+            .ActivateOnEnter<MegaBeam>(), "Brute Justice")
+            .Raw.Update = () => module.Enemies(OID.BruteJustice).All(a => a.IsDeadOrDestroyed);
     }
 }
 
@@ -229,7 +242,8 @@ public class A8NOnslaughter(ModuleInit init) : BossModule(init, default, Robots.
 
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
-        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.Boss), ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.BruteJustice), ArenaColor.Enemy);
         Arena.Actors(Robots.All.SelectMany(Enemies), ArenaColor.Enemy);
         Arena.Actors(_regulators.SelectMany(Enemies), ArenaColor.Enemy);
     }
