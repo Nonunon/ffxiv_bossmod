@@ -274,7 +274,7 @@ class Supercharge(BossModule module) : Components.StandardAOEs(module, AID.Super
 class Height(BossModule module) : Components.CastCounter(module, AID.Height)
 {
     private const float Tile = 12f;
-    private const float Pad = 1f; // A6N: the game judged a player 0.13y inside the right tile as wrong height
+    private const float AIPad = 0.5f; // the whole tile counts (a player 0.4y from the edge passed), the AI just keeps a little in
     private int _raised = -1; // parity of raised tiles, -1 = flat
     private DateTime _resolve;
 
@@ -289,13 +289,6 @@ class Height(BossModule module) : Components.CastCounter(module, AID.Height)
         var c = Math.Clamp((int)MathF.Floor((p.X + 2 * Tile) / Tile), 0, 3);
         var r = Math.Clamp((int)MathF.Floor((p.Z + 2 * Tile) / Tile), 0, 3);
         return (r + c) % 2 == _raised;
-    }
-
-    private static bool InsidePadded(WPos p)
-    {
-        var fx = ((p.X + 2 * Tile) % Tile + Tile) % Tile;
-        var fz = ((p.Z + 2 * Tile) % Tile + Tile) % Tile;
-        return fx >= Pad && fx <= Tile - Pad && fz >= Pad && fz <= Tile - Pad;
     }
 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
@@ -314,7 +307,7 @@ class Height(BossModule module) : Components.CastCounter(module, AID.Height)
     {
         if (!Active || NeedHigh(actor) is not bool high)
             return;
-        var ok = IsHigh(actor.Position) == high && InsidePadded(actor.Position);
+        var ok = IsHigh(actor.Position) == high;
         hints.Add(high ? ok ? "Stay on high ground" : "Go to high ground!" : ok ? "Stay on low ground" : "Go to low ground!", !ok);
     }
 
@@ -326,7 +319,7 @@ class Height(BossModule module) : Components.CastCounter(module, AID.Height)
         for (var r = 0; r < 4; ++r)
             for (var c = 0; c < 4; ++c)
                 if (((r + c) % 2 == _raised) != high)
-                    hints.AddForbiddenZone(ShapeDistance.Rect(TileCenter(r, c), new WDir(0, 1), Tile / 2 + Pad, Tile / 2 + Pad, Tile / 2 + Pad), activation);
+                    hints.AddForbiddenZone(ShapeDistance.Rect(TileCenter(r, c), new WDir(0, 1), Tile / 2 + AIPad, Tile / 2 + AIPad, Tile / 2 + AIPad), activation);
     }
 
     public override void DrawArenaBackground(int pcSlot, Actor pc)
@@ -337,8 +330,7 @@ class Height(BossModule module) : Components.CastCounter(module, AID.Height)
             for (var c = 0; c < 4; ++c)
             {
                 var good = ((r + c) % 2 == _raised) == high;
-                var half = good ? Tile / 2 - Pad : Tile / 2;
-                Arena.ZoneRect(TileCenter(r, c), new WDir(0, 1), half, half, half, good ? ArenaColor.SafeFromAOE : ArenaColor.AOE);
+                Arena.ZoneRect(TileCenter(r, c), new WDir(0, 1), Tile / 2, Tile / 2, Tile / 2, good ? ArenaColor.SafeFromAOE : ArenaColor.AOE);
             }
     }
 }
