@@ -88,24 +88,54 @@ class Prey(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.P
     }
 }
 
-// spikes on the four edge strips between the corner cages, up except while Shanoa is out; standing on them bleeds
+// Spikes cover the whole floor outside the 15y centre circle and the four corner cages, up except while Shanoa is out.
+// Standing on them bleeds (Flesh Wound + Vulnerability Up, no action). They rise over ~2s (0x00100020, then 0x00010002).
 class Spikes(BossModule module) : Components.GenericAOEs(module)
 {
-    private static readonly AOEShapeRect _strip = new(15.6f, 7f, 15.6f);
-    private static readonly AOEInstance[] _strips = [new(_strip, new(-23f, 0f)), new(_strip, new(23f, 0f)), new(_strip, new(0f, -23f), 90f.Degrees()), new(_strip, new(0f, 23f), 90f.Degrees())];
+    private static readonly AOEShapeCustom _shape = new(BuildShape());
     private bool _up = true;
+    private DateTime _rising;
 
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _up ? _strips : [];
+    private static RelSimplifiedComplexPolygon BuildShape()
+    {
+        var safe = new PolygonClipper.Operand(CurveApprox.Circle(15f, 0.05f));
+        foreach (var (x, z) in new[] { (-1, -1), (-1, 1), (1, -1), (1, 1) })
+            safe.AddContour(CurveApprox.Rect(new WDir(23.4f * x, 23.4f * z), new WDir(7.1f, 0f), new WDir(0f, 7.1f)));
+        return new PolygonClipper().Difference(new(CurveApprox.Rect(new WDir(31f, 0f), new WDir(0f, 31f))), safe);
+    }
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (_up)
+            yield return new(_shape, Arena.Center, Color: ArenaColor.Danger);
+        else if (_rising != default)
+            yield return new(_shape, Arena.Center, default, _rising, ArenaColor.AOE, false);
+    }
 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
-        if (actor.OID == (uint)OID.SpikeFloor)
+        if (actor.OID != (uint)OID.SpikeFloor)
+            return;
+        switch (state)
         {
-            if (state == 0x00040008)
+            case 0x00040008:
                 _up = false;
-            else if (state is 0x00100020 or 0x00010002)
+                _rising = default;
+                break;
+            case 0x00100020:
+                _rising = WorldState.FutureTime(2f);
+                break;
+            case 0x00010002:
                 _up = true;
+                _rising = default;
+                break;
         }
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_rising != default)
+            hints.Add("Spikes rising: get inside the centre circle!");
     }
 }
 
@@ -143,6 +173,9 @@ class Cage(BossModule module) : BossComponent(module)
     private const float HalfSize = 6.85f;
     private WPos? _center;
     private BitMask _caged;
+
+    public bool Active => _center != null;
+    public bool IsCaged(int slot) => _caged[slot];
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
@@ -182,7 +215,7 @@ class Cage(BossModule module) : BossComponent(module)
         hints.AddForbiddenZone(ShapeDistance.InvertedRect(c, new WDir(0f, 1f), HalfSize - 1.5f, HalfSize - 1.5f, HalfSize - 1.5f));
         foreach (var v in Module.Enemies(OID.PoisonVent))
             if (v.Position.InCircle(c, 9f))
-                hints.AddForbiddenZone(ShapeDistance.InvertedCircle(v.Position, 0.8f));
+                hints.AddForbiddenZone(ShapeDistance.InvertedCircle(v.Position, 0.25f));
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
@@ -192,7 +225,7 @@ class Cage(BossModule module) : BossComponent(module)
         if (_center is WPos cc && _caged[pcSlot])
             foreach (var v in Module.Enemies(OID.PoisonVent))
                 if (v.Position.InCircle(cc, 9f))
-                    Arena.AddCircle(v.Position, 0.8f, ArenaColor.Safe);
+                    Arena.AddCircle(v.Position, 0.5f, ArenaColor.Safe);
     }
 }
 
@@ -223,6 +256,8 @@ public class A7NQuickthinx(ModuleInit init) : BossModule(init, default, new Aren
 
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        // the Vangob is fought by the caged players; from outside the walls it just pulls the target off the boss
+        var outsider = FindComponent<Cage>() is not Cage cage || !cage.IsCaged(slot);
         var count = hints.PotentialTargets.Count;
         for (var i = 0; i < count; ++i)
         {
@@ -233,7 +268,7 @@ public class A7NQuickthinx(ModuleInit init) : BossModule(init, default, new Aren
                 (uint)OID.Padlock => 4,
                 (uint)OID.SturmDoll => 3,
                 (uint)OID.PanzerDoll => 2,
-                (uint)OID.Vangob => 1,
+                (uint)OID.Vangob => outsider ? AIHints.Enemy.PriorityPointless : 1,
                 _ => e.Priority
             };
         }
