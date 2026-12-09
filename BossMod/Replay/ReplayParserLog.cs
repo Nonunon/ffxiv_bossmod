@@ -421,6 +421,7 @@ public sealed class ReplayParserLog : IDisposable
             [new("PATE"u8)] = ParseActorPlayActionTimelineEvent,
             [new("PATS"u8)] = ParseActorPlayActionTimelineSync,
             [new("AMAF"u8)] = ParseActorModeAttributeFlags,
+            [new("MCTL"u8)] = ParseActorModelControlLocal, // local only: dev core build 2026-12-08 21:01 wrote actor control 31 as MCTL p1..p4
             [new("NYEL"u8)] = ParseActorEventNpcYell,
             [new("OPNT"u8)] = ParseActorEventOpenTreasure,
             [new("AVIS"u8)] = ParseActorVisibility,
@@ -965,6 +966,15 @@ public sealed class ReplayParserLog : IDisposable
         for (var i = 0; i < count; i++)
             actions.Add((_input.ReadActorID(), _input.ReadUShort(true)));
         return new(owner, actions);
+    }
+    private ActorState.OpModeAttributeFlags ParseActorModelControlLocal()
+    {
+        var id = _input.ReadActorID();
+        _input.ReadUInt(true);
+        _input.ReadUInt(true);
+        var flags = _input.ReadUInt(true);
+        _input.ReadUInt(true);
+        return new(id, flags);
     }
     private ActorState.OpModeAttributeFlags ParseActorModeAttributeFlags() => new(_input.ReadActorID(), _input.ReadUInt(true));
     private ActorState.OpEventNpcYell ParseActorEventNpcYell() => new(_input.ReadActorID(), _input.ReadUShort(false));
