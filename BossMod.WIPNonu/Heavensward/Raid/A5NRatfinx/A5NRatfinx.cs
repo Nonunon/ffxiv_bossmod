@@ -130,7 +130,10 @@ class Goblixers(BossModule module) : BossComponent(module)
     private const float CornerOffset = 17f;
 
     public bool PuddlesLit { get; private set; }
-    public bool BoostPending { get; private set; } // from Boost's cast start until Relaxant shrinks him
+    // from Boost's cast start until his model state drops back from 4 to 0, ~1.5-2s after the 4th Gobswing (after its damage lands;
+    // two BMR players died ~1.2s after the 4th cast event). Relaxant is not the end: it follows Gobstraight, 36s later here.
+    public bool BoostPending { get; private set; }
+    private bool _boosted;
     private DateTime _boostEnd;
 
     public static bool IsVulture(Actor a) => a.FindStatus(SID.SwiftkicksGoblixer) != null;
@@ -179,10 +182,14 @@ class Goblixers(BossModule module) : BossComponent(module)
         }
     }
 
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    public override void OnActorModelStateChange(Actor actor, byte modelState, byte animState1, byte animState2)
     {
-        if ((AID)spell.Action.ID == AID.Relaxant)
-            BoostPending = false;
+        if (actor != Module.PrimaryActor || !BoostPending)
+            return;
+        if (modelState == 4)
+            _boosted = true;
+        else if (modelState == 0 && _boosted)
+            BoostPending = _boosted = false;
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
