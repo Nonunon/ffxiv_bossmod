@@ -121,7 +121,8 @@ class Gobbledygroper(BossModule module) : Components.Adds(module, (uint)OID.Gobb
 
 // The tower in the middle lights both wall puddles for a while once someone stands next to it.
 // Violet (west) makes a vulture: immune to Gobswing, only has Wing Cutter. Red (east) makes a sasquatch: Browbeat knocks bombs away.
-// Apothecary turns either back. Every drink stacks Goblixer Overgulp.
+// Apothecary turns either back. Every drink stacks Goblixer Overgulp, and a lit puddle serves anyone in it, transformed or not,
+// again every ~3s, so it's off limits except for the one drink.
 class Goblixers(BossModule module) : BossComponent(module)
 {
     public static readonly WPos TowerPos = new(0f, -190f);
@@ -169,9 +170,23 @@ class Goblixers(BossModule module) : BossComponent(module)
         return LiveBombs().Where(b => !b.Position.InCircle(corner, CornerDone) && (bursts == null || bursts.TimeLeft(b) > (pusher == null ? 0f : (b.Position - pusher.Position).Length() / 6f) + 4f));
     }
 
+    // Browbeat knocks the bomb straight away from us, so stand on the far side of it from the corner
+    private WPos PushSpot(Actor bomb) => bomb.Position - (BombCorner() - bomb.Position).Normalized() * (bomb.HitboxRadius + 1.5f);
+
     private bool NeedVulture(Actor actor) => TowerOn && BoostPending && !IsVulture(actor);
     private bool NeedSasquatch(Actor actor) => TowerOn && !BoostPending && actor.Role != Role.Tank && !IsVulture(actor) && !IsSasquatch(actor)
         && BombsToPush().Any() && !Raid.WithoutSlot().Any(IsSasquatch);
+
+    // lit puddles this player has no business in
+    private IEnumerable<WPos> PuddlesToAvoid(Actor actor)
+    {
+        if (!PuddlesLit)
+            yield break;
+        if (!NeedVulture(actor))
+            yield return VulturePos;
+        if (!NeedSasquatch(actor))
+            yield return SasquatchPos;
+    }
 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
@@ -213,12 +228,20 @@ class Goblixers(BossModule module) : BossComponent(module)
         else if (IsSasquatch(actor) && !BombsToPush().Any())
             hints.Add("Bombs are away: Apothecary to turn back", false);
 
+        if (PuddlesToAvoid(actor).Any(p => actor.Position.InCircle(p, Radius)))
+            hints.Add("Get out of the puddle, it makes you drink again!");
+
         if (actor.FindStatus(SID.GoblixerOvergulp) is ActorStatus gulp && gulp.Extra >= 3 && (NeedVulture(actor) || NeedSasquatch(actor)))
             hints.Add("Overgulp x3: another drink brings side effects", false);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        var pushed = IsSasquatch(actor) ? BombsToPush(actor).MinBy(b => (b.Position - actor.Position).LengthSq()) : null;
+        foreach (var p in PuddlesToAvoid(actor))
+            if (pushed == null || !PushSpot(pushed).InCircle(p, Radius + 1.5f)) // getting the bomb away matters more than a drink
+                hints.AddForbiddenZone(ShapeDistance.Circle(p, Radius + 0.5f));
+
         if (NeedVulture(actor) || NeedSasquatch(actor))
         {
             // aim a bit inside the room from the puddle centres, which sit 4y off the wall
@@ -252,23 +275,20 @@ class Goblixers(BossModule module) : BossComponent(module)
         }
         else if (IsSasquatch(actor))
         {
-            var bomb = BombsToPush(actor).MinBy(b => (b.Position - actor.Position).LengthSq());
-            if (bomb == null && LiveBombs().Any(b => !b.Position.InCircle(BombCorner(), CornerDone)))
+            if (pushed == null && LiveBombs().Any(b => !b.Position.InCircle(BombCorner(), CornerDone)))
                 return; // too late to push the rest, BigBurst's zones take over
-            if (bomb == null)
+            if (pushed == null)
             {
                 EnsureRegistered(AID.Apothecary);
                 hints.ActionsToExecute.Push(ActionID.MakeSpell(AID.Apothecary), actor, ActionQueue.Priority.High);
                 return;
             }
-            // Browbeat knocks the bomb straight away from us, so stand on the far side of it from the corner
-            var dir = (BombCorner() - bomb.Position).Normalized();
-            var spot = bomb.Position - dir * (bomb.HitboxRadius + 1.5f);
+            var spot = PushSpot(pushed);
             hints.AddForbiddenZone(ShapeDistance.InvertedCircle(spot, 1f));
             if (actor.Position.InCircle(spot, 1.5f))
             {
                 EnsureRegistered(AID.Browbeat);
-                hints.ActionsToExecute.Push(ActionID.MakeSpell(AID.Browbeat), bomb, ActionQueue.Priority.High);
+                hints.ActionsToExecute.Push(ActionID.MakeSpell(AID.Browbeat), pushed, ActionQueue.Priority.High);
             }
         }
     }
@@ -278,6 +298,8 @@ class Goblixers(BossModule module) : BossComponent(module)
         var lit = PuddlesLit;
         if (!TowerOn)
             return;
+        foreach (var p in PuddlesToAvoid(pc))
+            Arena.ZoneCircle(p, Radius, ArenaColor.AOE);
         if (NeedVulture(pc) || NeedSasquatch(pc))
         {
             if (!lit)
@@ -292,9 +314,8 @@ class Goblixers(BossModule module) : BossComponent(module)
         if (!TowerOn)
             return;
         Arena.AddCircle(TowerPos, Radius, ArenaColor.Object);
-        var color = PuddlesLit ? ArenaColor.Safe : ArenaColor.Object;
-        Arena.AddCircle(VulturePos, Radius, color);
-        Arena.AddCircle(SasquatchPos, Radius, color);
+        Arena.AddCircle(VulturePos, Radius, PuddlesLit && NeedVulture(pc) ? ArenaColor.Safe : ArenaColor.Object);
+        Arena.AddCircle(SasquatchPos, Radius, PuddlesLit && NeedSasquatch(pc) ? ArenaColor.Safe : ArenaColor.Object);
         if (IsSasquatch(pc) && BombsToPush().Any())
             Arena.AddCircle(BombCorner(), CornerDone, ArenaColor.Safe);
     }
