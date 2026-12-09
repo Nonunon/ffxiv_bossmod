@@ -28,18 +28,37 @@ public enum SID : uint
 }
 
 // Attachment (no cast) is followed ~6.1s later by one of Single Buster (8y wide laser), Double Buster (16y wide) or Rocket Drill
-// (one player, usually the off tank). The first is always Single, the rest are random (S D S D, S Drill D Drill, S D Drill,
-// S Drill D S in four logs). The arms that tell them apart aren't in the log at all. Both lasers are shared: a Double did
-// 19.8k to a lone tank (dead) but 2-4k each split eight ways, so the party always stacks in the line right behind the tank,
-// which is safe whichever comes (wiki: "everyone else stacks right behind it").
+// (one player, usually the off tank). The first is always Single, the rest are random. The arms tell them apart: ~0.8s after
+// Attachment the Brawler gets actor control 31 (model control, core branch model-control) with p3 F8 = one arm (Single),
+// FC = both arms (Double), F1 = drill (Rocket Drill), back to F0 after the hit; matched on 12 Attachments in three recordings.
+// Single hits only the tank (9-11k), Double is shared (19.8k on a lone tank, 2-4k each split eight ways), Drill hits one player.
+// Until the arms show (or on a core without model control), the party stacks in the line right behind the tank, which is
+// safe whichever comes.
 class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.SingleBuster, AID.DoubleBuster, AID.RocketDrill])
 {
+    private enum Arms { Unknown, Single, Double, Drill }
+
+    private static readonly AOEShapeRect _single = new(72.3f, 4f);
     private static readonly AOEShapeRect _double = new(72.3f, 8f);
     private const float StackHalfWidth = 2.5f;
     private Actor? _tank;
     private DateTime _activation;
+    private Arms _arms;
 
     private WDir Dir(Actor tank) => (tank.Position - Module.PrimaryActor.Position).Normalized();
+
+    public override void OnActorModelControl(Actor actor, uint p1, uint p2, uint p3, uint p4)
+    {
+        if (actor != Module.PrimaryActor || _tank == null)
+            return;
+        _arms = p3 switch
+        {
+            0xF8 => Arms.Single,
+            0xFC => Arms.Double,
+            0xF1 => Arms.Drill,
+            _ => _arms
+        };
+    }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
@@ -50,10 +69,12 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
         {
             _tank = WorldState.Actors.Find(caster.TargetID);
             _activation = WorldState.FutureTime(6.1f);
+            _arms = Arms.Unknown;
         }
         else if (spell.Action.ID is (uint)AID.SingleBuster or (uint)AID.DoubleBuster or (uint)AID.RocketDrill)
         {
             _tank = null;
+            _arms = Arms.Unknown;
         }
     }
 
@@ -61,31 +82,80 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
     {
         if (_tank is not { } tank)
             return;
-        if (actor == tank)
-            hints.Add("Laser on you: face him away from the party, they stack behind you", false);
-        else
-            hints.Add("Stack behind the tank in the laser line!", !actor.Position.InRect(tank.Position, Dir(tank), 8f, 1f, StackHalfWidth));
+        switch (_arms)
+        {
+            case Arms.Single:
+                if (actor == tank)
+                    hints.Add("One arm: Single Buster on you, face him away from the party", false);
+                else
+                    hints.Add("One arm: get out of the laser line!", _single.Check(actor.Position, Module.PrimaryActor.Position, Angle.FromDirection(Dir(tank))));
+                break;
+            case Arms.Drill:
+                hints.Add("Drill: Rocket Drill on the off tank", false);
+                break;
+            default:
+                var both = _arms == Arms.Double ? "Both arms: " : "";
+                if (actor == tank)
+                    hints.Add($"{both}Laser on you: face him away from the party, they stack behind you", false);
+                else
+                    hints.Add($"{both}Stack behind the tank in the laser line!", !actor.Position.InRect(tank.Position, Dir(tank), 8f, 1f, StackHalfWidth));
+                break;
+        }
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (_tank is not { } tank)
             return;
-        hints.AddPredictedDamage(Raid.WithSlot().Mask(), _activation, AIHints.PredictedDamageType.Shared);
-        if (actor != tank)
-            hints.AddForbiddenZone(ShapeDistance.InvertedRect(tank.Position, Dir(tank), 7f, 0.5f, StackHalfWidth), _activation);
+        switch (_arms)
+        {
+            case Arms.Single:
+                if (actor == tank)
+                    hints.AddPredictedDamage(new BitMask().WithBit(Raid.FindSlot(tank.InstanceID)), _activation, AIHints.PredictedDamageType.Tankbuster);
+                else
+                    hints.AddForbiddenZone(_single.Distance(Module.PrimaryActor.Position, Angle.FromDirection(Dir(tank))), _activation);
+                break;
+            case Arms.Drill:
+                break;
+            default:
+                hints.AddPredictedDamage(Raid.WithSlot().Mask(), _activation, AIHints.PredictedDamageType.Shared);
+                if (actor != tank)
+                    hints.AddForbiddenZone(ShapeDistance.InvertedRect(tank.Position, Dir(tank), 7f, 0.5f, StackHalfWidth), _activation);
+                break;
+        }
     }
 
     public override void DrawArenaBackground(int pcSlot, Actor pc)
     {
-        if (_tank is { } tank && pc != tank)
+        if (_tank is not { } tank)
+            return;
+        if (_arms == Arms.Single)
+        {
+            if (pc != tank)
+                _single.Draw(Arena, Module.PrimaryActor.Position, Angle.FromDirection(Dir(tank)));
+        }
+        else if (_arms != Arms.Drill && pc != tank)
+        {
             Arena.ZoneRect(tank.Position, Dir(tank), 7f, 0.5f, StackHalfWidth, ArenaColor.SafeFromAOE);
+        }
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        if (_tank is { } tank)
-            _double.Outline(Arena, Module.PrimaryActor.Position, Angle.FromDirection(Dir(tank)));
+        if (_tank is not { } tank)
+            return;
+        var dir = Angle.FromDirection(Dir(tank));
+        switch (_arms)
+        {
+            case Arms.Single:
+                _single.Outline(Arena, Module.PrimaryActor.Position, dir);
+                break;
+            case Arms.Drill:
+                break;
+            default:
+                _double.Outline(Arena, Module.PrimaryActor.Position, dir);
+                break;
+        }
     }
 }
 
