@@ -129,7 +129,9 @@ class IceMissile(BossModule module) : Components.SpreadFromIcon(module, (uint)Ic
     }
 }
 
-class UltraFlash(BossModule module) : Components.CastLineOfSightAOE(module, AID.UltraFlash, 80f, false)
+// the Gaol only shadows a narrow line: 12-09 survivors were within 0.75y of the centre line, a player 4.25y off it (6.7y behind) died,
+// so the shadow uses 1.2y instead of the 2.88y hitbox
+class UltraFlash(BossModule module) : Components.CastLineOfSightAOE(module, AID.UltraFlash, 80f, false, blockerRadius: 1.2f)
 {
     public override IEnumerable<Actor> BlockerActors() => Module.Enemies((uint)OID.GelidGaol);
 }
