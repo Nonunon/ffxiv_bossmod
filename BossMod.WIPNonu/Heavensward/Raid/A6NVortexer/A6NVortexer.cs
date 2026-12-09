@@ -55,8 +55,18 @@ class SuperCycloneKnockback(BossModule module) : Components.KnockbackFromCastTar
 // Compressed Water: 21s later Crashing Wave (8y) goes off where the marked player stands and a Waterspout spawns there.
 // It's meant to be dropped alone (it hit 1, 2 and 3 players in three logs), so it's a spread, not a stack; the AI only
 // moves for it in the last 6s so nobody gets dragged around for 21s.
+// Crashing Wave is a helper hitting itself at the marked player's spot, so the spread is cleared by the nearest target.
 class CrashingWave(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.CompressedWater, AID.CrashingWave, 8f, 21f)
 {
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action.ID == (uint)AID.CrashingWave && Spreads.Count != 0)
+        {
+            Spreads.Remove(Spreads.MinBy(s => (s.Target.Position - caster.Position).LengthSq()));
+            ++NumFinishedSpreads;
+        }
+    }
+
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         if (Spreads.Count != 0 && Spreads[0].Activation < WorldState.FutureTime(8f))
