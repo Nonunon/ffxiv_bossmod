@@ -2,7 +2,8 @@ namespace BossMod.Heavensward.Raid.A2NGobwidow;
 
 public enum OID : uint
 {
-    Boss = 0x1E9C59, // R2.000, x1, EventObj type, centre marker that stays for the whole fight
+    Boss = 0x1E9886, // R0.500, x1, EventObj type, Gobwalker boarding spot, only exists in this duty (stays for the whole fight)
+    CentreMarker = 0x1E9C59, // R2.000, x1, EventObj type, shared with other Alexander floors (A5N), so not the primary
     GobwalkerMount = 0x11AD, // R2.240, x2, the two parked Gobwalkers, despawn when a player boards one
     Actor1e9837 = 0x1E9837, // R2.000, x2, EventObj type
     SteamSpoutingContraption = 0x1E99B3, // R2.000, x1, EventObj type
@@ -10,7 +11,6 @@ public enum OID : uint
     Actor1e8536 = 0x1E8536, // R2.000, x1, EventObj type
     Actor1e8fb8 = 0x1E8FB8, // R2.000, x2, EventObj type
     Actor1e8f2f = 0x1E8F2F, // R0.500, x1, EventObj type
-    MagitekGobwalkerGVII = 0x1E9886, // R0.500, x1, EventObj type
     MagitekGobwalkerGVII1 = 0x1E99E2, // R0.500, x1, EventObj type
     Exit = 0x1E9941, // R2.000, x1, EventObj type
     Exit1 = 0x1E850B, // R0.500, x1, EventObj type
