@@ -94,11 +94,15 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
                 hints.Add("Drill: Rocket Drill on the off tank", false);
                 break;
             default:
+                // Double Buster is shared by whoever is in the 16y line (8 people took ~3.5k each, 3 people took 6-11k and the AST died),
+                // and parties rarely all stack, so only the tanks take it
                 var both = _arms == Arms.Double ? "Both arms: " : "";
                 if (actor == tank)
-                    hints.Add($"{both}Laser on you: face him away from the party, they stack behind you", false);
-                else
+                    hints.Add($"{both}Laser on you: face him away from the party, the other tank stacks behind you", false);
+                else if (actor.Role == Role.Tank)
                     hints.Add($"{both}Stack behind the tank in the laser line!", !actor.Position.InRect(tank.Position, Dir(tank), 8f, 1f, StackHalfWidth));
+                else
+                    hints.Add($"{both}Tanks only: get out of the laser line!", _double.Check(actor.Position, Module.PrimaryActor.Position, Angle.FromDirection(Dir(tank))));
                 break;
         }
     }
@@ -118,9 +122,16 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
             case Arms.Drill:
                 break;
             default:
-                hints.AddPredictedDamage(Raid.WithSlot().Mask(), _activation, AIHints.PredictedDamageType.Shared);
-                if (actor != tank)
-                    hints.AddForbiddenZone(ShapeDistance.InvertedRect(tank.Position, Dir(tank), 7f, 0.5f, StackHalfWidth), _activation);
+                if (actor.Role == Role.Tank)
+                {
+                    hints.AddPredictedDamage(new BitMask().WithBit(slot), _activation, AIHints.PredictedDamageType.Tankbuster);
+                    if (actor != tank)
+                        hints.AddForbiddenZone(ShapeDistance.InvertedRect(tank.Position, Dir(tank), 7f, 0.5f, StackHalfWidth), _activation);
+                }
+                else
+                {
+                    hints.AddForbiddenZone(_double.Distance(Module.PrimaryActor.Position, Angle.FromDirection(Dir(tank))), _activation);
+                }
                 break;
         }
     }
@@ -136,7 +147,10 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
         }
         else if (_arms != Arms.Drill && pc != tank)
         {
-            Arena.ZoneRect(tank.Position, Dir(tank), 7f, 0.5f, StackHalfWidth, ArenaColor.SafeFromAOE);
+            if (pc.Role == Role.Tank)
+                Arena.ZoneRect(tank.Position, Dir(tank), 7f, 0.5f, StackHalfWidth, ArenaColor.SafeFromAOE);
+            else
+                _double.Draw(Arena, Module.PrimaryActor.Position, Angle.FromDirection(Dir(tank)));
         }
     }
 
