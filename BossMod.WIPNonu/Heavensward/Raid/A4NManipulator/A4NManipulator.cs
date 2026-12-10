@@ -439,7 +439,7 @@ class A4NManipulatorStates : StateMachineBuilder
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 115, NameID = 3772, Incomplete = true)]
 public class A4NManipulator(ModuleInit init) : BossModule(init, NormalCenter, NormalBounds)
 {
-    public static readonly WPos NormalCenter = default;
+    public static readonly WPos NormalCenter;
     public static readonly ArenaBoundsCircle NormalBounds = new(24f);
     public static readonly WPos QuarantineCenter = new(102f, 16f);
     public static readonly ArenaBoundsCircle QuarantineBounds = new(7.5f);
