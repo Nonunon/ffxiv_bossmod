@@ -401,7 +401,7 @@ class A5NRatfinxStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 136, NameID = 4687, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 136, NameID = 4687)]
 public class A5NRatfinx(ModuleInit init) : BossModule(init, new(0f, -190f), new ArenaBoundsSquare(20f))
 {
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
