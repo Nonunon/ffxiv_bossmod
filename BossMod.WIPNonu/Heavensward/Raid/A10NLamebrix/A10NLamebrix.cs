@@ -110,26 +110,6 @@ class SingleCharge(BossModule module) : Components.GenericAOEs(module)
     }
 }
 
-// East and west edges: stun, paralysis and electrocution from 8y off the middle on (nine stuns in six logs, all at 8.0-8.3), always on.
-// The floor goes on to 9.5y, so it is possible to walk in, and the saws knock people 10y sideways right into it.
-class ElectricFloor(BossModule module) : Components.GenericAOEs(module, default, "Get off the electric floor!")
-{
-    private static readonly AOEShapeRect _shape = new(20, 1, 20);
-    private static readonly AOEShapeRect _shapeAI = new(20, 1.25f, 20); // a bit of room, the edge itself already stuns
-
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
-    {
-        yield return new(_shape, new(-9, 0));
-        yield return new(_shape, new(9, 0));
-    }
-
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        hints.AddForbiddenZone(_shapeAI, new(-9, 0));
-        hints.AddForbiddenZone(_shapeAI, new(9, 0));
-    }
-}
-
 enum Trap { Arrows, Weights, Spikes }
 
 // The three buttons. Whoever steps on one while it is up sets off its trap, boss and players alike. It comes back up 6s after a press and
@@ -240,11 +220,11 @@ class Traps(BossModule module) : Components.GenericAOEs(module)
 }
 
 // Three rows of saws, one over each button, from both sides at once. They show up 6.1s before the first of three cuts, 3s apart, and each
-// cut throws whoever it hits 10y sideways, onto the electric floor. The gaps between the rows are safe all along.
+// cut throws whoever it hits 10y sideways, onto the electric edge. The gaps between the rows are safe all along.
 class Laceration(BossModule module) : Components.GenericAOEs(module, AID.Laceration)
 {
     private static readonly AOEShapeRect _shape = new(10f, 2f, 10f);
-    private static readonly AOEShapeRect _shapeAI = new(10f, 2.5f, 10f); // a graze is enough to end up on the electric floor
+    private static readonly AOEShapeRect _shapeAI = new(10f, 2.5f, 10f); // a graze is enough to end up on the electric edge
     private DateTime _next;
     private int _cuts;
 
@@ -296,7 +276,6 @@ class A10NLamebrixStates : StateMachineBuilder
             .ActivateOnEnter<CriticalWrath>()
             .ActivateOnEnter<Gobpress>()
             .ActivateOnEnter<SingleCharge>()
-            .ActivateOnEnter<ElectricFloor>()
             .ActivateOnEnter<Buttons>()
             .ActivateOnEnter<Traps>()
             .ActivateOnEnter<Laceration>();
@@ -304,4 +283,10 @@ class A10NLamebrixStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 187, NameID = 5180, Incomplete = true)]
-public class A10NLamebrix(ModuleInit init) : BossModule(init, default, new ArenaBoundsRect(9.5f, 19.5f));
+public class A10NLamebrix(ModuleInit init) : BossModule(init, default, new ArenaBoundsRect(HalfWidth, HalfLength))
+{
+    // The floor is walkable to 9.5y east and west, but from 8y on it's electric (stun, paralysis and electrocution, no cast, on before the
+    // pull already), so the room ends just short of that.
+    public const float HalfWidth = 7.75f;
+    public const float HalfLength = 19.5f;
+}
