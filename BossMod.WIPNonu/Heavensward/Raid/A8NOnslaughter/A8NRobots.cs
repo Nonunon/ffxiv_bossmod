@@ -63,7 +63,9 @@ abstract class TimedTankBait(BossModule module, Enum aid, AOEShape shape, bool c
 // Brawler: Attachment (no cast), then 6.2s later Single Buster (8y line on the tank) or Double Buster (16y, shared by everyone in it).
 // The arms tell them apart ~0.8s after Attachment (mode attribute flags, as in A6N): F8 = one arm, F4+FC = both arms.
 // A Double hit 5 players in the 12-09 GNB run and killed the WHM (one of two) in the split, so only the tanks take it:
-// non-tanks leave the line, the off tank stacks behind the main tank. Unknown arms behave like a Double.
+// non-tanks leave the line, the off tank stacks behind the main tank.
+// He turns to whoever he's targeting right before the hit, so the line follows his current target, not the one at Attachment (as in A6N).
+// Nothing shows until the arms do; without them after 1.5s (older logs) it's treated like a Double.
 class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.SingleBuster, AID.DoubleBuster])
 {
     private enum Arms { Unknown, Single, Double }
@@ -72,16 +74,19 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
     private static readonly AOEShapeRect _double = new(72.25f, 8f);
     private const float StackHalfWidth = 2.5f;
     private Actor? _brawler;
-    private Actor? _tank;
+    private bool _active;
     private DateTime _activation;
     private Arms _arms;
 
-    private bool Active => _brawler is { IsDeadOrDestroyed: false } && _tank != null;
+    // who the laser would hit, null while there's nothing to show
+    private Actor? Target => _active && _brawler is { IsDeadOrDestroyed: false } brawler && (_arms != Arms.Unknown || _activation < WorldState.FutureTime(4.7f))
+        ? WorldState.Actors.Find(brawler.TargetID) : null;
+
     private WDir Dir(Actor brawler, Actor tank) => (tank.Position - brawler.Position).Normalized();
 
     public override void OnActorModeAttributeFlags(Actor actor, uint flags)
     {
-        if (actor != _brawler || _tank == null)
+        if (actor != _brawler || !_active)
             return;
         _arms = flags switch
         {
@@ -99,20 +104,20 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
         if (spell.Action.ID == (uint)AID.Attachment)
         {
             _brawler = caster;
-            _tank = WorldState.Actors.Find(caster.TargetID);
+            _active = true;
             _activation = WorldState.FutureTime(6.2f);
             _arms = Arms.Unknown;
         }
         else if (spell.Action.ID is (uint)AID.SingleBuster or (uint)AID.DoubleBuster)
         {
-            _tank = null;
+            _active = false;
             _arms = Arms.Unknown;
         }
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (!Active || _brawler is not { } brawler || _tank is not { } tank)
+        if (_brawler is not { } brawler || Target is not { } tank)
             return;
         var dir = Angle.FromDirection(Dir(brawler, tank));
         if (_arms == Arms.Single)
@@ -134,7 +139,7 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (!Active || _brawler is not { } brawler || _tank is not { } tank)
+        if (_brawler is not { } brawler || Target is not { } tank)
             return;
         var dir = Angle.FromDirection(Dir(brawler, tank));
         if (_arms == Arms.Single)
@@ -144,7 +149,7 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
             else
                 hints.AddForbiddenZone(_single.Distance(brawler.Position, dir), _activation);
         }
-        else if (actor.Role == Role.Tank)
+        else if (actor == tank || actor.Role == Role.Tank)
         {
             hints.AddPredictedDamage(new BitMask().WithBit(slot), _activation, AIHints.PredictedDamageType.Tankbuster);
             if (actor != tank)
@@ -158,7 +163,7 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
 
     public override void DrawArenaBackground(int pcSlot, Actor pc)
     {
-        if (!Active || _brawler is not { } brawler || _tank is not { } tank || pc == tank)
+        if (_brawler is not { } brawler || Target is not { } tank || pc == tank)
             return;
         var dir = Angle.FromDirection(Dir(brawler, tank));
         if (_arms == Arms.Single)
@@ -171,7 +176,7 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        if (!Active || _brawler is not { } brawler || _tank is not { } tank)
+        if (_brawler is not { } brawler || Target is not { } tank)
             return;
         (_arms == Arms.Single ? _single : _double).Outline(Arena, brawler.Position, Angle.FromDirection(Dir(brawler, tank)));
     }
