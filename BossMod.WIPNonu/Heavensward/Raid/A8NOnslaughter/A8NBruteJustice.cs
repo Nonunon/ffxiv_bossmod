@@ -10,8 +10,18 @@ class MegaBeamBJ(BossModule module) : Components.StandardAOEs(module, AID.MegaBe
 class LongNeedlePuddle(BossModule module) : Components.StandardAOEs(module, AID.LongNeedlePuddle, 6f);
 class LongNeedleStack(BossModule module) : Components.StackWithIcon(module, (uint)IconID.LongNeedle, AID.LongNeedleStack, 6f, 5.8f, 2, 8);
 
-// lands on the target's spot at the cast end and hits everyone within 10y (8.1-9.2y hit, 14y+ safe)
-class SuperJump(BossModule module) : Components.BaitAwayCast(module, AID.SuperJump, new AOEShapeCircle(10f), true);
+// lands on the target's spot at the cast end and hits everyone within 10y (8.1-10.2y hit, 14y+ safe) with a knockback;
+// the target is usually still moving, so the AI keeps 2y more than the circle (12-09 MCH was clipped on its edge)
+class SuperJump(BossModule module) : Components.BaitAwayCast(module, AID.SuperJump, new AOEShapeCircle(10f), true)
+{
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        foreach (var b in ActiveBaits)
+            if (b.Target != actor)
+                hints.AddForbiddenZone(ShapeDistance.Circle(b.Target.Position, 12f), b.Activation);
+    }
+}
 
 // Flarethrower (no cast, 90-degree cone at the tank) comes 5.3s after the first Double Rocket Punch of the cycle, 6.2s after Super Jump
 // and 7.1s after the second Double Rocket Punch; hits seen out to 44 degrees off the tank, misses from 48
