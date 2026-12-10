@@ -76,9 +76,20 @@ class Enumeration(BossModule module) : Components.GenericStackSpread(module)
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        base.AddHints(slot, actor, hints);
-        if (Stacks.Count > 0 && Stacks[0].Target == actor)
-            hints.Add($"Exactly {Stacks[0].MinSize} players in your circle", false);
+        foreach (var s in ActiveStacks)
+        {
+            var others = OthersInside(s, actor);
+            if (s.Target == actor)
+            {
+                hints.Add($"Stack on you {others + 1}/{s.MinSize}", others + 1 != s.MinSize);
+                continue;
+            }
+            var inside = actor.Position.InCircle(s.Target.Position, s.Radius);
+            if (others < s.MinSize)
+                hints.Add($"Stack with {s.Target.Name} {others + (inside ? 1 : 0)}/{s.MinSize}", !inside);
+            else
+                hints.Add($"Stay away from {s.Target.Name} {others + (inside ? 1 : 0)}/{s.MinSize}", inside);
+        }
     }
 }
 
