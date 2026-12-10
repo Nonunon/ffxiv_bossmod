@@ -40,8 +40,8 @@ public enum AID : uint
     Weaponskill2 = 6840, // Helper->self, no cast, single-target
     GobswipeConklops = 6859, // Boss->self, no cast, range 50 circle
     Laceration = 6856, // Helper->self, no cast, range 10+R width 4 rect
-    GobslashSlicetops = 6865,
-    GobslashSlicetopsHit = 7629,
+    GobslashSlicetops = 6865, // Boss->self, no cast, range 50+R width 4 rect, everyone in the line but the target
+    GobslashSlicetopsHit = 7629, // Helper->player, no cast, single-target, the tether target
 }
 
 public enum SID : uint
@@ -107,7 +107,17 @@ class GobrushRushgob(BossModule module) : Components.SingleTargetCast(module, AI
 class CriticalWrath(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.CriticalWrath, AID.CriticalWrath, 4f, 5f);
 class Gobpress(BossModule module) : Components.Adds(module, (uint)OID.Gobpress, 1);
 
-// TODO: GobslashSlicetops (BMR BaitAwayTethers) not ported
+// Tether for 6s, then a line through the target and on to the far wall. The target takes a hit of its own that gets weaker with distance
+// (solo: 10164 at 4.3y, 4613 at 10.7y), anyone else in the line takes the full one.
+class GobslashSlicetops(BossModule module) : Components.BaitAwayTethers(module, new AOEShapeRect(51.8f, 2f), (uint)TetherID.GobslashSlicetops, AID.GobslashSlicetops)
+{
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        base.AddHints(slot, actor, hints);
+        if (ActiveBaits.Any(b => b.Target == actor))
+            hints.Add("Tether: get away from the boss!", false);
+    }
+}
 
 class SingleCharge(BossModule module) : Components.GenericAOEs(module)
 {
@@ -309,6 +319,7 @@ class A10NLamebrixStates : StateMachineBuilder
             .ActivateOnEnter<GobrushRushgob>()
             .ActivateOnEnter<CriticalWrath>()
             .ActivateOnEnter<Gobpress>()
+            .ActivateOnEnter<GobslashSlicetops>()
             .ActivateOnEnter<SingleCharge>()
             .ActivateOnEnter<Buttons>()
             .ActivateOnEnter<Traps>()
