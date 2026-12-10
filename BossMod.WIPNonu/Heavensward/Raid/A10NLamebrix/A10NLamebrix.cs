@@ -117,6 +117,23 @@ class GobslashSlicetops(BossModule module) : Components.BaitAwayTethers(module, 
         if (ActiveBaits.Any(b => b.Target == actor))
             hints.Add("Tether: get away from the boss!", false);
     }
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        base.OnTethered(source, tether);
+        if (tether.ID == TID)
+            foreach (ref var b in CurrentBaits.AsSpan())
+                b.Activation = WorldState.FutureTime(6.2f);
+    }
+
+    public override void OnUntethered(Actor source, in ActorTetherInfo tether) { } // drops 0.2-0.8s before the hit
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if (spell.Action == WatchedAction)
+            CurrentBaits.Clear();
+    }
 }
 
 class SingleCharge(BossModule module) : Components.GenericAOEs(module)
