@@ -244,6 +244,7 @@ class Traps(BossModule module) : Components.GenericAOEs(module)
 class Laceration(BossModule module) : Components.GenericAOEs(module, AID.Laceration)
 {
     private static readonly AOEShapeRect _shape = new(10f, 2f, 10f);
+    private static readonly AOEShapeRect _shapeAI = new(10f, 2.5f, 10f); // a graze is enough to end up on the electric floor
     private DateTime _next;
     private int _cuts;
 
@@ -253,6 +254,12 @@ class Laceration(BossModule module) : Components.GenericAOEs(module, AID.Lacerat
             yield break;
         for (var i = -1; i <= 1; ++i)
             yield return new(_shape, new(0f, 12f * i), 90f.Degrees(), _next);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var c in ActiveAOEs(slot, actor))
+            hints.AddForbiddenZone(_shapeAI, c.Origin, c.Rotation, c.Activation);
     }
 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
