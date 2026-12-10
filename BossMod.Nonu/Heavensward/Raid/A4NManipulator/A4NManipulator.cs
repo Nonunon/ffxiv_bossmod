@@ -436,7 +436,7 @@ class A4NManipulatorStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 115, NameID = 3772, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 115, NameID = 3772)]
 public class A4NManipulator(ModuleInit init) : BossModule(init, NormalCenter, NormalBounds)
 {
     public static readonly WPos NormalCenter;
