@@ -241,7 +241,7 @@ class A8NOnslaughterStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 139, NameID = 4707, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 139, NameID = 4707)]
 public class A8NOnslaughter(ModuleInit init) : BossModule(init, default, Robots.Bounds)
 {
     private static readonly uint[] _regulators = [(uint)OID.SteamRegulatorA, (uint)OID.SteamRegulatorB];
