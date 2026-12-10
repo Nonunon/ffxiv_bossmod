@@ -51,6 +51,9 @@ public enum SID : uint
     Stun = 149, // none->player, extra=0x0
     Paralysis = 216, // none->player, extra=0x0
     Electrocution = 288, // none->player, extra=0x0
+    Bind = 280, // none->player, extra=0x0, floor spikes
+    StabWound = 1117, // none->player, extra=0x0, floor spikes
+    Prey = 562, // none->player, extra=0x0, Gobslash Slicetops target
 }
 
 public enum IconID : uint
@@ -186,15 +189,20 @@ class Buttons(BossModule module) : Components.GenericAOEs(module, default, "Get 
     }
 }
 
-// Every trap goes off 4.1s after its button is pressed. The boss announces his own jumps with a cast, players don't.
-class Traps(BossModule module) : Components.GenericAOEs(module)
+// Arrows and weights go off 4.1s after their button is pressed, the spikes after 4.9s. The boss announces his own jumps with a cast,
+// players don't, and he never picks the spikes. Those bind and hurt everyone on the floor for 5s, only the buttons stay clear, and of
+// those only the one that was pressed doesn't set off another trap (it's back in use 1s after the spikes are gone).
+class Traps(BossModule module) : Components.GenericAOEs(module, invertedText: "Spikes! Stand on the south button!")
 {
     private const float Delay = 4.1f;
+    private const float DelaySpikes = 4.9f;
+    private const float SpikesUp = 5.1f;
     private static readonly AOEShapeRect _arrow = new(53.8f, 2f);
     private static readonly AOEShapeCircle _impact = new(4f);
+    private static readonly AOEShapeCircle _button = new(1f);
     private readonly DateTime[] _activation = new DateTime[3];
 
-    private bool Active(Trap trap) => _activation[(int)trap].AddSeconds(1) > WorldState.CurrentTime;
+    private bool Active(Trap trap) => _activation[(int)trap].AddSeconds(trap == Trap.Spikes ? SpikesUp : 1) > WorldState.CurrentTime;
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
@@ -208,13 +216,8 @@ class Traps(BossModule module) : Components.GenericAOEs(module)
             for (var i = -1; i <= 1; ++i)
                 yield return new(_impact, new(0f, 12f * i), default, _activation[(int)Trap.Weights]);
         }
-    }
-
-    // the spikes come up through the whole floor, so there is nowhere to send anyone; no log has them yet
-    public override void AddGlobalHints(GlobalHints hints)
-    {
         if (Active(Trap.Spikes))
-            hints.Add("Floor spikes soon!");
+            yield return new(_button, Buttons.Position(Trap.Spikes), default, _activation[(int)Trap.Spikes], Inverted: true);
     }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
@@ -232,7 +235,7 @@ class Traps(BossModule module) : Components.GenericAOEs(module)
     public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
         if (Buttons.Find(actor) is { } trap && (state & 0xFFFF) == 0x0020)
-            _activation[(int)trap] = WorldState.FutureTime(Delay);
+            _activation[(int)trap] = WorldState.FutureTime(trap == Trap.Spikes ? DelaySpikes : Delay);
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
