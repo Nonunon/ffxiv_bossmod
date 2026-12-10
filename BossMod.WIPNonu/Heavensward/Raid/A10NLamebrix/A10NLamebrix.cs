@@ -172,6 +172,8 @@ class SingleCharge(BossModule module) : Components.GenericAOEs(module)
     }
 }
 
+enum Trap { Arrows, Weights, Spikes }
+
 // The three buttons. Whoever steps on one while it is up sets off its trap, boss and players alike. It comes back up 6s after a press and
 // takes a step again 2s later; all three are off during the Gobpress phase.
 class Buttons(BossModule module) : Components.GenericAOEs(module, default, "Get off the button!")
@@ -351,4 +353,15 @@ public class A10NLamebrix(ModuleInit init) : BossModule(init, default, new Arena
     // pull already), so the room ends just short of that.
     public const float HalfWidth = 7.75f;
     public const float HalfLength = 19.5f;
+
+    private static readonly ArenaBoundsRect _walkable = new(9.5f, HalfLength);
+    private static readonly AOEShapeRect _edge = new(HalfLength, 1, HalfLength);
+
+    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        // whoever ends up on the edge has to find the way back, which doesn't work from outside the bounds
+        hints.PathfindMapBounds = _walkable;
+        hints.AddForbiddenZone(_edge, new(-HalfWidth - 1, 0));
+        hints.AddForbiddenZone(_edge, new(HalfWidth + 1, 0));
+    }
 }
