@@ -65,7 +65,18 @@ public enum TetherID : uint
 }
 
 class IlluminatiHandCannon(BossModule module) : Components.StandardAOEs(module, AID.IlluminatiHandCannon, new AOEShapeRect(51.8f, 3f));
-class SteamRoller(BossModule module) : Components.StandardAOEs(module, AID.SteamRollerCrush, new AOEShapeRect(15.5f, 10f));
+
+// 14.7s cast, and the press has to be killed in the meantime: the zone is drawn all along, but leaving can wait until the end
+class SteamRoller(BossModule module) : Components.StandardAOEs(module, AID.SteamRollerCrush, new AOEShapeRect(15.5f, 10f))
+{
+    private const float LeaveBefore = 3f; // at most 7.5y to walk
+
+    public override void Update()
+    {
+        Risky = Casters.Any(c => Module.CastFinishAt(c.CastInfo) < WorldState.FutureTime(LeaveBefore));
+    }
+}
+
 class GobrushRushgob(BossModule module) : Components.SingleTargetCast(module, AID.GobrushRushgob);
 class CriticalWrath(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.CriticalWrath, AID.CriticalWrath, 4f, 5f);
 class Gobpress(BossModule module) : Components.Adds(module, (uint)OID.Gobpress, 1);
