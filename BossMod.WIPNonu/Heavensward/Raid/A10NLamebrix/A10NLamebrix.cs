@@ -239,25 +239,39 @@ class Traps(BossModule module) : Components.GenericAOEs(module)
     }
 }
 
+// Three rows of saws, one over each button, from both sides at once. They show up 6.1s before the first of three cuts, 3s apart, and each
+// cut throws whoever it hits 10y sideways, onto the electric floor. The gaps between the rows are safe all along.
 class Laceration(BossModule module) : Components.GenericAOEs(module, AID.Laceration)
 {
-    private static readonly AOEShapeRect _shape = new(10.5f, 2f);
-    private readonly List<AOEInstance> _aoes = [];
-    private int _waves;
+    private static readonly AOEShapeRect _shape = new(10f, 2f, 10f);
+    private DateTime _next;
+    private int _cuts;
 
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoes;
-
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
-        if (spell.Action.ID != (uint)AID.Laceration)
+        if (_next == default)
+            yield break;
+        for (var i = -1; i <= 1; ++i)
+            yield return new(_shape, new(0f, 12f * i), 90f.Degrees(), _next);
+    }
+
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        if (actor.OID != (uint)OID.Floor || actor.LayoutID != 0x62FCF3) // middle row, all three move together
             return;
-        if (NumCasts++ % 6 == 0)
+        switch (state)
         {
-            _aoes.Clear();
-            ++_waves;
+            case 0x00040008: // out
+                _next = WorldState.FutureTime(6.1f);
+                _cuts = 0;
+                break;
+            case 0x00040020: // cut
+                _next = ++_cuts < 3 ? WorldState.FutureTime(3f) : default;
+                break;
+            case 0x00010002: // gone
+                _next = default;
+                break;
         }
-        if (_waves % 3 != 0)
-            _aoes.Add(new(_shape, caster.Position, caster.Rotation, WorldState.FutureTime(3f)));
     }
 }
 
