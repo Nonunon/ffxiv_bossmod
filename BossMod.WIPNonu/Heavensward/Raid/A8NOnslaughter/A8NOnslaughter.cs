@@ -34,8 +34,8 @@ public enum AID : uint
     Explosion = 5939, // SteamRegulator->self, no cast, range 4 circle
     RetributionA = 5940, // SteamRegulatorA->self, no cast, range 100 circle
     RetributionB = 5941, // SteamRegulatorB->self, no cast, range 100 circle
-    HundredMegatonzeShock = 5942, // Boss->self, no cast, range 80+R circle (split)
-    Drop = 5686, // Helper->self, 3.0s cast, range 80+R circle (split)
+    HundredMegatonzeShock = 5942, // Boss->self, no cast, range 80+R circle (split, proximity)
+    Drop = 5686, // Helper->self, 3.0s cast, range 80+R circle (split, no damage)
 
     // Blaster
     AutoAttackBlaster = 5943, // Blaster->player, no cast, single-target
@@ -235,7 +235,6 @@ class A8NOnslaughterStates : StateMachineBuilder
             .ActivateOnEnter<Supercharge>()
             .ActivateOnEnter<Height>()
             .ActivateOnEnter<Enumeration>()
-            .ActivateOnEnter<Drop>()
             .ActivateOnEnter<HundredMegatonzeShock>()
             .ActivateOnEnter<MegaBeam>(), "Brute Justice")
             .Raw.Update = () => module.Enemies(OID.BruteJustice).All(a => a.IsDeadOrDestroyed);

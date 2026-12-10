@@ -127,15 +127,38 @@ class JKick(BossModule module) : Components.RaidwideInstant(module, AID.JKick, 5
     }
 }
 
-// split: Onslaughter drops in (Drop, raidwide) and follows with 100-megatonze Shock 1.2s later, then one Mega Beam
-class Drop(BossModule module) : Components.RaidwideCast(module, AID.Drop, "Raidwide x2");
-class HundredMegatonzeShock(BossModule module) : Components.RaidwideInstant(module, AID.HundredMegatonzeShock, 1.2f)
+// split: Onslaughter lands in the middle (Drop does no damage itself) and 100-megatonze Shock follows 1.1s later, then one Mega Beam.
+// The Shock is proximity damage: 5658 at 9.3y and 1672 at 17.0y counting shields, flat (~900-1300, tanks ~500-650) from 19.3y out.
+class HundredMegatonzeShock(BossModule module) : Components.GenericAOEs(module, AID.HundredMegatonzeShock)
 {
+    private AOEInstance? _aoe;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Utils.ZeroOrOne(_aoe);
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID == (uint)AID.Drop)
+            _aoe = new(new AOEShapeCircle(18f), caster.Position, default, Module.CastFinishAt(spell, 1.1f));
+    }
+
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         base.OnEventCast(caster, spell);
-        if (spell.Action.ID == (uint)AID.Drop)
-            Activation = WorldState.FutureTime(Delay);
+        if (spell.Action.ID == (uint)AID.HundredMegatonzeShock)
+            _aoe = null;
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_aoe != null)
+            hints.Add("Onslaughter lands in the middle: run to a wall");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (_aoe is { } aoe) // everyone takes at least the flat part
+            hints.AddPredictedDamage(Raid.WithSlot().Mask(), aoe.Activation);
     }
 }
 
