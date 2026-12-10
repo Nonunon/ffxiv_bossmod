@@ -293,19 +293,22 @@ public class A7NQuickthinx(ModuleInit init) : BossModule(init, default, new Aren
 
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        // the Vangob is fought by the caged players; from outside the walls it just pulls the target off the boss
-        var outsider = FindComponent<Cage>() is not Cage cage || !cage.IsCaged(slot);
+        // the walls block attacks both ways: caged players only fight the Vangob, everyone else leaves it alone and breaks the Padlock from outside
+        var caged = FindComponent<Cage>()?.IsCaged(slot) == true;
+        var pyretic = actor.FindStatus((uint)SID.Pyretic) != null; // attacking hurts as much as moving
         var count = hints.PotentialTargets.Count;
         for (var i = 0; i < count; ++i)
         {
             var e = hints.PotentialTargets[i];
-            e.Priority = e.Actor.OID switch
+            e.Priority = (OID)e.Actor.OID switch
             {
-                (uint)OID.TrueHeart => 5,
-                (uint)OID.Padlock => 4,
-                (uint)OID.SturmDoll => 3,
-                (uint)OID.PanzerDoll => 2,
-                (uint)OID.Vangob => outsider ? AIHints.Enemy.PriorityPointless : 1,
+                _ when pyretic => AIHints.Enemy.PriorityForbidden,
+                OID.Vangob => caged ? 1 : AIHints.Enemy.PriorityPointless,
+                OID.TrueHeart or OID.Padlock or OID.SturmDoll or OID.PanzerDoll when caged => AIHints.Enemy.PriorityForbidden,
+                OID.TrueHeart => 5,
+                OID.Padlock => 4,
+                OID.SturmDoll => 3,
+                OID.PanzerDoll => 2,
                 _ => e.Priority
             };
         }
