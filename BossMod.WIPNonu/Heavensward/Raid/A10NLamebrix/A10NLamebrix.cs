@@ -66,14 +66,37 @@ public enum TetherID : uint
 
 class IlluminatiHandCannon(BossModule module) : Components.StandardAOEs(module, AID.IlluminatiHandCannon, new AOEShapeRect(51.8f, 3f));
 
-// 14.7s cast, and the press has to be killed in the meantime: the zone is drawn all along, but leaving can wait until the end
-class SteamRoller(BossModule module) : Components.StandardAOEs(module, AID.SteamRollerCrush, new AOEShapeRect(15.5f, 10f))
+// Gobpress comes in from one end and moves 8y further with every roll. Nobody gets past it, and the floor behind it stays deadly until it dies.
+class BehindGobpress(BossModule module) : Components.GenericAOEs(module, default, "Get in front of Gobpress!")
 {
+    public const float Front = 9f; // closest anyone gets to its middle
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        foreach (var g in Module.Enemies(OID.Gobpress).Where(g => !g.IsDeadOrDestroyed))
+            yield return new(new AOEShapeRect(Front, A10NLamebrix.HalfWidth, 50f), g.Position, g.Rotation);
+    }
+}
+
+// 14.7s cast, and the press has to be killed in the meantime: what it will roll over is only outlined until it's time to leave
+class SteamRoller(BossModule module) : Components.StandardAOEs(module, AID.SteamRollerCrush, new AOEShapeRect(Length, A10NLamebrix.HalfWidth))
+{
+    private const float Length = 15.5f;
     private const float LeaveBefore = 3f; // at most 7.5y to walk
 
-    public override void Update()
+    private bool Imminent(Actor caster) => Module.CastFinishAt(caster.CastInfo) < WorldState.FutureTime(LeaveBefore);
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Casters.Any(Imminent) ? base.ActiveAOEs(slot, actor) : [];
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        Risky = Casters.Any(c => Module.CastFinishAt(c.CastInfo) < WorldState.FutureTime(LeaveBefore));
+        foreach (var c in Casters.Where(c => !Imminent(c)))
+        {
+            // from Gobpress (or the wall, for the first roll) to the far end of the roll
+            var dir = c.CastInfo!.Rotation.ToDirection();
+            var start = Math.Max(BehindGobpress.Front, -A10NLamebrix.HalfLength - dir.Dot(c.CastInfo.LocXZ - Module.Center));
+            Arena.AddRect(c.CastInfo.LocXZ, dir, Length, -start, A10NLamebrix.HalfWidth, ArenaColor.Danger, 2);
+        }
     }
 }
 
@@ -278,6 +301,7 @@ class A10NLamebrixStates : StateMachineBuilder
         TrivialPhase()
             .ActivateOnEnter<BombTossStack>()
             .ActivateOnEnter<IlluminatiHandCannon>()
+            .ActivateOnEnter<BehindGobpress>()
             .ActivateOnEnter<SteamRoller>()
             .ActivateOnEnter<GobrushRushgob>()
             .ActivateOnEnter<CriticalWrath>()
