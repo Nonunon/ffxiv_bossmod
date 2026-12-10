@@ -171,7 +171,7 @@ class A6NVortexerStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 137, NameID = 4706, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 137, NameID = 4706)]
 public class A6NVortexer(ModuleInit init) : BossModule(init, new(0f, -312f), new ArenaBoundsCircle(24f))
 {
     protected override void DrawEnemies(int pcSlot, Actor pc)

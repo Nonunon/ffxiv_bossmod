@@ -187,5 +187,5 @@ class A6NBrawlerStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 137, NameID = 4703, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 137, NameID = 4703)]
 public class A6NBrawler(ModuleInit init) : BossModule(init, new(0f, -184f), new ArenaBoundsCircle(19.5f));
