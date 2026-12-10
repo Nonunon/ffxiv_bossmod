@@ -28,13 +28,13 @@ public enum SID : uint
 }
 
 // Attachment (no cast) is followed ~6.1s later by one of Single Buster (8y wide laser), Double Buster (16y wide) or Rocket Drill
-// (one player, usually the off tank). The first is always Single, the rest are random. The arms tell them apart: ~0.8s after
+// (one player, anyone). The first is always Single, the rest are random. The arms tell them apart: ~0.8s after
 // Attachment the Brawler's mode attribute flags (actor control 31, vbm testing 0115453e8) go F8 = one arm (Single),
 // FC = both arms (Double), F1 = drill (Rocket Drill), back to F0 after the hit; matched on 12 Attachments in three recordings.
 // Single hits only the tank (9-11k), Double is shared (19.8k on a lone tank, 2-4k each split eight ways), Drill hits one player.
 // He stands still during Attachment and turns to whoever he's targeting right before the hit, so the lasers follow his current
 // target, not the one at Attachment (12-09 AST run: Paladin at Attachment, Dark Knight at the hit, and the laser went to the DRK).
-// Rocket Drill ignores the line: it usually goes to the off tank, and with the off tank dead it took a DNC 16y away.
+// Rocket Drill ignores the line and hits anyone: 3 of 8 logged went to the off tank, others to healers and a DNC 16y away.
 // Nothing shows until the arms do; without them after 1.5s (older logs) both tanks stack in the line, which is safe whichever comes.
 class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.SingleBuster, AID.DoubleBuster, AID.RocketDrill])
 {
@@ -96,7 +96,7 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
                     hints.Add("One arm: get out of the laser line!", _single.Check(actor.Position, Module.PrimaryActor.Position, Angle.FromDirection(Dir(tank))));
                 break;
             case Arms.Drill:
-                hints.Add("Drill: hits one player, usually the off tank", false);
+                hints.Add("Drill: hits one random player", false);
                 break;
             default:
                 // Double Buster is shared by whoever is in the 16y line (8 people took ~3.5k each, 3 people took 6-11k and the AST died),
