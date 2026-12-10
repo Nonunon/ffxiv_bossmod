@@ -68,6 +68,25 @@ class MortalRevolution(BossModule module) : Components.RaidwideCast(module, AID.
 class SeedOfTheSky(BossModule module) : Components.StandardAOEs(module, AID.SeedOfTheSky, 5f);
 class MortalRevolutionQuarantine(BossModule module) : Components.StandardAOEs(module, AID.MortalRevolutionQuarantine, 10f);
 class EmergencyQuarantine(BossModule module) : Components.CastHint(module, AID.EmergencyQuarantine, "Two players get quarantined");
+
+// Emergency Quarantine launches two players into a round room ~100y from the arena, and they only come back once its Panzer Doll is dead.
+// The walls are 8y from the centre (players stop at 7.45), so whoever is in there gets that room as their arena.
+class QuarantineRoom(BossModule module) : BossComponent(module)
+{
+    public override void Update()
+    {
+        var inside = Raid.Player() is { } pc && pc.Position.InCircle(A4NManipulator.QuarantineCenter, 10f);
+        Arena.Center = inside ? A4NManipulator.QuarantineCenter : A4NManipulator.NormalCenter;
+        Arena.Bounds = inside ? A4NManipulator.QuarantineBounds : A4NManipulator.NormalBounds;
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (actor.Position.InCircle(A4NManipulator.QuarantineCenter, 10f) && Module.Enemies((uint)OID.PanzerDoll).Any(d => !d.IsDead))
+            hints.Add("Kill the Panzer Doll to get back", false);
+    }
+}
+
 // Carnage: three Steam Bits tether one player, and each tether bursts for 4y on its holder 5.3-5.7s later. A tether belongs to whoever got it
 // first: someone else holds it only while they stand in the line between the bit and that player (within ~1y), and it snaps back once they leave it.
 // AI: free players take the line nearest to them, takers stay in their line, and the first holder stays put once someone has taken one.
@@ -408,6 +427,7 @@ class A4NManipulatorStates : StateMachineBuilder
             .ActivateOnEnter<SeedOfTheSky>()
             .ActivateOnEnter<MortalRevolutionQuarantine>()
             .ActivateOnEnter<EmergencyQuarantine>()
+            .ActivateOnEnter<QuarantineRoom>()
             .ActivateOnEnter<CarnageZero>()
             .ActivateOnEnter<Carnage>()
             .ActivateOnEnter<SteamGasket>()
@@ -417,8 +437,13 @@ class A4NManipulatorStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 115, NameID = 3772, Incomplete = true)]
-public class A4NManipulator(ModuleInit init) : BossModule(init, default, new ArenaBoundsCircle(24f))
+public class A4NManipulator(ModuleInit init) : BossModule(init, NormalCenter, NormalBounds)
 {
+    public static readonly WPos NormalCenter = default;
+    public static readonly ArenaBoundsCircle NormalBounds = new(24f);
+    public static readonly WPos QuarantineCenter = new(102f, 16f);
+    public static readonly ArenaBoundsCircle QuarantineBounds = new(7.5f);
+
     private static readonly uint[] _legs = [(uint)OID.RightForeleg, (uint)OID.LeftForeleg];
 
     protected override bool CheckPull() => base.CheckPull() || _legs.SelectMany(Enemies).Any(a => a.InCombat);
@@ -427,5 +452,7 @@ public class A4NManipulator(ModuleInit init) : BossModule(init, default, new Are
     {
         Arena.Actor(PrimaryActor, ArenaColor.Enemy, true);
         Arena.Actors(_legs.SelectMany(Enemies), ArenaColor.Enemy);
+        Arena.Actors(Enemies((uint)OID.PanzerDoll), ArenaColor.Enemy);
+        Arena.Actors(Enemies((uint)OID.JagdDoll), ArenaColor.Enemy);
     }
 }
