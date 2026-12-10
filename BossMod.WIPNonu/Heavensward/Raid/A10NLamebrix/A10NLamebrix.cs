@@ -4,7 +4,7 @@ public enum OID : uint
 {
     Boss = 0x1802, // R1.750, x1
     Helper = 0x1807, // R0.500, x19 (spawn during fight), mixed types
-    Actor1ea1a1 = 0x1EA1A1, // R0.500-2.000, x12, EventObj type
+    Floor = 0x1EA1A1, // R0.500-2.000, x12, EventObj type: the three buttons, their traps and the saws, told apart by layout id
     Actor1e8536 = 0x1E8536, // R2.000, x1, EventObj type
     Ingress = 0x1EA1AF, // R0.500, x1, EventObj type
     ExhaustVent = 0x1EA1AE, // R2.000, x1, EventObj type
@@ -23,10 +23,10 @@ public enum AID : uint
     GoblinRush = 6679, // Boss->players, no cast, single-target
     GobswayRumblerocks = 6864, // Boss->self, no cast, range 50 circle
     IlluminatiHandCannon = 6866, // Boss->self, 3.0s cast, range 50+R width 6 rect
-    TrapFrostbite = 6833, // Boss->location, 2.8s cast, ???
+    TrapFrostbite = 6833, // Boss->location, 2.8s cast, jumps on the north button
     Jump = 6818, // Boss->location, no cast, ???
     Frostbite = 6855, // BlizzardArrow->self, no cast, range 50+R width 4 rect
-    TrapImpact = 6832, // Boss->location, 2.8s cast, ???
+    TrapImpact = 6832, // Boss->location, 2.8s cast, jumps on the middle button
     Impact = 6854, // Helper->location, no cast, range 4 circle
     CriticalWrathVisual = 6812, // Boss->self, no cast, single-target
     CriticalWrath = 6861, // Helper->players, no cast, range 4 circle
@@ -110,41 +110,130 @@ class SingleCharge(BossModule module) : Components.GenericAOEs(module)
     }
 }
 
-class Traps(BossModule module) : Components.GenericAOEs(module)
+// East and west edges: stun, paralysis and electrocution from 8y off the middle on (nine stuns in six logs, all at 8.0-8.3), always on.
+// The floor goes on to 9.5y, so it is possible to walk in, and the saws knock people 10y sideways right into it.
+class ElectricFloor(BossModule module) : Components.GenericAOEs(module, default, "Get off the electric floor!")
 {
-    private static readonly AOEShapeRect _arrow = new(53.8f, 2f);
-    private static readonly AOEShapeCircle _impact = new(4f);
-    private readonly List<AOEInstance> _arrows = [];
-    private readonly List<AOEInstance> _impacts = [];
-    private readonly List<AOEInstance> _aoes = [];
+    private static readonly AOEShapeRect _shape = new(20, 1, 20);
+    private static readonly AOEShapeRect _shapeAI = new(20, 1.25f, 20); // a bit of room, the edge itself already stuns
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
-        _aoes.Clear();
-        _aoes.AddRange(_arrows);
-        _aoes.AddRange(_impacts);
-        return _aoes;
+        yield return new(_shape, new(-9, 0));
+        yield return new(_shape, new(9, 0));
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        hints.AddForbiddenZone(_shapeAI, new(-9, 0));
+        hints.AddForbiddenZone(_shapeAI, new(9, 0));
+    }
+}
+
+enum Trap { Arrows, Weights, Spikes }
+
+// The three buttons. Whoever steps on one while it is up sets off its trap, boss and players alike. It comes back up 6s after a press and
+// takes a step again 2s later; all three are off during the Gobpress phase.
+class Buttons(BossModule module) : Components.GenericAOEs(module, default, "Get off the button!")
+{
+    private const float Rearm = 2f;
+    private static readonly AOEShapeCircle _shape = new(1); // event ranges in the layout
+    private static readonly AOEShapeCircle _shapeAI = new(1.5f);
+    private readonly DateTime[] _live = new DateTime[3]; // default = down or off
+
+    public static WPos Position(Trap trap) => new(0, trap switch
+    {
+        Trap.Arrows => -12,
+        Trap.Weights => 0,
+        _ => 12
+    });
+
+    public static Trap? Find(Actor actor) => actor.OID != (uint)OID.Floor ? null : actor.LayoutID switch
+    {
+        0x62FCED => Trap.Arrows,
+        0x62FCEC => Trap.Weights,
+        0x62FCEB => Trap.Spikes,
+        _ => null
+    };
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        for (var i = 0; i < _live.Length; ++i)
+            if (_live[i] != default)
+                yield return new(_shape, Position((Trap)i), default, _live[i]);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var b in ActiveAOEs(slot, actor))
+            hints.AddForbiddenZone(_shapeAI, b.Origin, default, b.Activation);
+    }
+
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        if (Find(actor) is { } trap)
+            _live[(int)trap] = (state & 0xFFFF) == 0x0008 ? WorldState.FutureTime(Rearm) : default; // 0x0020 = pressed, 0x0002 = off
+    }
+}
+
+// Every trap goes off 4.1s after its button is pressed. The boss announces his own jumps with a cast, players don't.
+class Traps(BossModule module) : Components.GenericAOEs(module)
+{
+    private const float Delay = 4.1f;
+    private static readonly AOEShapeRect _arrow = new(53.8f, 2f);
+    private static readonly AOEShapeCircle _impact = new(4f);
+    private readonly DateTime[] _activation = new DateTime[3];
+
+    private bool Active(Trap trap) => _activation[(int)trap].AddSeconds(1) > WorldState.CurrentTime;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (Active(Trap.Arrows))
+        {
+            yield return new(_arrow, new(6f, 25f), 180f.Degrees(), _activation[(int)Trap.Arrows]);
+            yield return new(_arrow, new(-6f, -25f), default, _activation[(int)Trap.Arrows]);
+        }
+        if (Active(Trap.Weights))
+        {
+            for (var i = -1; i <= 1; ++i)
+                yield return new(_impact, new(0f, 12f * i), default, _activation[(int)Trap.Weights]);
+        }
+    }
+
+    // the spikes come up through the whole floor, so there is nowhere to send anyone; no log has them yet
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (Active(Trap.Spikes))
+            hints.Add("Floor spikes soon!");
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        Trap? trap = (AID)spell.Action.ID switch
+        {
+            AID.TrapFrostbite => Trap.Arrows,
+            AID.TrapImpact => Trap.Weights,
+            _ => null
+        };
+        if (trap is { } t)
+            _activation[(int)t] = Module.CastFinishAt(spell, 1f + Delay); // he lands on it 1s after the cast
+    }
+
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        if (Buttons.Find(actor) is { } trap && (state & 0xFFFF) == 0x0020)
+            _activation[(int)trap] = WorldState.FutureTime(Delay);
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        switch (spell.Action.ID)
+        switch ((AID)spell.Action.ID)
         {
-            case (uint)AID.TrapFrostbite:
-                _arrows.Clear();
-                _arrows.Add(new(_arrow, new(6f, 25f), 180f.Degrees(), WorldState.FutureTime(5f)));
-                _arrows.Add(new(_arrow, new(-6f, -25f), default, WorldState.FutureTime(5f)));
+            case AID.Frostbite:
+                _activation[(int)Trap.Arrows] = default;
                 break;
-            case (uint)AID.TrapImpact:
-                _impacts.Clear();
-                for (var i = -1; i <= 1; ++i)
-                    _impacts.Add(new(_impact, new(0f, 12f * i), default, WorldState.FutureTime(5f)));
-                break;
-            case (uint)AID.Frostbite:
-                _arrows.Clear();
-                break;
-            case (uint)AID.Impact:
-                _impacts.Clear();
+            case AID.Impact:
+                _activation[(int)Trap.Weights] = default;
                 break;
         }
     }
@@ -186,6 +275,8 @@ class A10NLamebrixStates : StateMachineBuilder
             .ActivateOnEnter<CriticalWrath>()
             .ActivateOnEnter<Gobpress>()
             .ActivateOnEnter<SingleCharge>()
+            .ActivateOnEnter<ElectricFloor>()
+            .ActivateOnEnter<Buttons>()
             .ActivateOnEnter<Traps>()
             .ActivateOnEnter<Laceration>();
     }
