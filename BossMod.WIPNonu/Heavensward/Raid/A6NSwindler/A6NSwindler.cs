@@ -105,6 +105,7 @@ class Height(BossModule module) : Components.CastCounter(module, AID.Height)
         return _raised >= 0 && (r + c) % 2 == _raised;
     }
 
+    // the radar shows whole tiles; only the AI and this text keep the margin
     private static bool InsidePadded(WPos p)
     {
         var off = p - new WPos(0f, -248f);
@@ -129,8 +130,14 @@ class Height(BossModule module) : Components.CastCounter(module, AID.Height)
     {
         if (NeedHigh(actor) is not bool high)
             return;
-        var ok = _raised >= 0 && IsHigh(actor.Position) == high && InsidePadded(actor.Position);
-        hints.Add(high ? ok ? "Stay on high ground" : "Go to high ground!" : ok ? "Stay on low ground" : "Go to low ground!", !ok);
+        var right = _raised >= 0 && IsHigh(actor.Position) == high;
+        var ground = high ? "high" : "low";
+        if (!right)
+            hints.Add($"Go to {ground} ground!");
+        else if (!InsidePadded(actor.Position))
+            hints.Add("Too close to the tile's edge!");
+        else
+            hints.Add($"Stay on {ground} ground", false);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
@@ -152,8 +159,7 @@ class Height(BossModule module) : Components.CastCounter(module, AID.Height)
             for (var c = 0; c < 4; ++c)
             {
                 var good = ((r + c) % 2 == _raised) == high;
-                var half = good ? Tile / 2 - Pad : Tile / 2;
-                Arena.ZoneRect(TileCenter(r, c), new WDir(0, 1), half, half, half, good ? ArenaColor.SafeFromAOE : ArenaColor.AOE);
+                Arena.ZoneRect(TileCenter(r, c), new WDir(0, 1), Tile / 2, Tile / 2, Tile / 2, good ? ArenaColor.SafeFromAOE : ArenaColor.AOE);
             }
     }
 }
