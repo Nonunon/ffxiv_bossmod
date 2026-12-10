@@ -87,9 +87,15 @@ class SingleCharge(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly AOEShapeCircle _out = new(8f);
     private static readonly AOEShapeDonut _in = new(5f, 50f);
-    private AOEInstance[] _aoe = [];
+    private AOEShape? _shape;
+    private DateTime _activation;
 
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoe;
+    // he calls it while he's still walking, so it has to follow him (he was 2.8y further on when it hit once)
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (_shape != null)
+            yield return new(_shape, Module.PrimaryActor.Position, default, _activation);
+    }
 
     public override void OnActorNpcYell(Actor actor, ushort id)
     {
@@ -100,17 +106,18 @@ class SingleCharge(BossModule module) : Components.GenericAOEs(module)
             _ => null
         };
         if (shape != null)
-            _aoe = [new(shape, actor.Position, default, WorldState.FutureTime(5.2f))];
+        {
+            _shape = shape;
+            _activation = WorldState.FutureTime(5.2f);
+        }
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        if (spell.Action.ID is (uint)AID.GobswipeConklops or (uint)AID.GobspinWhooshdrops)
-            _aoe = [];
+        if ((AID)spell.Action.ID is AID.GobswipeConklops or AID.GobspinWhooshdrops)
+            _shape = null;
     }
 }
-
-enum Trap { Arrows, Weights, Spikes }
 
 // The three buttons. Whoever steps on one while it is up sets off its trap, boss and players alike. It comes back up 6s after a press and
 // takes a step again 2s later; all three are off during the Gobpress phase.
