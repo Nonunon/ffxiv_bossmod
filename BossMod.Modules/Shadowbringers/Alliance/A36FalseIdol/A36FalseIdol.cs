@@ -106,7 +106,7 @@ class RecreateStructure(BossModule module) : Components.GenericAOEs(module, AID.
     }
 }
 
-class Energy(BossModule module) : Components.Voidzone(module, 2, uint.MaxValue, null, 8)
+class Energy(BossModule module) : Components.Voidzone(module, 2, uint.MaxValue, null, moveHintLength: 8)
 {
     public override void OnActorPlayActionTimelineEvent(Actor actor, ushort id)
     {
