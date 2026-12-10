@@ -68,87 +68,117 @@ class MortalRevolution(BossModule module) : Components.RaidwideCast(module, AID.
 class SeedOfTheSky(BossModule module) : Components.StandardAOEs(module, AID.SeedOfTheSky, 5f);
 class MortalRevolutionQuarantine(BossModule module) : Components.StandardAOEs(module, AID.MortalRevolutionQuarantine, 10f);
 class EmergencyQuarantine(BossModule module) : Components.CastHint(module, AID.EmergencyQuarantine, "Two players get quarantined");
-// Carnage: three Steam Bits tether one player, anyone crossing a line takes that tether; each resolves as a 4y blast on its holder.
-// AI: a free player is sent onto each extra line of a multi-tether holder (other free players head for the nearest spare line too),
-// holders keep off other lines.
+// Carnage: three Steam Bits tether one player, and each tether bursts for 4y on its holder 5.3-5.7s later. A tether belongs to whoever got it
+// first: someone else holds it only while they stand in the line between the bit and that player (within ~1y), and it snaps back once they leave it.
+// AI: free players take the line nearest to them, takers stay in their line, and the first holder stays put once someone has taken one.
 class Carnage(BossModule module) : Components.BaitAwayTethers(module, new AOEShapeCircle(4f), (uint)TetherID.Carnage, centerAtTarget: true)
 {
-    private const float KeepOff = 6f; // intercept at least this far from the holder, clear of their blast
+    private const float KeepOff = 5f; // take a line at least this far from the first holder, clear of their blast
+    private const float LineHalfWidth = 0.6f;
+    private readonly Dictionary<ulong, Actor> _first = []; // bit -> the player it tethered first
+    private DateTime _activation;
 
-    private List<(Actor bit, Actor holder, Actor taker)> Assignments()
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
     {
-        List<(Actor, Actor, Actor)> res = [];
-        var baits = ActiveBaits.ToList();
-        var holders = baits.Select(b => b.Target).ToHashSet();
-        var free = Raid.WithoutSlot().Where(p => !holders.Contains(p) && CanGrab(p)).ToList();
-        foreach (var g in baits.GroupBy(b => b.Target).Where(g => g.Count() > 1))
+        if (tether.ID == TID && CurrentBaits.Count == 0)
+            _activation = WorldState.FutureTime(5.3f);
+        base.OnTethered(source, tether);
+        foreach (ref var b in CurrentBaits.AsSpan())
         {
-            foreach (var b in g.OrderBy(b => b.Source.InstanceID).Skip(1))
+            b.Activation = _activation;
+            if (!_first.TryGetValue(b.Source.InstanceID, out var first) || first.IsDeadOrDestroyed) // all three move on if the first holder dies
+                _first[b.Source.InstanceID] = b.Target;
+        }
+    }
+
+    private Actor First(Bait b) => _first.GetValueOrDefault(b.Source.InstanceID, b.Target);
+
+    // lines of players holding more than one; one of them stays with its holder, whichever nobody is close to
+    private List<(Bait line, Actor taker)> Assignments()
+    {
+        List<(Bait, Actor)> res = [];
+        var free = Raid.WithoutSlot().Where(CanGrab).ToList();
+        foreach (var g in ActiveBaits.GroupBy(b => b.Target))
+        {
+            var lines = g.ToList();
+            while (lines.Count > 1 && free.Count > 0)
             {
-                var taker = free.MinBy(p => (p.Position - InterceptPoint(b.Source, b.Target, p.Position)).Length());
-                if (taker == null)
-                    return res;
+                var (line, taker) = lines.SelectMany(l => free.Select(p => (l, p))).MinBy(x => (x.p.Position - InterceptPoint(x.l, x.p.Position)).LengthSq());
+                lines.Remove(line);
                 free.Remove(taker);
-                res.Add((b.Source, b.Target, taker));
+                res.Add((line, taker));
             }
         }
         return res;
     }
 
-    private static WPos InterceptPoint(Actor bit, Actor holder, WPos from)
+    private WPos? Goal(Actor actor)
     {
-        var dir = holder.Position - bit.Position;
+        if (!CanGrab(actor))
+            return null;
+        var mine = Assignments().FirstOrDefault(a => a.taker == actor);
+        if (mine.taker != null)
+            return InterceptPoint(mine.line, actor.Position);
+        // not picked, but still free: help out on the nearest spare line, whoever gets there first takes it
+        var spare = ActiveBaits.GroupBy(b => b.Target).Where(g => g.Count() > 1).SelectMany(g => g).Select(b => InterceptPoint(b, actor.Position)).ToList();
+        return spare.Count > 0 ? spare.MinBy(p => (p - actor.Position).LengthSq()) : null;
+    }
+
+    private WPos InterceptPoint(Bait line, WPos from)
+    {
+        var bit = line.Source.Position;
+        var dir = First(line).Position - bit;
         var len = dir.Length();
         if (len <= KeepOff)
-            return bit.Position;
+            return bit;
         dir /= len;
-        var t = Math.Clamp((from - bit.Position).Dot(dir), 0, len - KeepOff);
-        return bit.Position + dir * t;
+        return bit + dir * Math.Clamp((from - bit).Dot(dir), 0, len - KeepOff);
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         base.AddHints(slot, actor, hints);
-        var mine = ActiveBaitsOn(actor).Count();
-        if (mine > 1)
-            hints.Add($"{mine} tethers on you: let others take the extras");
+        var mine = ActiveBaitsOn(actor).ToList();
+        if (mine.Count > 1)
+            hints.Add($"{mine.Count} tethers on you: hold still, let others step into the lines");
+        else if (mine.Count == 1 && First(mine[0]) is var first && first != actor)
+            hints.Add("Stay in the tether's line or it snaps back!", !actor.Position.InRect(mine[0].Source.Position, first.Position - mine[0].Source.Position, LineHalfWidth));
         else if (Assignments().Any(a => a.taker == actor))
             hints.Add("Take a tether: step into its line");
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        // moving would swing the lines off the players who took them
+        if (ActiveBaits.Any(b => b.Target != actor && First(b) == actor))
+        {
+            hints.AddPredictedDamage(new BitMask().WithBit(slot), _activation, DamageType);
+            return;
+        }
+
         base.AddAIHints(slot, actor, assignment, hints);
         if (ActiveBaitsOn(actor).Any())
         {
+            foreach (var b in ActiveBaitsOn(actor).Where(b => First(b) != actor))
+                hints.AddForbiddenZone(ShapeDistance.InvertedRect(b.Source.Position, First(b).Position, LineHalfWidth), WorldState.CurrentTime);
             // a holder crossing another line would take a second tether
             foreach (var b in ActiveBaitsNotOn(actor))
                 hints.AddForbiddenZone(ShapeDistance.Rect(b.Source.Position, b.Target.Position, 1f));
-            return;
         }
-        var assigned = Assignments();
-        var mine = assigned.FirstOrDefault(a => a.taker == actor);
-        if (mine.bit != null)
+        else if (Goal(actor) is { } goal)
         {
-            hints.GoalZones.Add(AIHints.GoalSingleTarget(InterceptPoint(mine.bit, mine.holder, actor.Position), 1f, 10f));
-        }
-        else if (CanGrab(actor) && assigned.Count > 0)
-        {
-            // not picked, but still free: help out on the nearest spare line, whoever gets there first takes it
-            var p = assigned.Select(a => InterceptPoint(a.bit, a.holder, actor.Position)).MinBy(p => (p - actor.Position).LengthSq());
-            hints.GoalZones.Add(AIHints.GoalSingleTarget(p, 1f, 5f));
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(goal, 1f, 10f));
         }
     }
 
-    private bool CanGrab(Actor p) => p != WorldState.Actors.Find(Module.PrimaryActor.TargetID) && p.FindStatus((uint)SID.Quarantine) == null
+    private bool CanGrab(Actor p) => p.InstanceID != Module.PrimaryActor.TargetID && !ActiveBaitsOn(p).Any() && p.FindStatus((uint)SID.Quarantine) == null
         && p.FindStatus((uint)SID.DecreeNisiA) == null && p.FindStatus((uint)SID.DecreeNisiB) == null;
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
         base.DrawArenaForeground(pcSlot, pc);
-        foreach (var (bit, holder, taker) in Assignments())
-            if (taker == pc)
-                Arena.AddCircle(InterceptPoint(bit, holder, pc.Position), 1f, ArenaColor.Safe, 2);
+        if (Assignments().Any(a => a.taker == pc) && Goal(pc) is { } goal)
+            Arena.AddCircle(goal, 1f, ArenaColor.Safe, 2);
     }
 }
 
