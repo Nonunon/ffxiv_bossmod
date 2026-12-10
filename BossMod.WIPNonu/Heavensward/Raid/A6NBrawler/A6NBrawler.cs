@@ -32,8 +32,10 @@ public enum SID : uint
 // Attachment the Brawler's mode attribute flags (actor control 31, vbm testing 0115453e8) go F8 = one arm (Single),
 // FC = both arms (Double), F1 = drill (Rocket Drill), back to F0 after the hit; matched on 12 Attachments in three recordings.
 // Single hits only the tank (9-11k), Double is shared (19.8k on a lone tank, 2-4k each split eight ways), Drill hits one player.
-// Until the arms show (or on a core without model control), the party stacks in the line right behind the tank, which is
-// safe whichever comes.
+// He stands still during Attachment and turns to whoever he's targeting right before the hit, so the lasers follow his current
+// target, not the one at Attachment (12-09 AST run: Paladin at Attachment, Dark Knight at the hit, and the laser went to the DRK).
+// Rocket Drill ignores the line: it usually goes to the off tank, and with the off tank dead it took a DNC 16y away.
+// Nothing shows until the arms do; without them after 1.5s (older logs) both tanks stack in the line, which is safe whichever comes.
 class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.SingleBuster, AID.DoubleBuster, AID.RocketDrill])
 {
     private enum Arms { Unknown, Single, Double, Drill }
@@ -41,15 +43,18 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
     private static readonly AOEShapeRect _single = new(72.3f, 4f);
     private static readonly AOEShapeRect _double = new(72.3f, 8f);
     private const float StackHalfWidth = 2.5f;
-    private Actor? _tank;
+    private bool _active;
     private DateTime _activation;
     private Arms _arms;
+
+    // who the laser would hit, null while there's nothing to show
+    private Actor? Target => _active && (_arms != Arms.Unknown || _activation < WorldState.FutureTime(4.6f)) ? WorldState.Actors.Find(Module.PrimaryActor.TargetID) : null;
 
     private WDir Dir(Actor tank) => (tank.Position - Module.PrimaryActor.Position).Normalized();
 
     public override void OnActorModeAttributeFlags(Actor actor, uint flags)
     {
-        if (actor != Module.PrimaryActor || _tank == null)
+        if (actor != Module.PrimaryActor || !_active)
             return;
         _arms = flags switch
         {
@@ -67,20 +72,20 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
             return;
         if (spell.Action.ID == (uint)AID.Attachment)
         {
-            _tank = WorldState.Actors.Find(caster.TargetID);
+            _active = true;
             _activation = WorldState.FutureTime(6.1f);
             _arms = Arms.Unknown;
         }
         else if (spell.Action.ID is (uint)AID.SingleBuster or (uint)AID.DoubleBuster or (uint)AID.RocketDrill)
         {
-            _tank = null;
+            _active = false;
             _arms = Arms.Unknown;
         }
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (_tank is not { } tank)
+        if (Target is not { } tank)
             return;
         switch (_arms)
         {
@@ -91,7 +96,7 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
                     hints.Add("One arm: get out of the laser line!", _single.Check(actor.Position, Module.PrimaryActor.Position, Angle.FromDirection(Dir(tank))));
                 break;
             case Arms.Drill:
-                hints.Add("Drill: Rocket Drill on the off tank", false);
+                hints.Add("Drill: hits one player, usually the off tank", false);
                 break;
             default:
                 // Double Buster is shared by whoever is in the 16y line (8 people took ~3.5k each, 3 people took 6-11k and the AST died),
@@ -109,7 +114,7 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (_tank is not { } tank)
+        if (Target is not { } tank)
             return;
         switch (_arms)
         {
@@ -122,7 +127,7 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
             case Arms.Drill:
                 break;
             default:
-                if (actor.Role == Role.Tank)
+                if (actor == tank || actor.Role == Role.Tank)
                 {
                     hints.AddPredictedDamage(new BitMask().WithBit(slot), _activation, AIHints.PredictedDamageType.Tankbuster);
                     if (actor != tank)
@@ -138,7 +143,7 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
 
     public override void DrawArenaBackground(int pcSlot, Actor pc)
     {
-        if (_tank is not { } tank)
+        if (Target is not { } tank)
             return;
         if (_arms == Arms.Single)
         {
@@ -156,7 +161,7 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        if (_tank is not { } tank)
+        if (Target is not { } tank)
             return;
         var dir = Angle.FromDirection(Dir(tank));
         switch (_arms)
