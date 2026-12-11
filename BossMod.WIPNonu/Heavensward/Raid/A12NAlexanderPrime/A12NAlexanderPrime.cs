@@ -39,7 +39,7 @@ public enum AID : uint
     Chronofoil = 6650, // Boss->self, 3.0s cast, single-target
     TemporalStasis = 6896, // Boss->self, 5.0s cast, single-target
     PlaintOfSolidarity = 6898, // Helper->players, no cast, range 4 circle
-    PlaintOfSeverity = 6897, // Helper->player, no cast, single-target
+    PlaintOfSeverity = 6897, // Helper->player, no cast, single-target, deadly with the vulnerability from the stack
     Timegate = 6659, // Boss->self, 4.0s cast, single-target
     AutoAttackLanner = 6499, // ArrhidaeussLanner2->player, no cast, single-target
     GravitationalAnomalyVisual = 6890, // Boss->self, 3.0s cast, single-target
@@ -101,29 +101,45 @@ class MegaHoly(BossModule module) : Components.RaidwideCast(module, AID.MegaHoly
 class BlazingScourge(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.BlazingScourge, AID.BlazingScourge, 4f, 5.1f);
 class GravitationalAnomaly(BossModule module) : Components.StandardAOEs(module, AID.GravitationalAnomaly, 8f);
 class AlmostHoly(BossModule module) : Components.CastHint(module, AID.AlmostHoly, "Raidwide unless the wings are killed");
-class PlaintOfSolidarity(BossModule module) : Components.StackWithIcon(module, (uint)IconID.SharedSentence, AID.PlaintOfSolidarity, 4f, 9.1f, 3);
 class Communion(BossModule module) : Components.BaitAwayTethers(module, new AOEShapeCircle(4f), (uint)TetherID.Communion, centerAtTarget: true);
 
-class AggravatedAssault(BossModule module) : BossComponent(module)
+// One player gets the stack marker, four get the green one, and 6.1s later everyone freezes where they stand. The stack hits 3s into the
+// freeze and leaves magic vulnerability, then each green marker hits its own player, so a marked player caught in the stack dies.
+class TemporalStasis(BossModule module) : Components.UniformStackSpread(module, 4f, 4f, 3)
 {
-    private BitMask _targets;
+    private const float Freeze = 6.1f;
 
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
     {
-        if (iconID == (uint)IconID.AggravatedAssault)
-            _targets.Set(Raid.FindSlot(actor.InstanceID));
+        switch ((IconID)iconID)
+        {
+            case IconID.SharedSentence:
+                AddStack(actor, WorldState.FutureTime(Freeze));
+                break;
+            case IconID.AggravatedAssault:
+                AddSpread(actor, WorldState.FutureTime(Freeze));
+                break;
+            default:
+                return;
+        }
+
+        // markers come in any order
+        var marked = Raid.WithSlot().WhereActor(IsSpreadTarget).Mask();
+        foreach (ref var s in Stacks.AsSpan())
+            s.ForbiddenPlayers = marked;
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        if (spell.Action.ID is (uint)AID.PlaintOfSeverity or (uint)AID.PlaintOfSolidarity)
-            _targets = default;
-    }
-
-    public override void AddHints(int slot, Actor actor, TextHints hints)
-    {
-        if (_targets[slot])
-            hints.Add("Stay away from the stack!", false);
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.PlaintOfSolidarity:
+                Stacks.Clear();
+                break;
+            case AID.PlaintOfSeverity:
+                Spreads.RemoveAll(s => s.Target.InstanceID == spell.MainTargetID);
+                break;
+        }
     }
 }
 
@@ -141,9 +157,8 @@ class A12NAlexanderPrimeStates : StateMachineBuilder
             .ActivateOnEnter<BlazingScourge>()
             .ActivateOnEnter<GravitationalAnomaly>()
             .ActivateOnEnter<AlmostHoly>()
-            .ActivateOnEnter<PlaintOfSolidarity>()
-            .ActivateOnEnter<Communion>()
-            .ActivateOnEnter<AggravatedAssault>();
+            .ActivateOnEnter<TemporalStasis>()
+            .ActivateOnEnter<Communion>();
     }
 }
 
