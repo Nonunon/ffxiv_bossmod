@@ -86,6 +86,13 @@ class Prey(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.P
         if (spell.Action.ID == (uint)AID.GobbieGrab)
             Spreads.Clear();
     }
+
+    // the grab can't be dodged, so the target keeps fighting where they are; everyone else still stays away from them
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (!IsSpreadTarget(actor))
+            base.AddAIHints(slot, actor, assignment, hints);
+    }
 }
 
 // Spikes cover the whole floor outside the 15y centre circle and the four corner cages, up except while Shanoa is out.
