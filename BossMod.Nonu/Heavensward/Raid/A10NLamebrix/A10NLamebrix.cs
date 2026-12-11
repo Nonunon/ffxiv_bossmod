@@ -355,7 +355,7 @@ class A10NLamebrixStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 187, NameID = 5180, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 187, NameID = 5180)]
 public class A10NLamebrix(ModuleInit init) : BossModule(init, default, new ArenaBoundsRect(HalfWidth, HalfLength))
 {
     // The floor is walkable to 9.5y east and west, but from 8y on it's electric (stun, paralysis and electrocution, no cast, on before the
