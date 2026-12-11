@@ -135,10 +135,11 @@ class Communion : Components.BaitAwayTethers
 class CommunionVoidzone(BossModule module) : Components.Voidzone(module, 4f, OID.CommunionVoidzone);
 
 // Alexander fires 29.8s after the last add dies, 9.7s after he starts to glow, for about three times everyone's HP. A level 3 tank limit
-// break is the only way to live through it. It lasts 8s, every tank in the logs pressed it 7.3-8.3s before the hit.
+// break is the only way to live through it. It takes 1.3s to apply and lasts 8s, so it goes out 5s before the hit.
 class DivineJudgment(BossModule module) : Components.CastCounter(module, AID.DivineJudgment)
 {
     private enum State { Adds, Charging, Now, Covered, Done }
+    private const float PressBefore = 5f;
     private State _state;
     private DateTime _activation;
     private int _gauge;
@@ -166,11 +167,25 @@ class DivineJudgment(BossModule module) : Components.CastCounter(module, AID.Div
     {
         if (_activation != default)
             hints.AddPredictedDamage(Raid.WithSlot().Mask(), _activation);
+
+        if (_state == State.Now && WorldState.Party.LimitBreakLevel >= 3)
+        {
+            ActionID? limitBreak = actor.Class switch
+            {
+                Class.GLA or Class.PLD => ActionID.MakeSpell(PLD.AID.LastBastion),
+                Class.MRD or Class.WAR => ActionID.MakeSpell(WAR.AID.LandWaker),
+                Class.DRK => ActionID.MakeSpell(DRK.AID.DarkForce),
+                Class.GNB => ActionID.MakeSpell(GNB.AID.GunmetalSoul),
+                _ => null
+            };
+            if (limitBreak != null)
+                hints.ActionsToExecute.Push(limitBreak.Value, actor, ActionQueue.Priority.VeryHigh);
+        }
     }
 
     public override void Update()
     {
-        if (_state == State.Charging && _activation < WorldState.FutureTime(8.3f))
+        if (_state == State.Charging && _activation < WorldState.FutureTime(PressBefore))
             _state = State.Now;
 
         // modules don't get to see players' actions, but the gauge empties when it's used
