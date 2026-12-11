@@ -99,7 +99,15 @@ class Sacrament(BossModule module) : Components.GenericAOEs(module, AID.Sacramen
 }
 
 class MegaHoly(BossModule module) : Components.RaidwideCast(module, AID.MegaHoly);
-class BlazingScourge(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.BlazingScourge, AID.BlazingScourge, 4f, 5.1f);
+class BlazingScourge(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.BlazingScourge, AID.BlazingScourge, 4f, 5.1f)
+{
+    // it never goes off on somebody who died in the meantime
+    public override void Update()
+    {
+        Spreads.RemoveAll(s => s.Target.IsDeadOrDestroyed || s.Activation.AddSeconds(2) < WorldState.CurrentTime);
+        base.Update();
+    }
+}
 class IncineratingHeat(BossModule module) : Components.StackWithCastTargets(module, AID.IncineratingHeat, 5f, 4);
 class GravitationalAnomaly(BossModule module) : Components.StandardAOEs(module, AID.GravitationalAnomaly, 8f);
 class AlmostHoly(BossModule module) : Components.CastHint(module, AID.AlmostHoly, "Raidwide unless the wings are killed");
@@ -234,6 +242,14 @@ class DivineJudgment(BossModule module) : Components.CastCounter(module, AID.Div
 class TemporalStasis(BossModule module) : Components.UniformStackSpread(module, 4f, 4f, 3)
 {
     private const float Freeze = 6.1f;
+
+    // the stack hits 3s into the freeze, the green markers go off 4.6-8s into it, and not at all on the dead
+    public override void Update()
+    {
+        Stacks.RemoveAll(s => s.Activation.AddSeconds(5) < WorldState.CurrentTime);
+        Spreads.RemoveAll(s => s.Target.IsDeadOrDestroyed || s.Activation.AddSeconds(10) < WorldState.CurrentTime);
+        base.Update();
+    }
 
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
     {
