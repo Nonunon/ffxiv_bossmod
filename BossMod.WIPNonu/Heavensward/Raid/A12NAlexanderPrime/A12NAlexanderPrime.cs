@@ -5,13 +5,13 @@ public enum OID : uint
     Boss = 0x180E, // R8.000, x1
     Helper = 0x1813, // R0.500, x28, mixed types
     Actor1e8536 = 0x1E8536, // R2.000, x1, EventObj type
-    Actor1ea1ac = 0x1EA1AC, // R0.500, x5, EventObj type
+    TimegatePortal = 0x1EA1AC, // R0.500, x5, EventObj type
     Actor1ea1a1 = 0x1EA1A1, // R2.000, x8, EventObj type
     Exit = 0x1E850B, // R0.500, x1, EventObj type
     ArrhidaeussLanner1 = 0x180F, // R1.275, x0 (spawn during fight)
     TheGeneralsMight = 0x1810, // R2.040, x0 (spawn during fight)
     TheGeneralsWing = 0x1811, // R1.700, x0 (spawn during fight)
-    ArrhidaeussLanner2 = 0x1812, // R1.275, x0 (spawn during fight)
+    ArrhidaeussLanner2 = 0x1812, // R1.275, x0 (spawn during fight), one on each Timegate platform
     Actor1ea1ee = 0x1EA1EE, // R0.500, x0 (spawn during fight), EventObj type
     Actor17c2 = 0x17C2, // R0.750, x0 (spawn during fight)
     Alexander = 0x17C1, // R8.000, x0 (spawn during fight)
@@ -143,6 +143,106 @@ class TemporalStasis(BossModule module) : Components.UniformStackSpread(module, 
     }
 }
 
+// Timegate: four portals open on the diagonals and each takes one player to a small platform with a Lanner on it. Once that Lanner is dead,
+// two gates open on the platform and lead to the two next to it. All four have to die in time, everyone comes back 12s after the last.
+class Timegate(BossModule module) : BossComponent(module)
+{
+    private const float PortalRadius = 1.5f;
+    private const float GateRadius = 1f;
+    private const float GateOffset = 9f; // from the middle of the platform
+    private static readonly ArenaBoundsCircle _platformBounds = new(8.75f);
+    private static readonly WPos[] _platforms = [new(39, 13), new(39, 91), new(-39, 13), new(-39, 91)];
+    private static readonly WPos _middle = new(0, 52); // of the four platforms
+    private readonly List<WPos> _portals = [];
+    private WPos? _platform; // the one the player is on
+
+    private static WPos? PlatformAt(WPos position) => _platforms.FirstOrNull(p => position.InCircle(p, 12));
+    private bool HasLanner(WPos platform) => Module.Enemies(OID.ArrhidaeussLanner2).Any(l => !l.IsDeadOrDestroyed && l.Position.InCircle(platform, 12));
+
+    // where to go from a cleared platform: next to it if there's something left to kill, otherwise the long way round
+    private WPos? NextGate(Actor actor)
+    {
+        if (PlatformAt(actor.Position) is not { } platform || HasLanner(platform) || !_platforms.Any(HasLanner))
+            return null;
+
+        var off = platform - _middle;
+        WPos acrossX = new(-platform.X, platform.Z), acrossZ = new(platform.X, 2 * _middle.Z - platform.Z);
+        WPos gateX = new(platform.X - GateOffset * MathF.Sign(off.X), platform.Z), gateZ = new(platform.X, platform.Z - GateOffset * MathF.Sign(off.Z));
+        bool liveX = HasLanner(acrossX), liveZ = HasLanner(acrossZ);
+        return liveX == liveZ ? (actor.DistanceToPoint(gateX) < actor.DistanceToPoint(gateZ) ? gateX : gateZ) : liveX ? gateX : gateZ;
+    }
+
+    public override void Update()
+    {
+        if (Raid.Player() is not { } player)
+            return;
+
+        var platform = PlatformAt(player.Position);
+        if (platform != null && platform != _platform)
+        {
+            _platform = platform;
+            Arena.Center = platform.Value;
+            Arena.Bounds = _platformBounds;
+        }
+        else if (_platform != null && player.Position.InCircle(default, A12NAlexanderPrime.ArenaRadius + 2))
+        {
+            _platform = null;
+            Arena.Center = default;
+            Arena.Bounds = A12NAlexanderPrime.ArenaBounds;
+        }
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (NextGate(actor) != null)
+            hints.Add("Take the gate and help the others!");
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_portals.Count > 0)
+            hints.Add("One player into each portal!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (NextGate(actor) is { } gate)
+        {
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(gate, GateRadius * 0.75f, 10));
+        }
+        else if (_portals.Count > 0 && actor.Class.IsDD() && PlatformAt(actor.Position) == null)
+        {
+            // any four players will do, leave the ones somebody is already waiting on
+            var free = _portals.Where(p => !Raid.WithoutSlot().Exclude(actor).InRadius(p, 3).Any()).ToList();
+            if (free.Count > 0)
+                hints.GoalZones.Add(AIHints.GoalSingleTarget(free.MinBy(actor.DistanceToPoint), PortalRadius * 0.5f, 10));
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (NextGate(pc) is { } gate)
+            Arena.AddCircle(gate, GateRadius, ArenaColor.Safe, 2);
+        foreach (var p in _portals)
+            Arena.AddCircle(p, PortalRadius, ArenaColor.Safe, 2);
+    }
+
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        if ((OID)actor.OID != OID.TimegatePortal)
+            return;
+        switch (state & 0xFFFF)
+        {
+            case 0x0008:
+                _portals.Add(actor.Position);
+                break;
+            case 0x0002: // somebody took it
+                _portals.RemoveAll(p => p.AlmostEqual(actor.Position, 1));
+                break;
+        }
+    }
+}
+
 // TODO: CommunionVoidzone (BMR Voidzone) not ported
 
 class A12NAlexanderPrimeStates : StateMachineBuilder
@@ -158,13 +258,17 @@ class A12NAlexanderPrimeStates : StateMachineBuilder
             .ActivateOnEnter<GravitationalAnomaly>()
             .ActivateOnEnter<AlmostHoly>()
             .ActivateOnEnter<TemporalStasis>()
+            .ActivateOnEnter<Timegate>()
             .ActivateOnEnter<Communion>();
     }
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 189, NameID = 5193, Incomplete = true)]
-public class A12NAlexanderPrime(ModuleInit init) : BossModule(init, default, new ArenaBoundsCircle(26f))
+public class A12NAlexanderPrime(ModuleInit init) : BossModule(init, default, ArenaBounds)
 {
+    public const float ArenaRadius = 26f;
+    public static readonly ArenaBoundsCircle ArenaBounds = new(ArenaRadius);
+
     private static readonly uint[] _adds = [(uint)OID.ArrhidaeussLanner1, (uint)OID.ArrhidaeussLanner2, (uint)OID.TheGeneralsMight, (uint)OID.TheGeneralsWing];
 
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
