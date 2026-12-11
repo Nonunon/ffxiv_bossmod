@@ -6,7 +6,7 @@ public enum OID : uint
     Helper = 0x1813, // R0.500, x28, mixed types
     Actor1e8536 = 0x1E8536, // R2.000, x1, EventObj type
     TimegatePortal = 0x1EA1AC, // R0.500, x5, EventObj type
-    Actor1ea1a1 = 0x1EA1A1, // R2.000, x8, EventObj type
+    Floor = 0x1EA1A1, // R2.000, x8, EventObj type, also Alexander in the background
     Exit = 0x1E850B, // R0.500, x1, EventObj type
     ArrhidaeussLanner1 = 0x180F, // R1.275, x0 (spawn during fight)
     TheGeneralsMight = 0x1810, // R2.040, x0 (spawn during fight)
@@ -367,6 +367,7 @@ class A12NAlexanderPrimeStates : StateMachineBuilder
             .ActivateOnEnter<BlazingScourge>()
             .ActivateOnEnter<GravitationalAnomaly>()
             .ActivateOnEnter<AlmostHoly>()
+            .ActivateOnEnter<DivineJudgment>()
             .ActivateOnEnter<TemporalStasis>()
             .ActivateOnEnter<Timegate>()
             .ActivateOnEnter<Communion>()
