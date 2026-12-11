@@ -352,7 +352,6 @@ class Timegate(BossModule module) : BossComponent(module)
             hints.Add("One player into each portal!", false);
     }
 
-
     // any four players will do, so dps go first, and a tank the boss isn't on fills in if there aren't enough of them
     private bool ShouldTakePortal(Actor actor) => _portals.Count > 0 && PlatformAt(actor.Position) == null
         && (actor.Class.IsDD() || actor.Role == Role.Tank && Module.PrimaryActor.TargetID != actor.InstanceID && _portalsActive != default && _portalsActive.AddSeconds(2) < WorldState.CurrentTime);
