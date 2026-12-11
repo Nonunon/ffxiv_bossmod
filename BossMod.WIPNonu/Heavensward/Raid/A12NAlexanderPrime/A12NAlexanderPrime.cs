@@ -304,6 +304,7 @@ class Timegate(BossModule module) : BossComponent(module)
     private static readonly WPos[] _platforms = [new(39, 13), new(39, 91), new(-39, 13), new(-39, 91)];
     private static readonly WPos _middle = new(0, 52); // of the four platforms
     private readonly List<WPos> _portals = [];
+    private DateTime _portalsActive; // when they start taking players
     private WPos? _platform; // the one the player is on
 
     private static WPos? PlatformAt(WPos position) => _platforms.FirstOrNull(p => position.InCircle(p, 12));
@@ -346,13 +347,14 @@ class Timegate(BossModule module) : BossComponent(module)
     {
         if (NextGate(actor) != null)
             hints.Add("Take the gate and help the others!");
+        else if (_portals.Count > 0 && PlatformAt(actor.Position) == null)
+            hints.Add("One player into each portal!", false);
     }
 
-    public override void AddGlobalHints(GlobalHints hints)
-    {
-        if (_portals.Count > 0)
-            hints.Add("One player into each portal!");
-    }
+
+    // any four players will do, so dps go first, and a tank the boss isn't on fills in if there aren't enough of them
+    private bool ShouldTakePortal(Actor actor) => _portals.Count > 0 && PlatformAt(actor.Position) == null
+        && (actor.Class.IsDD() || actor.Role == Role.Tank && Module.PrimaryActor.TargetID != actor.InstanceID && _portalsActive != default && _portalsActive.AddSeconds(2) < WorldState.CurrentTime);
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
@@ -362,9 +364,9 @@ class Timegate(BossModule module) : BossComponent(module)
             hints.PathfindMapBounds = _platformGateBounds;
             hints.GoalZones.Add(AIHints.GoalSingleTarget(gate, GateRadius * 0.8f, 10));
         }
-        else if (_portals.Count > 0 && actor.Class.IsDD() && PlatformAt(actor.Position) == null)
+        else if (ShouldTakePortal(actor))
         {
-            // any four players will do, leave the ones somebody is already waiting on
+            // leave the ones somebody is already waiting on
             var free = _portals.Where(p => !Raid.WithoutSlot().Exclude(actor).InRadius(p, 3).Any()).ToList();
             if (free.Count > 0)
                 hints.GoalZones.Add(AIHints.GoalSingleTarget(free.MinBy(actor.DistanceToPoint), PortalRadius * 0.5f, 10));
@@ -387,8 +389,12 @@ class Timegate(BossModule module) : BossComponent(module)
         {
             case 0x0008:
                 _portals.Add(actor.Position);
+                _portalsActive = default;
                 break;
-            case 0x0002: // somebody took it
+            case 0x0020:
+                _portalsActive = WorldState.CurrentTime;
+                break;
+            case 0x0002: // somebody took it, or 10s went by
                 _portals.RemoveAll(p => p.AlmostEqual(actor.Position, 1));
                 break;
         }
