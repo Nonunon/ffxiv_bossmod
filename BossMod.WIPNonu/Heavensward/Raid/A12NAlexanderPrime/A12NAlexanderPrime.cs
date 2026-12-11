@@ -145,11 +145,12 @@ class Communion : Components.BaitAwayTethers
 class CommunionVoidzone(BossModule module) : Components.Voidzone(module, 4f, OID.CommunionVoidzone);
 
 // Alexander fires 29.8s after the last add dies, 9.7s after he starts to glow, for about three times everyone's HP. A level 3 tank limit
-// break is the only way to live through it. It takes 1.3s to apply and lasts 8s, so it goes out 5s before the hit.
+// break is the only way to live through it. Everyone has it 1.2-2.3s after the press and keeps
+// it until at least 9.2s after, so it goes out 7s before the hit.
 class DivineJudgment(BossModule module) : Components.CastCounter(module, AID.DivineJudgment)
 {
     private enum State { Adds, Charging, Now, Covered, Done }
-    private const float PressBefore = 5f;
+    private const float PressBefore = 7f;
     private State _state;
     private DateTime _activation;
     private int _gauge;
