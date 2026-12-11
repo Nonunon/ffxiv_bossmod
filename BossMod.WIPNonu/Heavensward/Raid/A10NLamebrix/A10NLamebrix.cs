@@ -108,14 +108,23 @@ class CriticalWrath(BossModule module) : Components.SpreadFromIcon(module, (uint
 class Gobpress(BossModule module) : Components.Adds(module, (uint)OID.Gobpress, 1);
 
 // Tether for 6s, then a line through the target and on to the far wall. The target takes a hit of its own that gets weaker with distance
-// (solo: 10164 at 4.3y, 4613 at 10.7y), anyone else in the line takes the full one.
+// (solo: 10164 at 4.3y, 4613 at 10.7y), anyone else in the line takes the full one. It can't be passed on, and it doesn't break with distance.
 class GobslashSlicetops(BossModule module) : Components.BaitAwayTethers(module, new AOEShapeRect(51.8f, 2f), (uint)TetherID.GobslashSlicetops, AID.GobslashSlicetops)
 {
+    private static readonly AOEShapeCircle _tooClose = new(15f);
+
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         base.AddHints(slot, actor, hints);
         if (ActiveBaits.Any(b => b.Target == actor))
             hints.Add("Tether: get away from the boss!", false);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        foreach (var b in ActiveBaitsOn(actor))
+            hints.AddForbiddenZone(_tooClose, b.Source.Position, default, b.Activation);
     }
 
     public override void OnTethered(Actor source, in ActorTetherInfo tether)
