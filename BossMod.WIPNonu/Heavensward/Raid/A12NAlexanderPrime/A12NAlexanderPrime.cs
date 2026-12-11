@@ -143,7 +143,8 @@ class Sacrament(BossModule module) : Components.GenericAOEs(module, AID.Sacramen
     private static readonly AOEShapeCross _shape = new(60.5f, 8f);
     private AOEInstance[] _aoe = [];
 
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoe;
+    // the cross reaches the edge of a Timegate platform, but nothing he does lands there
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Timegate.OnPlatform(actor.Position) ? [] : _aoe;
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
