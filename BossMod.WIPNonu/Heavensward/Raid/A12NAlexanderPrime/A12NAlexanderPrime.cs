@@ -40,6 +40,7 @@ public enum AID : uint
     TemporalStasis = 6896, // Boss->self, 5.0s cast, single-target
     PlaintOfSolidarity = 6898, // Helper->players, no cast, range 4 circle
     PlaintOfSeverity = 6897, // Helper->player, no cast, single-target, deadly with the vulnerability from the stack
+    IncineratingHeat = 6899, // Boss->players, 5.0s cast, range 5 circle, stack, same marker as the Temporal Stasis one
     Timegate = 6659, // Boss->self, 4.0s cast, single-target
     AutoAttackLanner = 6499, // ArrhidaeussLanner2->player, no cast, single-target
     GravitationalAnomalyVisual = 6890, // Boss->self, 3.0s cast, single-target
@@ -99,6 +100,7 @@ class Sacrament(BossModule module) : Components.GenericAOEs(module, AID.Sacramen
 
 class MegaHoly(BossModule module) : Components.RaidwideCast(module, AID.MegaHoly);
 class BlazingScourge(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.BlazingScourge, AID.BlazingScourge, 4f, 5.1f);
+class IncineratingHeat(BossModule module) : Components.StackWithCastTargets(module, AID.IncineratingHeat, 5f, 4);
 class GravitationalAnomaly(BossModule module) : Components.StandardAOEs(module, AID.GravitationalAnomaly, 8f);
 class AlmostHoly(BossModule module) : Components.CastHint(module, AID.AlmostHoly, "Raidwide unless the wings are killed");
 
@@ -253,6 +255,13 @@ class TemporalStasis(BossModule module) : Components.UniformStackSpread(module, 
             s.ForbiddenPlayers = marked;
     }
 
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        // same marker, shows up 0.2s before this cast, which has its own component
+        if ((AID)spell.Action.ID == AID.IncineratingHeat)
+            Stacks.Clear();
+    }
+
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         switch ((AID)spell.Action.ID)
@@ -384,6 +393,7 @@ class A12NAlexanderPrimeStates : StateMachineBuilder
             .ActivateOnEnter<AlmostHoly>()
             .ActivateOnEnter<DivineJudgment>()
             .ActivateOnEnter<TemporalStasis>()
+            .ActivateOnEnter<IncineratingHeat>()
             .ActivateOnEnter<Timegate>()
             .ActivateOnEnter<Communion>()
             .ActivateOnEnter<CommunionVoidzone>();
