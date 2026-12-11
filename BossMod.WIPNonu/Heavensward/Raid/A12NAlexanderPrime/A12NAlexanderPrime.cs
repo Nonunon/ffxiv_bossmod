@@ -150,7 +150,8 @@ class Timegate(BossModule module) : BossComponent(module)
     private const float PortalRadius = 1.5f;
     private const float GateRadius = 1f;
     private const float GateOffset = 9f; // from the middle of the platform
-    private static readonly ArenaBoundsCircle _platformBounds = new(8.75f);
+    private static readonly ArenaBoundsCircle _platformBounds = new(9f);
+    private static readonly ArenaBoundsCircle _platformGateBounds = new(9.5f);
     private static readonly WPos[] _platforms = [new(39, 13), new(39, 91), new(-39, 13), new(-39, 91)];
     private static readonly WPos _middle = new(0, 52); // of the four platforms
     private readonly List<WPos> _portals = [];
@@ -208,7 +209,9 @@ class Timegate(BossModule module) : BossComponent(module)
     {
         if (NextGate(actor) is { } gate)
         {
-            hints.GoalZones.Add(AIHints.GoalSingleTarget(gate, GateRadius * 0.75f, 10));
+            // the gate is right on the rim, which the pathfinder wouldn't consider walkable otherwise
+            hints.PathfindMapBounds = _platformGateBounds;
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(gate, GateRadius * 0.8f, 10));
         }
         else if (_portals.Count > 0 && actor.Class.IsDD() && PlatformAt(actor.Position) == null)
         {
