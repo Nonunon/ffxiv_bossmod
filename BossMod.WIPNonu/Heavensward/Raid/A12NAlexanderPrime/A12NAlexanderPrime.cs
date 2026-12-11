@@ -101,7 +101,116 @@ class MegaHoly(BossModule module) : Components.RaidwideCast(module, AID.MegaHoly
 class BlazingScourge(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.BlazingScourge, AID.BlazingScourge, 4f, 5.1f);
 class GravitationalAnomaly(BossModule module) : Components.StandardAOEs(module, AID.GravitationalAnomaly, 8f);
 class AlmostHoly(BossModule module) : Components.CastHint(module, AID.AlmostHoly, "Raidwide unless the wings are killed");
-class Communion(BossModule module) : Components.BaitAwayTethers(module, new AOEShapeCircle(4f), (uint)TetherID.Communion, centerAtTarget: true);
+
+// Four players at once, four hits 1.6s apart, each leaving a puddle for 7s
+class Communion : Components.BaitAwayTethers
+{
+    public Communion(BossModule module) : base(module, new AOEShapeCircle(4f), (uint)TetherID.Communion, AID.Communion, true)
+    {
+        DrawTethers = false; // they come from a helper far outside the arena
+        DamageType = default;
+    }
+
+    private void SetActivation(ulong target, float delay)
+    {
+        foreach (ref var b in CurrentBaits.AsSpan())
+            if (b.Target.InstanceID == target)
+                b.Activation = WorldState.FutureTime(delay);
+    }
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        base.OnTethered(source, tether);
+        if (tether.ID == TID)
+            SetActivation(tether.Target, 5.1f);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if (spell.Action == WatchedAction)
+            SetActivation(spell.MainTargetID, 1.6f);
+    }
+}
+class CommunionVoidzone(BossModule module) : Components.Voidzone(module, 4f, OID.CommunionVoidzone);
+
+// Alexander fires 29.8s after the last add dies, 9.7s after he starts to glow, for about three times everyone's HP. A level 3 tank limit
+// break is the only way to live through it. It lasts 8s, every tank in the logs pressed it 7.3-8.3s before the hit.
+class DivineJudgment(BossModule module) : Components.CastCounter(module, AID.DivineJudgment)
+{
+    private enum State { Adds, Charging, Now, Covered, Done }
+    private State _state;
+    private DateTime _activation;
+    private int _gauge;
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (_state == State.Now && actor.Role == Role.Tank)
+            hints.Add("Tank limit break NOW!");
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        switch (_state)
+        {
+            case State.Adds when Module.Enemies(OID.ArrhidaeussLanner1).Count > 0:
+                hints.Add("Save the limit break for the tanks!");
+                break;
+            case State.Charging or State.Now:
+                hints.Add($"Divine Judgment in {Math.Max(0, (_activation - WorldState.CurrentTime).TotalSeconds):f0}s, needs a level 3 tank limit break!");
+                break;
+        }
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (_activation != default)
+            hints.AddPredictedDamage(Raid.WithSlot().Mask(), _activation);
+    }
+
+    public override void Update()
+    {
+        if (_state == State.Charging && _activation < WorldState.FutureTime(8.3f))
+            _state = State.Now;
+
+        // modules don't get to see players' actions, but the gauge empties when it's used
+        var gauge = WorldState.Party.LimitBreakCur;
+        if (_state is State.Charging or State.Now && gauge < _gauge)
+            _state = State.Covered;
+        _gauge = gauge;
+    }
+
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        // the same object shows up again for Summon Alexander later
+        if (_state == State.Adds && (OID)actor.OID == OID.Floor && actor.Position.Z < -150 && (state & 0xFFFF) == 0x0008)
+            Start(29.8f);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if (_state == State.Done)
+            return;
+
+        if ((AID)spell.Action.ID == AID.DivineJudgmentVisual)
+        {
+            if (_state != State.Covered)
+                Start(9.7f);
+        }
+        else if (spell.Action == WatchedAction)
+        {
+            _state = State.Done;
+            _activation = default;
+        }
+    }
+
+    private void Start(float delay)
+    {
+        _state = State.Charging;
+        _activation = WorldState.FutureTime(delay);
+    }
+}
 
 // One player gets the stack marker, four get the green one, and 6.1s later everyone freezes where they stand. The stack hits 3s into the
 // freeze and leaves magic vulnerability, then each green marker hits its own player, so a marked player caught in the stack dies.
@@ -246,8 +355,6 @@ class Timegate(BossModule module) : BossComponent(module)
     }
 }
 
-// TODO: CommunionVoidzone (BMR Voidzone) not ported
-
 class A12NAlexanderPrimeStates : StateMachineBuilder
 {
     public A12NAlexanderPrimeStates(BossModule module) : base(module)
@@ -262,7 +369,8 @@ class A12NAlexanderPrimeStates : StateMachineBuilder
             .ActivateOnEnter<AlmostHoly>()
             .ActivateOnEnter<TemporalStasis>()
             .ActivateOnEnter<Timegate>()
-            .ActivateOnEnter<Communion>();
+            .ActivateOnEnter<Communion>()
+            .ActivateOnEnter<CommunionVoidzone>();
     }
 }
 
