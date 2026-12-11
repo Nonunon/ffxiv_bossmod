@@ -73,7 +73,70 @@ public enum TetherID : uint
     Communion = 54, // Helper->player
 }
 
-class DivineSpear(BossModule module) : Components.Cleave(module, AID.DivineSpear, new AOEShapeCone(25f, 45f.Degrees()));
+// No cast and no tell. It's his next move 4.1 or 5.2s after one of his casts ends (unless he starts another cast instead), 10.2s after
+// Summon Alexander, 10.3s after a Mega Holy that followed a spear, and 19.6s after Timegate (5 logs).
+class DivineSpear : Components.Cleave
+{
+    private const float Lead = 2.5f;
+    private DateTime _from, _to;
+    private bool _lastWasSpear;
+
+    public DivineSpear(BossModule module) : base(module, AID.DivineSpear, new AOEShapeCone(25f, 45f.Degrees())) => Expect(6.1f, 6.1f);
+
+    private bool Active(Actor actor) => WorldState.CurrentTime >= _from && WorldState.CurrentTime < _to && Module.PrimaryActor.CastInfo == null && !Timegate.OnPlatform(actor.Position);
+
+    private void Expect(float earliest, float latest)
+    {
+        NextExpected = WorldState.FutureTime(earliest);
+        _from = WorldState.FutureTime(earliest - Lead);
+        _to = WorldState.FutureTime(latest + 0.6f);
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Active(actor))
+            base.AddHints(slot, actor, hints);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Active(actor))
+            base.AddAIHints(slot, actor, assignment, hints);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Active(pc))
+            base.DrawArenaForeground(pcSlot, pc);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if (caster != Module.PrimaryActor || (AID)spell.Action.ID == AID.AutoAttack)
+            return;
+
+        var spear = (AID)spell.Action.ID == AID.DivineSpear;
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.MegaHoly when !_lastWasSpear:
+            case AID.PunishingHeat or AID.SacramentVisual or AID.BlazingScourgeVisual:
+                Expect(4.1f, 5.2f);
+                break;
+            case AID.MegaHoly: // after a spear he usually casts something else first, which resets this
+            case AID.SummonAlexander:
+                Expect(10.2f, 10.3f);
+                break;
+            case AID.Timegate:
+                Expect(19.6f, 19.6f);
+                break;
+            default: // the spear itself, and casts that are always followed by another one
+                _to = default;
+                break;
+        }
+        _lastWasSpear = spear;
+    }
+}
 class PunishingHeat(BossModule module) : Components.BaitAwayCast(module, AID.PunishingHeat, new AOEShapeCircle(5f), true);
 class Sacrament(BossModule module) : Components.GenericAOEs(module, AID.Sacrament)
 {
@@ -309,6 +372,7 @@ class Timegate(BossModule module) : BossComponent(module)
     private WPos? _platform; // the one the player is on
 
     private static WPos? PlatformAt(WPos position) => _platforms.FirstOrNull(p => position.InCircle(p, 12));
+    public static bool OnPlatform(WPos position) => PlatformAt(position) != null;
     private bool HasLanner(WPos platform) => Module.Enemies(OID.ArrhidaeussLanner2).Any(l => !l.IsDeadOrDestroyed && l.Position.InCircle(platform, 12));
 
     // where to go from a cleared platform: next to it if there's something left to kill, otherwise the long way round
