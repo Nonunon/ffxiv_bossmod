@@ -179,6 +179,9 @@ class AlmostHoly(BossModule module) : Components.CastHint(module, AID.AlmostHoly
 // Four players at once, four hits 1.6s apart, each leaving a puddle for 7s
 class Communion : Components.BaitAwayTethers
 {
+    private const int Hits = 4;
+    private readonly Dictionary<ulong, int> _hits = [];
+
     public Communion(BossModule module) : base(module, new AOEShapeCircle(4f), (uint)TetherID.Communion, AID.Communion, true)
     {
         DrawTethers = false; // they come from a helper far outside the arena
@@ -192,18 +195,31 @@ class Communion : Components.BaitAwayTethers
                 b.Activation = WorldState.FutureTime(delay);
     }
 
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (ActiveBaitsOn(actor).Any() && _hits.GetValueOrDefault(actor.InstanceID) is var done && done < Hits)
+            hints.Add($"{done + 1} of {Hits} puddles on you", false);
+        base.AddHints(slot, actor, hints);
+    }
+
     public override void OnTethered(Actor source, in ActorTetherInfo tether)
     {
         base.OnTethered(source, tether);
         if (tether.ID == TID)
+        {
+            _hits[tether.Target] = 0;
             SetActivation(tether.Target, 5.1f);
+        }
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         base.OnEventCast(caster, spell);
         if (spell.Action == WatchedAction)
+        {
+            _hits[spell.MainTargetID] = _hits.GetValueOrDefault(spell.MainTargetID) + 1;
             SetActivation(spell.MainTargetID, 1.6f);
+        }
     }
 }
 class CommunionVoidzone(BossModule module) : Components.Voidzone(module, 4f, OID.CommunionVoidzone);
