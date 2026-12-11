@@ -191,18 +191,56 @@ class WeightOfTheWorld(BossModule module) : Components.GenericAOEs(module)
     }
 }
 
+// Every action costs a flat ~870 hp, and so does every ~0.75s of moving. The Padlock has 27k and can be hit from inside the cage,
+// so attacking it is worth that much until half hp.
 class Pyretic(BossModule module) : Components.StayMove(module)
 {
+    private const float HitCost = 900f;
+    private BitMask _affected;
+
+    public bool IsAffected(int slot) => _affected[slot];
+    public bool CanAttack(int slot) => _affected[slot] && !PlayerStates[slot].Requirement.HasFlag(Requirement.NoActions);
+
+    public override void Update()
+    {
+        var padlock = Module.Enemies(OID.Padlock).FirstOrDefault(p => p.IsTargetable && !p.IsDead);
+        foreach (var (slot, player) in Raid.WithSlot().IncludedInMask(_affected))
+            PlayerStates[slot] = new(Allowed(player, padlock), WorldState.CurrentTime);
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        base.AddHints(slot, actor, hints);
+        if (CanAttack(slot))
+            hints.Add("Break the Padlock, stop at half HP!", false);
+    }
+
+    private static Requirement Allowed(Actor player, Actor? padlock)
+    {
+        var spare = player.HPMP.CurHP - player.HPMP.MaxHP * 0.5f;
+        if (padlock == null || spare < HitCost)
+            return Requirement.Stay;
+        // getting into melee range costs about two hits more
+        var mustWalk = player.Role is Role.Tank or Role.Melee && player.DistanceToHitbox(padlock) > 3f;
+        return mustWalk && spare >= 3 * HitCost ? Requirement.None : Requirement.NoMove;
+    }
+
     public override void OnStatusGain(Actor actor, in ActorStatus status)
     {
-        if (status.ID == (uint)SID.Pyretic)
-            SetState(Raid.FindSlot(actor.InstanceID), new(Requirement.Stay, WorldState.CurrentTime));
+        if (status.ID == (uint)SID.Pyretic && Raid.TryFindSlot(actor.InstanceID, out var slot))
+        {
+            _affected.Set(slot);
+            SetState(slot, new(Requirement.Stay, WorldState.CurrentTime));
+        }
     }
 
     public override void OnStatusLose(Actor actor, in ActorStatus status)
     {
-        if (status.ID == (uint)SID.Pyretic)
-            ClearState(Raid.FindSlot(actor.InstanceID));
+        if (status.ID == (uint)SID.Pyretic && Raid.TryFindSlot(actor.InstanceID, out var slot))
+        {
+            _affected.Clear(slot);
+            ClearState(slot);
+        }
     }
 }
 
@@ -300,16 +338,17 @@ public class A7NQuickthinx(ModuleInit init) : BossModule(init, default, new Aren
 
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        // the walls block attacks both ways: caged players only fight the Vangob, everyone else leaves it alone and breaks the Padlock from outside
+        // caged players only fight what holds them: the Vangob, or the Padlock while they can afford the Pyretic; everyone else leaves the Vangob alone
         var caged = FindComponent<Cage>()?.IsCaged(slot) == true;
-        var pyretic = actor.FindStatus((uint)SID.Pyretic) != null; // attacking hurts as much as moving
+        var pyretic = FindComponent<Pyretic>();
         var count = hints.PotentialTargets.Count;
         for (var i = 0; i < count; ++i)
         {
             var e = hints.PotentialTargets[i];
             e.Priority = (OID)e.Actor.OID switch
             {
-                _ when pyretic => AIHints.Enemy.PriorityForbidden,
+                OID.Padlock when pyretic?.CanAttack(slot) == true => 1,
+                _ when pyretic?.IsAffected(slot) == true => AIHints.Enemy.PriorityForbidden,
                 OID.Vangob => caged ? 1 : AIHints.Enemy.PriorityPointless,
                 OID.TrueHeart or OID.Padlock or OID.SturmDoll or OID.PanzerDoll when caged => AIHints.Enemy.PriorityForbidden,
                 OID.TrueHeart => 5,
