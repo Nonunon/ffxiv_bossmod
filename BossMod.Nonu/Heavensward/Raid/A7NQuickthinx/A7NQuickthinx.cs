@@ -368,7 +368,7 @@ class A7NQuickthinxStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 138, NameID = 3376, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 138, NameID = 3376)]
 public class A7NQuickthinx(ModuleInit init) : BossModule(init, default, new ArenaBoundsSquare(29.5f))
 {
     private static readonly uint[] _adds = [(uint)OID.TrueHeart, (uint)OID.Padlock, (uint)OID.SturmDoll, (uint)OID.PanzerDoll, (uint)OID.Vangob, (uint)OID.Alarum];
