@@ -259,7 +259,7 @@ class A11NCruiseChaserStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 188, NameID = 5186, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 188, NameID = 5186)]
 public class A11NCruiseChaser(ModuleInit init) : BossModule(init, new(0f, 52f), new ArenaBoundsCircle(20.5f))
 {
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
