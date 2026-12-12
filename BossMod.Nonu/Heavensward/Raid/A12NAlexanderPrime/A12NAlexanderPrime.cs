@@ -517,7 +517,7 @@ class A12NAlexanderPrimeStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 189, NameID = 5193, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 189, NameID = 5193)]
 public class A12NAlexanderPrime(ModuleInit init) : BossModule(init, default, ArenaBounds)
 {
     public const float ArenaRadius = 26f;
