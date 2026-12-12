@@ -139,7 +139,7 @@ class EnergyDischarge(BossModule module) : Components.GenericAOEs(module, AID.En
 // Sets seen: Gobtank NE + Panzer Doll NW (lava NE), 3 Vangobs NW (lava SW), Faust, 2 Gobtanks NE (lava SE).
 class Robots(BossModule module) : BossComponent(module)
 {
-    private const float TurnLength = 4; // how long each player in the fetch order gets before the next one goes too
+    private const float TurnLength = 4; // how long each role gets before the next one goes too
     private const float FetchUntil = 20; // later than this there's no time left to revive, kite and kill
     private static readonly uint[] _oids = [(uint)OID.PanzerDollScrap, (uint)OID.GobtankScrap, (uint)OID.VangobScrap];
     private readonly Lava? _lava = module.FindComponent<Lava>();
@@ -176,8 +176,8 @@ class Robots(BossModule module) : BossComponent(module)
     private IEnumerable<Actor> Generators => Module.Enemies(OID.PowerGeneratorObj).Where(g => g.IsTargetable && !g.IsDestroyed);
 
     // Fetching takes you out of range and the robots go for whoever revives them, so it goes to whoever loses the least by it: healers
-    // first, then the tank the boss isn't on, then dps as a last resort (xan, for level 60). Within a role the one nearest a generator.
-    // Each gets a few seconds before the next one in line goes too, since the others may not be running this module.
+    // first, then the tank the boss isn't on, then dps as a last resort (xan, for level 60). Most players don't run this module, so it
+    // goes by role alone: each role gets a few seconds before the next one goes too, and two of the same role just race for it.
     private static int FetchRank(Actor actor, Actor boss) => actor.Role switch
     {
         Role.Healer => 0,
@@ -193,10 +193,7 @@ class Robots(BossModule module) : BossComponent(module)
         if (_strandedSince == default || _lava?.Next is not { } next || next.In < FetchUntil || !CanFetch(actor)
             || Raid.WithoutSlot().Any(p => p.FindStatus(SID.Transporting) != null) || !Generators.Any())
             return false;
-        float Dist(Actor p) => Generators.Min(g => (g.Position - p.Position).LengthSq());
-        var order = Raid.WithoutSlot().Where(CanFetch).OrderBy(p => FetchRank(p, Module.PrimaryActor)).ThenBy(Dist).ToList();
-        var place = order.IndexOf(actor);
-        return place >= 0 && WorldState.CurrentTime >= _strandedSince.AddSeconds(place * TurnLength);
+        return WorldState.CurrentTime >= _strandedSince.AddSeconds(FetchRank(actor, Module.PrimaryActor) * TurnLength);
     }
 
     public override void Update()
