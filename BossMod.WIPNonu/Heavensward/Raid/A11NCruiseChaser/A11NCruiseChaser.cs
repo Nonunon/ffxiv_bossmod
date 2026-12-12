@@ -101,6 +101,41 @@ class HawkBlasterCenter(BossModule module) : Components.GenericAOEs(module, AID.
     }
 }
 class SuperHawkBlaster(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.SuperHawkBlaster, AID.SuperHawkBlaster, 10f, 5.2f);
+
+// later Optical Sights mark one player instead (icon 30): three Super Hawk Blasters 10y on wherever they stand at +5.1, +6.1, +7.1s (6 logs)
+class SuperHawkBlasterChase(BossModule module) : Components.GenericBaitAway(module, AID.SuperHawkBlaster, centerAtTarget: true)
+{
+    private static readonly AOEShapeCircle _shape = new(10f);
+    private int _hits;
+
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (iconID == (uint)IconID.IconM0017trgA0c)
+        {
+            CurrentBaits.Clear();
+            CurrentBaits.Add(new(Module.PrimaryActor, actor, _shape, WorldState.FutureTime(5.1f)));
+            _hits = 0;
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction && CurrentBaits.Count > 0)
+        {
+            ++NumCasts;
+            if (++_hits >= 3)
+                CurrentBaits.Clear();
+        }
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (CurrentBaits.Any(b => b.Target == actor))
+            hints.Add("Chased x3: run away from the party!");
+        else
+            base.AddHints(slot, actor, hints);
+    }
+}
 // proximity damage from the marked player: ~8k at 13y, ~5k at 14.5y, ~2k at 20y, ~1k past 24y (2 logs); it killed a marked DPS
 class GA100(BossModule module) : Components.BaitAwayCast(module, AID.GA100, new AOEShapeCircle(20f), true);
 class AssaultCannon(BossModule module) : Components.StandardAOEs(module, AID.AssaultCannon, new AOEShapeRect(45.6f, 1f));
@@ -139,21 +174,28 @@ class Ducts(BossModule module) : BossComponent(module)
     }
 }
 
-// the shield only takes damage from the front, and it faces the same way as the boss
+// the shield only takes damage straight from the front: hits land up to ~45 degrees off its facing and do 0 past ~50 (5 logs, ~600 hits)
 class PlasmaShield(BossModule module) : BossComponent(module)
 {
+    private static readonly Angle _window = 40f.Degrees();
     private Actor? Shield => Module.Enemies(OID.PlasmaShield).FirstOrDefault(s => s.IsTargetable && !s.IsDead);
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (Shield is Actor s && !actor.Position.InCircleCone(s.Position, 60f, s.Rotation, 90f.Degrees()))
-            hints.Add("Hit the shield from the front!");
+        if (Shield is Actor s && !actor.Position.InCircleCone(s.Position, 60f, s.Rotation, _window))
+            hints.Add("Stand right in front of the shield!");
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (Shield is Actor s)
-            hints.AddForbiddenZone(ShapeDistance.Cone(s.Position, 60f, s.Rotation + 180f.Degrees(), 90f.Degrees()));
+            hints.AddForbiddenZone(ShapeDistance.InvertedCone(s.Position, 60f, s.Rotation, _window));
+    }
+
+    public override void DrawArenaBackground(int pcSlot, Actor pc)
+    {
+        if (Shield is Actor s)
+            Arena.ZoneCone(s.Position, 0f, 60f, s.Rotation, _window, ArenaColor.SafeFromAOE);
     }
 }
 
@@ -174,6 +216,7 @@ class A11NCruiseChaserStates : StateMachineBuilder
             .ActivateOnEnter<HawkBlaster>()
             .ActivateOnEnter<HawkBlasterCenter>()
             .ActivateOnEnter<SuperHawkBlaster>()
+            .ActivateOnEnter<SuperHawkBlasterChase>()
             .ActivateOnEnter<GA100>()
             .ActivateOnEnter<AssaultCannon>()
             .ActivateOnEnter<LaserSword>()
