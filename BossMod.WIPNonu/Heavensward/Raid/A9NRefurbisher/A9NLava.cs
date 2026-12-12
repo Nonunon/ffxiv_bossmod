@@ -139,9 +139,12 @@ class EnergyDischarge(BossModule module) : Components.GenericAOEs(module, AID.En
 // Sets seen: Gobtank NE + Panzer Doll NW (lava NE), 3 Vangobs NW (lava SW), Faust, 2 Gobtanks NE (lava SE).
 class Robots(BossModule module) : BossComponent(module)
 {
+    private const float TurnLength = 4; // how long each player in the fetch order gets before the next one goes too
+    private const float FetchUntil = 20; // later than this there's no time left to revive, kite and kill
     private static readonly uint[] _oids = [(uint)OID.PanzerDollScrap, (uint)OID.GobtankScrap, (uint)OID.VangobScrap];
     private readonly Lava? _lava = module.FindComponent<Lava>();
     private readonly EnergyDischarge? _discharge = module.FindComponent<EnergyDischarge>();
+    private DateTime _strandedSince;
 
     public IEnumerable<Actor> All => _oids.SelectMany(Module.Enemies).Where(r => !r.IsDestroyed);
     private IEnumerable<Actor> Alive => All.Where(r => r.IsTargetable && !r.IsDead && r.HPMP.CurHP > 0);
@@ -170,6 +173,40 @@ class Robots(BossModule module) : BossComponent(module)
 
     private bool IsChased(Actor actor) => Alive.Any(r => r.Tether.Target == actor.InstanceID);
 
+    private IEnumerable<Actor> Generators => Module.Enemies(OID.PowerGeneratorObj).Where(g => g.IsTargetable && !g.IsDestroyed);
+
+    // Fetching takes you out of range and the robots go for whoever revives them, so it goes to whoever loses the least by it: healers
+    // first, then the tank the boss isn't on, then dps as a last resort (xan, for level 60). Within a role the one nearest a generator.
+    // Each gets a few seconds before the next one in line goes too, since the others may not be running this module.
+    private static int FetchRank(Actor actor, Actor boss) => actor.Role switch
+    {
+        Role.Healer => 0,
+        Role.Tank => boss.TargetID == actor.InstanceID ? -1 : 1,
+        _ => 2
+    };
+
+    private bool CanFetch(Actor p) => !p.IsDead && p.FindStatus(SID.Transporting) == null && !IsChased(p)
+        && FetchRank(p, Module.PrimaryActor) >= 0 && !Module.Enemies(OID.FullMetalFaust).Any(f => IsAlive(f) && f.TargetID == p.InstanceID);
+
+    private bool MyTurnToFetch(Actor actor)
+    {
+        if (_strandedSince == default || _lava?.Next is not { } next || next.In < FetchUntil || !CanFetch(actor)
+            || Raid.WithoutSlot().Any(p => p.FindStatus(SID.Transporting) != null) || !Generators.Any())
+            return false;
+        float Dist(Actor p) => Generators.Min(g => (g.Position - p.Position).LengthSq());
+        var order = Raid.WithoutSlot().Where(CanFetch).OrderBy(p => FetchRank(p, Module.PrimaryActor)).ThenBy(Dist).ToList();
+        var place = order.IndexOf(actor);
+        return place >= 0 && WorldState.CurrentTime >= _strandedSince.AddSeconds(place * TurnLength);
+    }
+
+    public override void Update()
+    {
+        if (!Stranded.Any())
+            _strandedSince = default;
+        else if (_strandedSince == default)
+            _strandedSince = WorldState.CurrentTime;
+    }
+
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         if (BurnIn is not { } corner)
@@ -178,6 +215,8 @@ class Robots(BossModule module) : BossComponent(module)
             hints.Add("Put the generator down by the dead robots!", false);
         else if (IsChased(actor))
             hints.Add($"Robots chase you: take them to the {corner} corner!", Alive.Any(r => r.Tether.Target == actor.InstanceID && Lava.At(r.Position) != corner));
+        else if (MyTurnToFetch(actor))
+            hints.Add("Fetch a generator for the dead robots!", false);
     }
 
     public override void AddGlobalHints(GlobalHints hints)
@@ -213,10 +252,9 @@ class Robots(BossModule module) : BossComponent(module)
             return;
         }
 
-        // fetching one is the off tank's job: a hit makes the carrier drop it for good, and the robots hit whoever revived them
-        if (actor.Role == Role.Tank && Module.PrimaryActor.TargetID != actor.InstanceID && next.In > 20 && Stranded.Any()
-            && !Raid.WithoutSlot().Any(p => p.FindStatus(SID.Transporting) != null))
-            hints.InteractWithTarget = Module.Enemies(OID.PowerGeneratorObj).Where(g => g.IsTargetable && !g.IsDestroyed).MinBy(g => (g.Position - actor.Position).LengthSq());
+        // a hit makes the carrier drop it for good
+        if (MyTurnToFetch(actor))
+            hints.InteractWithTarget = Generators.MinBy(g => (g.Position - actor.Position).LengthSq());
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
@@ -226,7 +264,7 @@ class Robots(BossModule module) : BossComponent(module)
         foreach (var r in All.Where(r => !IsAlive(r)))
             Arena.Actor(r, Lava.At(r.Position) == corner ? ArenaColor.PlayerGeneric : ArenaColor.Danger, true);
         if (Stranded.Any())
-            Arena.Actors(Module.Enemies(OID.PowerGeneratorObj).Where(g => !g.IsDestroyed), ArenaColor.Object, true);
+            Arena.Actors(Generators, ArenaColor.Object, true);
         if (pc.FindStatus(SID.Transporting) != null && SetDownSpot(pc) is { } spot)
             Arena.AddCircle(spot, 2, ArenaColor.Safe);
         if (IsChased(pc))
