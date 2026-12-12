@@ -174,6 +174,31 @@ class Ducts(BossModule module) : BossComponent(module)
     }
 }
 
+// the coils are solid once they land, about 5y across in game (hitbox says 4); keep the AI from pathing through them
+class CoilObstacles(BossModule module) : BossComponent(module)
+{
+    private const float Radius = 5f;
+    private IEnumerable<Actor> Coils => Module.Enemies(OID.ElectromagneticCoil).Where(c => !c.IsDead);
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var c in Coils)
+            hints.TemporaryObstacles.Add(ShapeDistance.Circle(c.Position, Radius));
+    }
+
+    public override void DrawArenaBackground(int pcSlot, Actor pc)
+    {
+        foreach (var c in Coils)
+            Arena.AddCircleFilled(c.Position, Radius, 0x4000FFFF);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        foreach (var c in Coils)
+            Arena.AddCircle(c.Position, Radius, ArenaColor.Danger, 2);
+    }
+}
+
 // the shield only takes damage straight from the front: hits land up to ~45 degrees off its facing and do 0 past ~50 (5 logs, ~600 hits)
 class PlasmaShield(BossModule module) : BossComponent(module)
 {
@@ -226,6 +251,7 @@ class A11NCruiseChaserStates : StateMachineBuilder
             .ActivateOnEnter<CruiseChaserAdds>()
             .ActivateOnEnter<Ducts>()
             .ActivateOnEnter<PlasmaShield>()
+            .ActivateOnEnter<CoilObstacles>()
             .ActivateOnEnter<PropellerWind>();
     }
 }
