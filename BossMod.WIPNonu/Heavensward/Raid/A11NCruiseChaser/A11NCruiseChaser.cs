@@ -4,7 +4,7 @@ public enum OID : uint
 {
     Boss = 0x17A5, // R4.998, x1
     Helper = 0x19A, // R0.500, x12 (spawn during fight), mixed types
-    OpenDuct = 0x1EA1AA, // R0.500, x4, EventObj type
+    OpenDuct = 0x1EA1AA, // R0.500, x4, EventObj type; 10y N/E/S/W of the centre, clickable for 5s after Blastoff, boards you on his back
     Actor1ea1a1 = 0x1EA1A1, // R2.000, x17, EventObj type
     Actor1e8f2f = 0x1E8F2F, // R0.500, x1, EventObj type
     Shortcut = 0x1E873C, // R0.500, x1, EventObj type
@@ -16,6 +16,7 @@ public enum OID : uint
     CruiseChaserTransformed = 0x17A6, // R0.850, x0 (spawn during fight)
     PlasmaShield = 0x17D5, // R2.550, x0 (spawn during fight), Part type
     Claster = 0x17A8, // R0.600, x0 (spawn during fight)
+    LapisLazuli = 0x17A9, // x0 (spawn during fight), four orbs after the first Limit Cut, Eternal Darkness starts once they're dead
 }
 
 public enum AID : uint
@@ -74,15 +75,87 @@ class EternalDarkness(BossModule module) : Components.RaidwideCast(module, AID.E
 class Plummet(BossModule module) : Components.StandardAOEs(module, AID.Plummet, 5f);
 class PerfectLanding(BossModule module) : Components.StandardAOEs(module, AID.PerfectLanding, 15f);
 class HawkBlaster(BossModule module) : Components.StandardAOEs(module, AID.HawkBlaster, 10f);
-class HawkBlasterCenter(BossModule module) : Components.StandardAOEs(module, AID.HawkBlasterCenter, 18f);
+// always on the centre, cast 3.1s after Optical Sight (centre) starts; only the 2.5y ring at the edge is safe
+class HawkBlasterCenter(BossModule module) : Components.GenericAOEs(module, AID.HawkBlasterCenter)
+{
+    private static readonly AOEShapeCircle _shape = new(18f);
+    private AOEInstance[] _aoe = [];
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoe;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID == (uint)AID.OpticalSightCenter)
+            _aoe = [new(_shape, Arena.Center, default, WorldState.FutureTime(7.1f))];
+        else if (spell.Action == WatchedAction)
+            _aoe = [new(_shape, spell.LocXZ, default, Module.CastFinishAt(spell))];
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            _aoe = [];
+        }
+    }
+}
 class SuperHawkBlaster(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.SuperHawkBlaster, AID.SuperHawkBlaster, 10f, 5.2f);
-class GA100(BossModule module) : Components.BaitAwayCast(module, AID.GA100, new AOEShapeCircle(15f), true);
+// proximity damage from the marked player: ~8k at 13y, ~5k at 14.5y, ~2k at 20y, ~1k past 24y (2 logs); it killed a marked DPS
+class GA100(BossModule module) : Components.BaitAwayCast(module, AID.GA100, new AOEShapeCircle(20f), true);
 class AssaultCannon(BossModule module) : Components.StandardAOEs(module, AID.AssaultCannon, new AOEShapeRect(45.6f, 1f));
 class LaserSword(BossModule module) : Components.GroupedAOEs(module, [AID.RightLaserSword, AID.LeftLaserSword], new AOEShapeCone(10f, 105f.Degrees()));
 class SpinCrusher(BossModule module) : Components.StandardAOEs(module, AID.SpinCrusher, new AOEShapeCone(10f, 60f.Degrees()));
 class BlasstyCharge(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeRect(55f, 5f), (uint)IconID.BlasstyCharge, AID.BlasstyCharge, 4.5f);
 class SelfDetonate(BossModule module) : Components.RaidwideCast(module, AID.SelfDetonate);
-class CruiseChaserAdds(BossModule module) : Components.AddsMulti(module, [(uint)OID.EDD, (uint)OID.PlasmaShield], 1);
+class CruiseChaserAdds(BossModule module) : Components.AddsMulti(module, [(uint)OID.EDD, (uint)OID.PlasmaShield, (uint)OID.LapisLazuli], 1);
+
+// Blastoff (~47% hp, no cast) opens four ducts for 5s; clicking one boards you on his back (Passenger) for the flight, and anyone
+// left on the floor eats Blassty Blaster (16.5k). Everyone lands ~15y out on the diagonals, just outside Perfect Landing.
+class Ducts(BossModule module) : BossComponent(module)
+{
+    private IEnumerable<Actor> Open => Module.Enemies(OID.OpenDuct).Where(d => d.IsTargetable);
+    private static bool Aboard(Actor actor) => actor.FindStatus(SID.Passenger) != null;
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (!Aboard(actor) && Open.Any())
+            hints.Add("Click a duct to get on his back!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Aboard(actor) || Open.MinBy(d => (d.Position - actor.Position).LengthSq()) is not Actor duct)
+            return;
+        hints.InteractWithTarget = duct;
+        hints.GoalZones.Add(AIHints.GoalSingleTarget(duct.Position, 2f, 10));
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (!Aboard(pc))
+            foreach (var d in Open)
+                Arena.AddCircle(d.Position, 1f, ArenaColor.Safe, 2);
+    }
+}
+
+// the shield only takes damage from the front, and it faces the same way as the boss
+class PlasmaShield(BossModule module) : BossComponent(module)
+{
+    private Actor? Shield => Module.Enemies(OID.PlasmaShield).FirstOrDefault(s => s.IsTargetable && !s.IsDead);
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Shield is Actor s && !actor.Position.InCircleCone(s.Position, 60f, s.Rotation, 90f.Degrees()))
+            hints.Add("Hit the shield from the front!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Shield is Actor s)
+            hints.AddForbiddenZone(ShapeDistance.Cone(s.Position, 60f, s.Rotation + 180f.Degrees(), 90f.Degrees()));
+    }
+}
 
 class PropellerWind(BossModule module) : Components.CastLineOfSightAOE(module, AID.PropellerWind, 50f, false)
 {
@@ -107,6 +180,8 @@ class A11NCruiseChaserStates : StateMachineBuilder
             .ActivateOnEnter<BlasstyCharge>()
             .ActivateOnEnter<SelfDetonate>()
             .ActivateOnEnter<CruiseChaserAdds>()
+            .ActivateOnEnter<Ducts>()
+            .ActivateOnEnter<PlasmaShield>()
             .ActivateOnEnter<PropellerWind>();
     }
 }
@@ -114,10 +189,29 @@ class A11NCruiseChaserStates : StateMachineBuilder
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 188, NameID = 5186, Incomplete = true)]
 public class A11NCruiseChaser(ModuleInit init) : BossModule(init, new(0f, 52f), new ArenaBoundsCircle(20.5f))
 {
+    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        // the orbs have to die before Eternal Darkness, the shield before the charge
+        var count = hints.PotentialTargets.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            var e = hints.PotentialTargets[i];
+            e.Priority = e.Actor.OID switch
+            {
+                (uint)OID.LapisLazuli => 3,
+                (uint)OID.PlasmaShield or (uint)OID.EDD => 2,
+                _ => e.Priority
+            };
+        }
+    }
+
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
         Arena.Actor(PrimaryActor, ArenaColor.Enemy);
         Arena.Actors(Enemies((uint)OID.EDD), ArenaColor.Enemy);
+        Arena.Actors(Enemies((uint)OID.LapisLazuli), ArenaColor.Enemy);
+        Arena.Actors(Enemies((uint)OID.PlasmaShield), ArenaColor.Enemy);
         Arena.Actors(Enemies((uint)OID.ElectromagneticCoil), ArenaColor.Object, true);
+        Arena.Actors(Enemies((uint)OID.Claster), ArenaColor.Object, true);
     }
 }
