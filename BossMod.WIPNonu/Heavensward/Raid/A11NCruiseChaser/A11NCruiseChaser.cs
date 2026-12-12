@@ -157,7 +157,8 @@ class PlasmaShield(BossModule module) : BossComponent(module)
     }
 }
 
-class PropellerWind(BossModule module) : Components.CastLineOfSightAOE(module, AID.PropellerWind, 50f, false)
+// the coils have a 4y hitbox but only a ~1.5y strip right behind them is cover (4 logs: safe at 0.9-1.4y off the line, hit at 2.4-3.6y)
+class PropellerWind(BossModule module) : Components.CastLineOfSightAOE(module, AID.PropellerWind, 50f, false, blockerRadius: 1.5f)
 {
     public override IEnumerable<Actor> BlockerActors() => Module.Enemies((uint)OID.ElectromagneticCoil);
 }
