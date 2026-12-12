@@ -388,7 +388,7 @@ class Timegate(BossModule module) : BossComponent(module)
     private DateTime _portalsActive; // when they start taking players
     private WPos? _platform; // the one the player is on
 
-    private static WPos? PlatformAt(WPos position) => _platforms.FirstOrNull(p => position.InCircle(p, 12));
+    public static WPos? PlatformAt(WPos position) => _platforms.FirstOrNull(p => position.InCircle(p, 12));
     public static bool OnPlatform(WPos position) => PlatformAt(position) != null;
     private bool HasLanner(WPos platform) => Module.Enemies(OID.ArrhidaeussLanner2).Any(l => !l.IsDeadOrDestroyed && l.Position.InCircle(platform, 12));
 
@@ -513,6 +513,8 @@ public class A12NAlexanderPrime(ModuleInit init) : BossModule(init, default, Are
 
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        // a Timegate Lanner is only reachable from its own platform, everyone else stays on the boss
+        var platform = Timegate.PlatformAt(actor.Position);
         var count = hints.PotentialTargets.Count;
         for (var i = 0; i < count; ++i)
         {
@@ -520,7 +522,8 @@ public class A12NAlexanderPrime(ModuleInit init) : BossModule(init, default, Are
             e.Priority = e.Actor.OID switch
             {
                 (uint)OID.TheGeneralsWing => 3,
-                (uint)OID.ArrhidaeussLanner1 or (uint)OID.ArrhidaeussLanner2 => 2,
+                (uint)OID.ArrhidaeussLanner2 => platform != null && e.Actor.Position.InCircle(platform.Value, 12) ? 2 : AIHints.Enemy.PriorityPointless,
+                (uint)OID.ArrhidaeussLanner1 => 2,
                 (uint)OID.TheGeneralsMight => 1,
                 _ => e.Priority
             };
