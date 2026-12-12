@@ -440,9 +440,15 @@ class Timegate(BossModule module) : BossComponent(module)
             hints.Add("One player into each portal!", false);
     }
 
-    // any four players will do, so dps go first, and a tank the boss isn't on fills in if there aren't enough of them
-    private bool ShouldTakePortal(Actor actor) => _portals.Count > 0 && PlatformAt(actor.Position) == null
-        && (actor.Class.IsDD() || actor.Role == Role.Tank && Module.PrimaryActor.TargetID != actor.InstanceID && _portalsActive != default && _portalsActive.AddSeconds(2) < WorldState.CurrentTime);
+    // any four players will do, so dps go first, a tank the boss isn't on fills in 2s later, then one healer 4s later
+    private bool ShouldTakePortal(Actor actor) => _portals.Count > 0 && PlatformAt(actor.Position) == null && (actor.Class.IsDD() || actor.Role switch
+    {
+        Role.Tank => Module.PrimaryActor.TargetID != actor.InstanceID && PortalsOpenFor(2),
+        Role.Healer => PortalsOpenFor(4) && !Raid.WithoutSlot().Any(p => p.Role == Role.Healer && PlatformAt(p.Position) != null),
+        _ => false
+    });
+
+    private bool PortalsOpenFor(float seconds) => _portalsActive != default && _portalsActive.AddSeconds(seconds) < WorldState.CurrentTime;
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
