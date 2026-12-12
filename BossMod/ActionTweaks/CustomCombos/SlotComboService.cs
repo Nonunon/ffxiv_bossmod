@@ -21,6 +21,7 @@ public sealed unsafe class SlotComboService(WorldState ws, AutorotationSuggestio
 #nullable disable
     private HookAddress<RaptureHotbarModule.Delegates.ExecuteSlot> _executeSlotHook;
     private HookAddress<RaptureHotbarModule.Delegates.PopulateIntermediateFromSlot> _populateIntermediateHook;
+    private EventSubscription _configSubscription;
 #nullable restore
 
     public bool Enabled => _config.Enabled;
@@ -30,8 +31,12 @@ public sealed unsafe class SlotComboService(WorldState ws, AutorotationSuggestio
         if (_config.Slots.RemoveAll(s => s.Preset.Length == 0) > 0)
             _config.Modified.Fire();
 
-        _executeSlotHook = new(RaptureHotbarModule.Addresses.ExecuteSlot, ExecuteSlotDetour);
-        _populateIntermediateHook = new(RaptureHotbarModule.Addresses.PopulateIntermediateFromSlot, PopulateIntermediateDetour);
+        _executeSlotHook = new(RaptureHotbarModule.Addresses.ExecuteSlot, ExecuteSlotDetour, false);
+        _populateIntermediateHook = new(RaptureHotbarModule.Addresses.PopulateIntermediateFromSlot, PopulateIntermediateDetour, false);
+        _configSubscription = _config.Modified.ExecuteAndSubscribe(() =>
+        {
+            _executeSlotHook.Enabled = _populateIntermediateHook.Enabled = _config.Enabled;
+        });
         return Task.CompletedTask;
     }
 
@@ -39,9 +44,10 @@ public sealed unsafe class SlotComboService(WorldState ws, AutorotationSuggestio
 
     public void Dispose()
     {
+        _configSubscription.Dispose();
         SyncIcons(false);
-        _executeSlotHook?.Dispose();
-        _populateIntermediateHook?.Dispose();
+        _executeSlotHook.Dispose();
+        _populateIntermediateHook.Dispose();
     }
 
     // best action of autorot's queue that passes the filter
