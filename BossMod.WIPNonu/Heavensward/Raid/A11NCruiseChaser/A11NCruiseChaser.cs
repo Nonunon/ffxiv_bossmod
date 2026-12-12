@@ -177,13 +177,14 @@ class Ducts(BossModule module) : BossComponent(module)
 // the coils are solid once they land, about 5y across in game (hitbox says 4); keep the AI from pathing through them
 class CoilObstacles(BossModule module) : BossComponent(module)
 {
-    private const float Radius = 5f;
+    private const float Radius = 5f; // drawn
+    private const float AIRadius = 4.5f; // pathing wall, leaves more of the Propeller Wind lane behind rim-side coils
     private IEnumerable<Actor> Coils => Module.Enemies(OID.ElectromagneticCoil).Where(c => !c.IsDead);
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         foreach (var c in Coils)
-            hints.TemporaryObstacles.Add(ShapeDistance.Circle(c.Position, Radius));
+            hints.TemporaryObstacles.Add(ShapeDistance.Circle(c.Position, AIRadius));
     }
 
     public override void DrawArenaBackground(int pcSlot, Actor pc)
