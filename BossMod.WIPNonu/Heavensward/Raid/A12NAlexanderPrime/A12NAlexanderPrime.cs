@@ -407,6 +407,13 @@ class Timegate(BossModule module) : BossComponent(module)
 
     public override void Update()
     {
+        // in case a portal closes without telling us
+        if (_portalsActive != default && _portalsActive.AddSeconds(12) < WorldState.CurrentTime)
+        {
+            _portals.Clear();
+            _portalsActive = default;
+        }
+
         if (Raid.Player() is not { } player)
             return;
 
@@ -475,7 +482,8 @@ class Timegate(BossModule module) : BossComponent(module)
             case 0x0020:
                 _portalsActive = WorldState.CurrentTime;
                 break;
-            case 0x0002: // somebody took it, or 10s went by
+            case 0x0002: // somebody took it
+            case 0x0000: // nobody did, it closes about 7s after opening
                 _portals.RemoveAll(p => p.AlmostEqual(actor.Position, 1));
                 break;
         }
