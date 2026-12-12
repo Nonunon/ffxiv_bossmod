@@ -15,6 +15,8 @@ public enum OID : uint
     Exit = 0x1E850B, // R0.500, x0 (spawn during fight), EventObj type
     Exit1 = 0x1E9941, // R2.000, x0 (spawn during fight), EventObj type
     PyreticCage = 0x1E9E53, // R0.500, x0 (spawn during fight), EventObj type
+    Alarum = 0x1509, // R?, x0 (spawn during fight), in the purple cage; the caged player dies when Throttle runs out unless it's dead
+    ThrottleCage = 0x1E9EAA, // R0.500, x0 (spawn during fight), EventObj type; the NE (23,-23) purple cage
     PanzerDoll = 0x150A, // R1.000, x0 (spawn during fight)
     Padlock = 0x150D, // R0.500, x0 (spawn during fight)
     Shanoa = 0x1507, // R2.000, x0 (spawn during fight)
@@ -61,6 +63,7 @@ public enum SID : uint
     Frostbite = 285, // none->player, extra=0x0
     DirectAttack = 1042, // none->player, extra=0x0
     DeepFreeze = 3479, // none->player, extra=0x1
+    Throttle = 938, // none->player, extra=0x0, 20s, KO when it runs out; comes with Direct Attack 1028 (lets you hit the Alarum)
     ConcentratedPoison = 677 // none->player, extra=0x0
 }
 
@@ -311,6 +314,39 @@ class Cage(BossModule module) : BossComponent(module)
     }
 }
 
+// The purple cage: a grabbed player gets Throttle (20s) and dies when it runs out, like a Doom. Killing the Alarum in the cage is the only way out.
+class Throttle(BossModule module) : BossComponent(module)
+{
+    private readonly DateTime[] _expire = new DateTime[PartyState.MaxPartySize];
+
+    public bool IsThrottled(int slot) => slot is >= 0 and < PartyState.MaxPartySize && _expire[slot] != default;
+    private Actor? Alarum => Module.Enemies(OID.Alarum).FirstOrDefault(a => a.IsTargetable && !a.IsDead);
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (IsThrottled(slot) && Alarum != null)
+            hints.Add($"Kill the Alarum! Throttle in {Math.Max(0, (_expire[slot] - WorldState.CurrentTime).TotalSeconds):f0}s");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (IsThrottled(slot) && Alarum is Actor alarum)
+            hints.ForcedTarget = alarum;
+    }
+
+    public override void OnStatusGain(Actor actor, in ActorStatus status)
+    {
+        if (status.ID == (uint)SID.Throttle && Raid.TryFindSlot(actor.InstanceID, out var slot))
+            _expire[slot] = status.ExpireAt;
+    }
+
+    public override void OnStatusLose(Actor actor, in ActorStatus status)
+    {
+        if (status.ID == (uint)SID.Throttle && Raid.TryFindSlot(actor.InstanceID, out var slot))
+            _expire[slot] = default;
+    }
+}
+
 class A7NQuickthinxStates : StateMachineBuilder
 {
     public A7NQuickthinxStates(BossModule module) : base(module)
@@ -327,26 +363,30 @@ class A7NQuickthinxStates : StateMachineBuilder
             .ActivateOnEnter<Spikes>()
             .ActivateOnEnter<WeightOfTheWorld>()
             .ActivateOnEnter<Pyretic>()
-            .ActivateOnEnter<Cage>();
+            .ActivateOnEnter<Cage>()
+            .ActivateOnEnter<Throttle>();
     }
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 138, NameID = 3376, Incomplete = true)]
 public class A7NQuickthinx(ModuleInit init) : BossModule(init, default, new ArenaBoundsSquare(29.5f))
 {
-    private static readonly uint[] _adds = [(uint)OID.TrueHeart, (uint)OID.Padlock, (uint)OID.SturmDoll, (uint)OID.PanzerDoll, (uint)OID.Vangob];
+    private static readonly uint[] _adds = [(uint)OID.TrueHeart, (uint)OID.Padlock, (uint)OID.SturmDoll, (uint)OID.PanzerDoll, (uint)OID.Vangob, (uint)OID.Alarum];
 
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         // caged players only fight what holds them: the Vangob, or the Padlock while they can afford the Pyretic; everyone else leaves the Vangob alone
         var caged = FindComponent<Cage>()?.IsCaged(slot) == true;
         var pyretic = FindComponent<Pyretic>();
+        var throttled = FindComponent<Throttle>()?.IsThrottled(slot) == true;
         var count = hints.PotentialTargets.Count;
         for (var i = 0; i < count; ++i)
         {
             var e = hints.PotentialTargets[i];
             e.Priority = (OID)e.Actor.OID switch
             {
+                OID.Alarum => throttled ? 10 : AIHints.Enemy.PriorityPointless, // only the caged player can reach it, the rest stay on the boss
+                _ when throttled => AIHints.Enemy.PriorityPointless,
                 OID.Padlock when pyretic?.CanAttack(slot) == true => 1,
                 _ when pyretic?.IsAffected(slot) == true => AIHints.Enemy.PriorityForbidden,
                 OID.Vangob => caged ? 1 : AIHints.Enemy.PriorityPointless,
