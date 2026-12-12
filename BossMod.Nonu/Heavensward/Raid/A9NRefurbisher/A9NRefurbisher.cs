@@ -92,7 +92,7 @@ class A9NRefurbisherStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 186, NameID = 5170, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 186, NameID = 5170)]
 public class A9NRefurbisher(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
     public static readonly WPos ArenaCenter = new(0, -250);
