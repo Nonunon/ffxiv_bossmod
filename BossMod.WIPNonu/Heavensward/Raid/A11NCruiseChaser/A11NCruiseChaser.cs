@@ -31,6 +31,7 @@ public enum AID : uint
     Plummet = 6727, // ElectromagneticCoil->self, 3.0s cast, range 5 circle
     GA100 = 6745, // Boss->players, 8.0s cast, range 50 circle
     SelfDetonate = 6829, // ElectromagneticCoil->self, 3.0s cast, range 40 circle
+    EDDSelfDetonate = 6726, // EDD->self, 2.7s cast, raidwide 5.2k, starts ~22s after it spawns if it's still alive
     Blastoff = 6728, // Boss->self, no cast, range 15 circle
     Transform1 = 6729, // CruiseChaserTransformed->self, no cast, single-target
     Ability1 = 6730, // CruiseChaserTransformed->self, no cast, single-target
@@ -143,6 +144,7 @@ class LaserSword(BossModule module) : Components.GroupedAOEs(module, [AID.RightL
 class SpinCrusher(BossModule module) : Components.StandardAOEs(module, AID.SpinCrusher, new AOEShapeCone(10f, 60f.Degrees()));
 class BlasstyCharge(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeRect(55f, 5f), (uint)IconID.BlasstyCharge, AID.BlasstyCharge, 4.5f);
 class SelfDetonate(BossModule module) : Components.RaidwideCast(module, AID.SelfDetonate);
+class EDDSelfDetonate(BossModule module) : Components.RaidwideCast(module, AID.EDDSelfDetonate, "E.D.D. exploding, raidwide!");
 class CruiseChaserAdds(BossModule module) : Components.AddsMulti(module, [(uint)OID.EDD, (uint)OID.PlasmaShield, (uint)OID.LapisLazuli], 1);
 
 // Blastoff (~47% hp, no cast) opens four ducts for 5s; clicking one boards you on his back (Passenger) for the flight, and anyone
@@ -174,17 +176,16 @@ class Ducts(BossModule module) : BossComponent(module)
     }
 }
 
-// the coils are solid once they land, about 5y across in game (hitbox says 4); keep the AI from pathing through them
+// the coils are solid until they explode: no player got closer than 4.1-4.3y to a live one (9 logs), then they walk through the leftover body
 class CoilObstacles(BossModule module) : BossComponent(module)
 {
-    private const float Radius = 5f; // drawn
-    private const float AIRadius = 4.5f; // pathing wall, leaves more of the Propeller Wind lane behind rim-side coils
+    private const float Radius = 4.5f; // 4.2 measured plus a little margin; more would eat the Propeller Wind lane behind rim-side coils
     private IEnumerable<Actor> Coils => Module.Enemies(OID.ElectromagneticCoil).Where(c => !c.IsDead);
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         foreach (var c in Coils)
-            hints.TemporaryObstacles.Add(ShapeDistance.Circle(c.Position, AIRadius));
+            hints.TemporaryObstacles.Add(ShapeDistance.Circle(c.Position, Radius));
     }
 
     public override void DrawArenaBackground(int pcSlot, Actor pc)
@@ -249,6 +250,7 @@ class A11NCruiseChaserStates : StateMachineBuilder
             .ActivateOnEnter<SpinCrusher>()
             .ActivateOnEnter<BlasstyCharge>()
             .ActivateOnEnter<SelfDetonate>()
+            .ActivateOnEnter<EDDSelfDetonate>()
             .ActivateOnEnter<CruiseChaserAdds>()
             .ActivateOnEnter<Ducts>()
             .ActivateOnEnter<PlasmaShield>()
