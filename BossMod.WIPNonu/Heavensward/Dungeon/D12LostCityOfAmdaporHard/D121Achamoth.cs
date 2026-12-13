@@ -65,7 +65,7 @@ class NeuroSquamaFacing(BossModule module) : Components.CastCounter(module, AID.
     {
         if (_activation != default)
         {
-            hints.Add("Face a wall so your ghost's cone points outward!");
+            hints.Add("Go to the wall and face out so your ghost's cone points away!");
         }
     }
 
@@ -73,6 +73,8 @@ class NeuroSquamaFacing(BossModule module) : Components.CastCounter(module, AID.
     {
         if (_activation != default)
         {
+            // the arena is ~20y across: from the outer 5y a ghost facing out covers almost nobody
+            hints.AddForbiddenZone(ShapeDistance.Circle(Arena.Center, 15), _activation);
             hints.ForbiddenDirections.Add((Angle.FromDirection(Arena.Center - actor.Position), a90, _activation));
         }
     }
