@@ -40,7 +40,8 @@ public enum AID : uint
     PillarOfSeverity = 5870, // Helper->self, no cast, range 90 ???
     DaatMT = 5857, // BossP3->players, 6.0s cast, range 5 circle
     DaatRandom = 5858, // BossP3->players, no cast, range 5 circle
-    ChesedGevurah = 5497, // BossP3->self, 5.0s cast, single-target
+    GevurahChesed = 5496, // BossP3->self, 5.0s cast, single-target, Life Force on the west half, Spirit on the east
+    ChesedGevurah = 5497, // BossP3->self, 5.0s cast, single-target, Life Force on the east half, Spirit on the west
     LifeForce = 5861, // Helper->self, no cast, range 80 ???
     Spirit = 5862, // Helper->self, no cast, range 80 ???
     FiendishWailVisual = 5493, // BossP3->self, no cast, single-target
@@ -71,6 +72,7 @@ class PillarOfMercyKnockback(BossModule module) : Components.KnockbackFromCastTa
 class Malkuth(BossModule module) : Components.KnockbackFromCastTarget(module, AID.Malkuth, 15f);
 class Yesod(BossModule module) : Components.StandardAOEs(module, AID.Yesod, 4f);
 class ChesedGevurah(BossModule module) : Components.RaidwideCast(module, AID.ChesedGevurah);
+class GevurahChesed(BossModule module) : Components.RaidwideCast(module, AID.GevurahChesed);
 class FiendishWail(BossModule module) : Components.CastTowers(module, AID.FiendishWail, 5f);
 class DaatMT(BossModule module) : Components.BaitAwayCast(module, AID.DaatMT, new AOEShapeCircle(5f), true);
 class Revelation(BossModule module) : Components.CastHint(module, AID.Revelation, "Kill Storm of Words!", true);
@@ -139,6 +141,7 @@ class T05SephirotStates : StateMachineBuilder
             .ActivateOnEnter<Malkuth>()
             .ActivateOnEnter<Yesod>()
             .ActivateOnEnter<ChesedGevurah>()
+            .ActivateOnEnter<GevurahChesed>()
             .ActivateOnEnter<FiendishWail>()
             .ActivateOnEnter<DaatMT>()
             .ActivateOnEnter<DaatSpread>()
