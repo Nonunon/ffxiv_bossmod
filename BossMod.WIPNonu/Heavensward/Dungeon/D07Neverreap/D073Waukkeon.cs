@@ -33,16 +33,62 @@ class Turbine(BossModule module) : Components.RaidwideCast(module, AID.Turbine);
 class Aero(BossModule module) : Components.SingleTargetCast(module, AID.Aero);
 
 class Ability74Degrees(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeRect(25, 3), (uint)IconID.Icon1, AID.Ability74Degrees, 4.4f);
-// after Deep Depression he rushes around until Turbine, Vacuum Wave going off 1-2y from him the whole time
+// movement direction from the last ~0.5s of positions
+class Mover
+{
+    private readonly Dictionary<ulong, Queue<(DateTime at, WPos pos)>> _tracks = [];
+
+    public void Sample(DateTime now, IEnumerable<Actor> actors)
+    {
+        foreach (var a in actors)
+        {
+            if (!_tracks.TryGetValue(a.InstanceID, out var q))
+                _tracks[a.InstanceID] = q = [];
+            q.Enqueue((now, a.Position));
+            while (q.Count > 1 && (now - q.Peek().at).TotalSeconds > 0.5f)
+                q.Dequeue();
+        }
+    }
+
+    // units per second, zero if standing still
+    public WDir Velocity(DateTime now, Actor a)
+    {
+        if (!_tracks.TryGetValue(a.InstanceID, out var q) || q.Count == 0)
+            return default;
+        var (at, pos) = q.Peek();
+        var dt = (float)(now - at).TotalSeconds;
+        var v = dt > 0.2f ? (a.Position - pos) / dt : default;
+        return v.LengthSq() > 1 ? v : default;
+    }
+}
+
+// after Deep Depression he rushes wall to wall at ~6y/s until Turbine, Vacuum Wave going off around him every ~1.6s
 class VacuumWave(BossModule module) : Components.GenericAOEs(module, AID.VacuumWave)
 {
     private bool _active;
-    private static readonly AOEShapeCircle _shape = new(7);
+    private readonly Mover _mover = new();
+    private const float Radius = 6;
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
+        if (!_active)
+            yield break;
+        var boss = Module.PrimaryActor;
+        yield return new(new AOEShapeCircle(Radius), boss.Position, default, WorldState.FutureTime(0.5f));
+        var v = _mover.Velocity(WorldState.CurrentTime, boss);
+        if (v != default)
+        {
+            var dir = v.Normalized();
+            var len = Arena.Bounds.IntersectRay(boss.Position - Arena.Center, dir);
+            if (len > 0)
+                yield return new(new AOEShapeRect(len, Radius), boss.Position, Angle.FromDirection(dir), WorldState.FutureTime(1));
+        }
+    }
+
+    public override void Update()
+    {
         if (_active)
-            yield return new(_shape, Module.PrimaryActor.Position, default, WorldState.FutureTime(1));
+            _mover.Sample(WorldState.CurrentTime, [Module.PrimaryActor]);
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -58,7 +104,29 @@ class VacuumWave(BossModule module) : Components.GenericAOEs(module, AID.VacuumW
     }
 }
 
-class DivineWind(BossModule module) : Components.Voidzone(module, 6, OID.DivineWind, moveHintLength: 2);
+// tornadoes drift at ~3y/s and launch anyone within ~5.5y; the path ahead for the next 2s is out too
+class DivineWind(BossModule module) : Components.GenericAOEs(module, AID.StrongWind)
+{
+    private readonly IReadOnlyList<Actor> _winds = module.Enemies(OID.DivineWind);
+    private readonly Mover _mover = new();
+    private static readonly AOEShapeCircle _shape = new(6);
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        foreach (var w in _winds.Where(w => !w.IsDead))
+        {
+            yield return new(_shape, w.Position);
+            var v = _mover.Velocity(WorldState.CurrentTime, w);
+            if (v != default)
+                yield return new(new AOEShapeRect(v.Length() * 2, _shape.Radius), w.Position, Angle.FromDirection(v), WorldState.FutureTime(1));
+        }
+    }
+
+    public override void Update() => _mover.Sample(WorldState.CurrentTime, _winds.Where(w => !w.IsDead));
+}
+
+// knocks everyone 15y away from him; the edge is a drop, so stand next to him with room behind
+class TurbineKnockback(BossModule module) : Components.KnockbackFromCastTarget(module, AID.Turbine, 15);
 
 class DivineMistAdds(BossModule module) : Components.Adds(module, (uint)OID.DivineMist, 2);
 class DivineGaleAdds(BossModule module) : Components.Adds(module, (uint)OID.DivineGale, 1);
@@ -72,6 +140,7 @@ class D073WaukkeonStates : StateMachineBuilder
             .ActivateOnEnter<DivineGaleAdds>()
             .ActivateOnEnter<Water>()
             .ActivateOnEnter<Turbine>()
+            .ActivateOnEnter<TurbineKnockback>()
             .ActivateOnEnter<Aero>()
             .ActivateOnEnter<Ability74Degrees>()
             .ActivateOnEnter<DivineWind>()
@@ -80,4 +149,4 @@ class D073WaukkeonStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 33, NameID = 3740, Incomplete = true)]
-public class D073Waukkeon(ModuleInit init) : BossModule(init, new(171.7f, -342.9f), new ArenaBoundsCircle(18)); // TODO: arena from where players stood, not traced
+public class D073Waukkeon(ModuleInit init) : BossModule(init, new(171.7f, -341.7f), new ArenaBoundsCircle(18));
