@@ -23,8 +23,8 @@ public enum AID : uint
 
 class FeatherSquall1(BossModule module) : Components.StandardAOEs(module, AID.FeatherSquall1, 6);
 
-class NunyenuncsShadowAdds(BossModule module) : Components.Adds(module, (uint)OID.NunyenuncsShadow);
-class NunyenuncsFeatherAdds(BossModule module) : Components.Adds(module, (uint)OID.NunyenuncsFeather);
+class NunyenuncsShadowAdds(BossModule module) : Components.Adds(module, (uint)OID.NunyenuncsShadow, 1);
+class NunyenuncsFeatherAdds(BossModule module) : Components.Adds(module, (uint)OID.NunyenuncsFeather, 2);
 
 class D071NunyenuncStates : StateMachineBuilder
 {

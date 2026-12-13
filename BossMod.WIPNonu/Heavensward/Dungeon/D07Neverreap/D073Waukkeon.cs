@@ -32,10 +32,11 @@ class Water(BossModule module) : Components.SingleTargetCast(module, AID.Water);
 class Turbine(BossModule module) : Components.RaidwideCast(module, AID.Turbine);
 class Aero(BossModule module) : Components.SingleTargetCast(module, AID.Aero);
 
-// TODO: Icon1 -> Ability74Degrees (cast type 1, range 0): 3/3 marks, 4.4s later, 1 hit, 1 marked at once
+class Ability74Degrees(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeRect(25, 3), (uint)IconID.Icon1, AID.Ability74Degrees, 4.4f);
+class DivineWind(BossModule module) : Components.Voidzone(module, 6, OID.DivineWind, moveHintLength: 2);
 
-class DivineMistAdds(BossModule module) : Components.Adds(module, (uint)OID.DivineMist);
-class DivineGaleAdds(BossModule module) : Components.Adds(module, (uint)OID.DivineGale);
+class DivineMistAdds(BossModule module) : Components.Adds(module, (uint)OID.DivineMist, 2);
+class DivineGaleAdds(BossModule module) : Components.Adds(module, (uint)OID.DivineGale, 1);
 
 class D073WaukkeonStates : StateMachineBuilder
 {
@@ -46,7 +47,9 @@ class D073WaukkeonStates : StateMachineBuilder
             .ActivateOnEnter<DivineGaleAdds>()
             .ActivateOnEnter<Water>()
             .ActivateOnEnter<Turbine>()
-            .ActivateOnEnter<Aero>();
+            .ActivateOnEnter<Aero>()
+            .ActivateOnEnter<Ability74Degrees>()
+            .ActivateOnEnter<DivineWind>();
     }
 }
 

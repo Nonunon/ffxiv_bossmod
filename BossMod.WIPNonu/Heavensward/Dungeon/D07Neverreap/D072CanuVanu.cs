@@ -4,6 +4,7 @@ public enum OID : uint
 {
     Boss = 0xF82, // R1.600, x1
     Helper = 0x19A, // R0.500, x38
+    CanuVanusTotem = 0xEC8, // R1.000, x2
     CloudAltar = 0x1E988E, // R2.000, x3, EventObj type
     VanuTotem = 0x1E997D, // R0.500, x2, EventObj type
     VanuTotem1 = 0x1E997E, // R0.500, x3, EventObj type
@@ -31,6 +32,7 @@ public enum IconID : uint
 class TotemChant(BossModule module) : Components.StandardAOEs(module, AID.TotemChant, 12);
 class VanuStripe(BossModule module) : Components.StandardAOEs(module, AID.VanuStripe, new AOEShapeCone(10.6f, 45.Degrees()));
 class Morrowcloud(BossModule module) : Components.SingleTargetCast(module, AID.Morrowcloud);
+class CanuVanusTotem(BossModule module) : Components.Adds(module, (uint)OID.CanuVanusTotem, 1);
 
 class SacredTotem1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon23, AID.SacredTotem1, 1, 5.1f);
 
@@ -42,7 +44,8 @@ class D072CanuVanuStates : StateMachineBuilder
             .ActivateOnEnter<SacredTotem1Spread>()
             .ActivateOnEnter<TotemChant>()
             .ActivateOnEnter<VanuStripe>()
-            .ActivateOnEnter<Morrowcloud>();
+            .ActivateOnEnter<Morrowcloud>()
+            .ActivateOnEnter<CanuVanusTotem>();
     }
 }
 
