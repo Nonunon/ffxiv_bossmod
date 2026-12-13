@@ -86,12 +86,9 @@ class Orbs(BossModule module) : BossComponent(module)
         _ => 2
     };
 
-    // nearest safe player whose turn has come
-    private Actor? Popper(Actor orb)
-    {
-        var age = Age(orb);
-        return Raid.WithoutSlot().Where(p => SafeToPop(orb, p) && JoinDelay(p) <= age).MinBy(p => (p.Position - orb.Position).LengthSq());
-    }
+    // other players may not follow any assignment, so everyone whose turn has come races for the nearest orb they can take
+    private bool CanPop(Actor orb, Actor player) => SafeToPop(orb, player) && JoinDelay(player) <= Age(orb);
+    private Actor? MyOrb(Actor actor) => ActiveOrbs.Where(o => CanPop(o, actor)).MinBy(o => (o.Position - actor.Position).LengthSq());
 
     public override void AddGlobalHints(GlobalHints hints)
     {
@@ -101,25 +98,22 @@ class Orbs(BossModule module) : BossComponent(module)
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (ActiveOrbs.Any(o => Popper(o) == actor))
+        if (MyOrb(actor) != null)
             hints.Add("Pop the orb!", false);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        foreach (var o in ActiveOrbs)
-        {
-            if (!SafeToPop(o, actor))
-                hints.AddForbiddenZone(ShapeDistance.Circle(o.Position, 2));
-            else if (Popper(o) == actor)
-                hints.GoalZones.Add(AIHints.GoalSingleTarget(o.Position, 1, 10));
-        }
+        foreach (var o in ActiveOrbs.Where(o => !SafeToPop(o, actor)))
+            hints.AddForbiddenZone(ShapeDistance.Circle(o.Position, 2));
+        if (MyOrb(actor) is Actor orb)
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(orb.Position, 1, 10));
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
         foreach (var o in ActiveOrbs)
-            Arena.AddCircle(o.Position, 1.5f, !SafeToPop(o, pc) ? ArenaColor.Danger : Popper(o) == pc ? ArenaColor.Safe : ArenaColor.Object);
+            Arena.AddCircle(o.Position, 1.5f, !SafeToPop(o, pc) ? ArenaColor.Danger : o == MyOrb(pc) ? ArenaColor.Safe : ArenaColor.Object);
     }
 }
 
