@@ -80,9 +80,69 @@ class Slosh(BossModule module) : Components.BaitAwayChargeCast(module, AID.Slosh
     }
 }
 
-// TODO: VortexFire (BMR GenericAOEs) not ported
+// fire in the middle and around the edge while they're up
+class VortexFire(BossModule module) : Components.GenericAOEs(module)
+{
+    private static readonly AOEShapeCircle _center = new(4);
+    private static readonly AOEShapeDonut _ring = new(18, 25);
+    private readonly IReadOnlyList<Actor> _centers = module.Enemies(OID.FireCenter);
+    private readonly IReadOnlyList<Actor> _rings = module.Enemies(OID.FireRing);
 
-// TODO: Ferrofluid (BMR GenericKnockback) not ported
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        foreach (var a in _centers.Where(a => a.EventState != 7))
+            yield return new(_center, a.Position);
+        foreach (var a in _rings.Where(a => a.EventState != 7))
+            yield return new(_ring, a.Position);
+    }
+}
+
+// same charge as the boss pushes you 10y away (stand close), opposite pulls you 10y in (stand far)
+class Ferrofluid(BossModule module) : Components.Knockback(module, stopAtWall: true)
+{
+    private DateTime _activation;
+
+    private static int Charge(Actor actor) => actor.FindStatus(SID.PositiveCharge) != null ? 1 : actor.FindStatus(SID.NegativeCharge) != null ? -1 : 0;
+
+    public override IEnumerable<Source> Sources(int slot, Actor actor)
+    {
+        if (_activation == default)
+            yield break;
+        var bc = Charge(Module.PrimaryActor);
+        var pc = Charge(actor);
+        if (bc != 0 && pc != 0)
+            yield return new(Module.PrimaryActor.Position, 10, _activation, Kind: bc == pc ? Kind.AwayFromOrigin : Kind.TowardsOrigin);
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.Ferrofluid)
+            _activation = Module.CastFinishAt(spell, 0.8f);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID is AID.Magnetism or AID.Repel)
+            _activation = default;
+    }
+
+    public override void Update()
+    {
+        if (_activation != default && WorldState.CurrentTime > _activation.AddSeconds(1.5f))
+            _activation = default;
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (_activation == default || IsImmune(slot, _activation))
+            return;
+        var bc = Charge(Module.PrimaryActor);
+        var pc = Charge(actor);
+        if (bc == 0 || pc == 0)
+            return;
+        hints.AddForbiddenZone(bc == pc ? ShapeDistance.InvertedCircle(Module.PrimaryActor.Position, 7.5f) : ShapeDistance.Circle(Module.PrimaryActor.Position, 14.5f), _activation);
+    }
+}
 
 class SealOfNightAndDay(BossModule module) : Components.CastCounter(module, AID.SealOfNightAndDay)
 {
@@ -256,7 +316,9 @@ class D162LiquidFlameStates : StateMachineBuilder
             .ActivateOnEnter<Bibliocide>()
             .ActivateOnEnter<SeaOfFlames>()
             .ActivateOnEnter<Slosh>()
-            .ActivateOnEnter<SealOfNightAndDay>();
+            .ActivateOnEnter<SealOfNightAndDay>()
+            .ActivateOnEnter<VortexFire>()
+            .ActivateOnEnter<Ferrofluid>();
     }
 }
 

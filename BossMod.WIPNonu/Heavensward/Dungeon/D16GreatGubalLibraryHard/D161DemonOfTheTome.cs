@@ -31,7 +31,35 @@ class DiscontinueMiddle(BossModule module) : Components.StandardAOEs(module, AID
 class IssueUnbound(BossModule module) : Components.StandardAOEs(module, AID.IssueUnbound, new AOEShapeRect(2.5f, 5f));
 class DiscontinueUnbound(BossModule module) : Components.StandardAOEs(module, AID.DiscontinueUnbound, new AOEShapeRect(20.5f, 5f));
 
-// TODO: IssueTopPush (BMR GenericKnockback) not ported
+// Issue Top shoves everyone ~5y towards their own side wall 0.6s after the cast
+class IssueTopPush(BossModule module) : Components.Knockback(module, AID.IssueTopPush, stopAtWall: true)
+{
+    private DateTime _activation;
+
+    public override IEnumerable<Source> Sources(int slot, Actor actor)
+    {
+        if (_activation != default)
+            yield return new(actor.Position, 5, _activation, Direction: (actor.Position.X < Arena.Center.X ? -90f : 90f).Degrees(), Kind: Kind.DirForward);
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.IssueTop)
+            _activation = Module.CastFinishAt(spell, 0.6f);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+            _activation = default;
+    }
+
+    public override void Update()
+    {
+        if (_activation != default && WorldState.CurrentTime > _activation.AddSeconds(1))
+            _activation = default;
+    }
+}
 
 class D161DemonOfTheTomeStates : StateMachineBuilder
 {
@@ -43,7 +71,8 @@ class D161DemonOfTheTomeStates : StateMachineBuilder
             .ActivateOnEnter<IssueMiddle>()
             .ActivateOnEnter<DiscontinueMiddle>()
             .ActivateOnEnter<IssueUnbound>()
-            .ActivateOnEnter<DiscontinueUnbound>();
+            .ActivateOnEnter<DiscontinueUnbound>()
+            .ActivateOnEnter<IssueTopPush>();
     }
 }
 
