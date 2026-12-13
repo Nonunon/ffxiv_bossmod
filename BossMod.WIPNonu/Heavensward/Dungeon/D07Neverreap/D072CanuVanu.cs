@@ -34,7 +34,15 @@ class VanuStripe(BossModule module) : Components.StandardAOEs(module, AID.VanuSt
 class Morrowcloud(BossModule module) : Components.SingleTargetCast(module, AID.Morrowcloud);
 class CanuVanusTotem(BossModule module) : Components.Adds(module, (uint)OID.CanuVanusTotem, 1);
 
-class SacredTotem1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon23, AID.SacredTotem1, 1, 5.1f);
+// the totems drop on locations, so the stock clear-by-target never fires
+class SacredTotem1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon23, AID.SacredTotem1, 1, 5.1f)
+{
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == SpreadAction)
+            Spreads.Clear();
+    }
+}
 
 class D072CanuVanuStates : StateMachineBuilder
 {
