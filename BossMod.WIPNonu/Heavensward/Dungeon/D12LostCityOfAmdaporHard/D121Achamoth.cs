@@ -78,7 +78,60 @@ class NeuroSquamaFacing(BossModule module) : Components.CastCounter(module, AID.
     }
 }
 
-class ToxicCloud(BossModule module) : Components.Voidzone(module, 4, OID.ToxicSquama, moveHintLength: 3);
+// the cloud chases its tethered player at ~4.5y/s and explodes if it catches them: they kite it, everyone else stays off its path
+class ToxicCloud(BossModule module) : Components.GenericAOEs(module, AID.Dissipate)
+{
+    private readonly IReadOnlyList<Actor> _clouds = module.Enemies(OID.ToxicSquama);
+    private readonly Dictionary<ulong, ulong> _targets = []; // cloud -> chased player
+    private static readonly AOEShapeCircle _circle = new(4);
+
+    private Actor? Target(Actor cloud) => _targets.TryGetValue(cloud.InstanceID, out var t) ? WorldState.Actors.Find(t) : null;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        foreach (var c in _clouds.Where(c => !c.IsDead))
+        {
+            yield return new(_circle, c.Position);
+            if (Target(c) is Actor t && t != actor && (t.Position - c.Position).Length() is var len && len > 0.5f)
+                yield return new(new AOEShapeRect(len, 4), c.Position, Angle.FromDirection(t.Position - c.Position));
+        }
+    }
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID != (uint)TetherID.ToxicSquama)
+            return;
+        if ((OID)source.OID == OID.ToxicSquama)
+            _targets[source.InstanceID] = tether.Target;
+        else if (WorldState.Actors.Find(tether.Target) is Actor cloud && (OID)cloud.OID == OID.ToxicSquama)
+            _targets[cloud.InstanceID] = source.InstanceID;
+    }
+
+    public override void OnActorDestroyed(Actor actor) => _targets.Remove(actor.InstanceID);
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        base.AddHints(slot, actor, hints);
+        if (_clouds.Any(c => !c.IsDead && Target(c) == actor))
+            hints.Add("Kite the cloud away from the party!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        foreach (var c in _clouds.Where(c => !c.IsDead && Target(c) == actor))
+            hints.AddForbiddenZone(ShapeDistance.Circle(c.Position, 9), WorldState.FutureTime(1));
+    }
+}
+
+// each ghost keeps the facing its player had when Neuro Squama ended and casts Enthrallment that way every ~10s; shown (not forced) between casts
+class GhostCones(BossModule module) : Components.GenericAOEs(module)
+{
+    private readonly IReadOnlyList<Actor> _ghosts = module.Enemies(OID.WhisperOfExistence);
+    private static readonly AOEShapeCone _cone = new(30.5f, 45.Degrees());
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _ghosts.Where(g => !g.IsDead && g.CastInfo == null).Select(g => new AOEInstance(_cone, g.Position, g.Rotation, Risky: false));
+}
 
 class PollenPuddle(BossModule module) : Components.Voidzone(module, 6f, (uint)OID.PollenPuddle, a => a.EventState == 7);
 
@@ -92,7 +145,8 @@ class D121AchamothStates : StateMachineBuilder
             .ActivateOnEnter<Enthrallment>()
             .ActivateOnEnter<PsychoSquama>()
             .ActivateOnEnter<PollenPuddle>()
-            .ActivateOnEnter<ToxicCloud>();
+            .ActivateOnEnter<ToxicCloud>()
+            .ActivateOnEnter<GhostCones>();
     }
 }
 
