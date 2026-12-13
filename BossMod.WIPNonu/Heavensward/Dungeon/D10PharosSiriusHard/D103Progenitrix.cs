@@ -46,11 +46,10 @@ class BigBurst(BossModule module) : Components.RaidwideCast(module, AID.BigBurst
 class BigBurstLava(BossModule module) : Components.StandardAOEs(module, AID.BigBurstLava, 6.9f);
 class BigBurstGrey(BossModule module) : Components.RaidwideCast(module, AID.BigBurstGrey);
 class BlueFlame(BossModule module) : Components.RaidwideCast(module, AID.BlueFlame);
+class BigBurstLongVisual(BossModule module) : Components.RaidwideCast(module, AID.BigBurstLongVisual, "Kill the grey bombs!");
 class LavaBomb(BossModule module) : Components.Adds(module, (uint)OID.LavaBomb, 1);
-
-// TODO: RemedyBomb (BMR Adds) not ported
-
-// TODO: GreyBombs (BMR AddsMulti) not ported
+class RemedyBomb(BossModule module) : Components.Adds(module, (uint)OID.RemedyBomb, 2);
+class GreyBombs(BossModule module) : Components.AddsMulti(module, [OID.GreyBomb1, OID.GreyBomb2], 3);
 
 class D103ProgenitrixStates : StateMachineBuilder
 {
@@ -62,7 +61,10 @@ class D103ProgenitrixStates : StateMachineBuilder
             .ActivateOnEnter<BigBurstLava>()
             .ActivateOnEnter<BigBurstGrey>()
             .ActivateOnEnter<BlueFlame>()
+            .ActivateOnEnter<BigBurstLongVisual>()
             .ActivateOnEnter<LavaBomb>()
+            .ActivateOnEnter<RemedyBomb>()
+            .ActivateOnEnter<GreyBombs>()
             .Raw.Update = () =>
             {
                 var progenitor = module.Enemies((uint)OID.Progenitor);
