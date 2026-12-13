@@ -61,7 +61,49 @@ class LightningChain(BossModule module) : Components.Chains(module, (uint)Tether
 }
 class Excretion(BossModule module) : Components.StandardAOEs(module, AID.Excretion, 3f);
 class Iceberg(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Iceberg, AID.Iceberg, 6f, 5.4f);
-// TODO: ThinIce (BMR ThinIce) not ported
+
+// after Flash Freeze every step slides you: ~1.5y of walking plus a ~6.5y slide, ~8.5y in all (walls stop you);
+// stand still unless where you are is about to be hit, then step only toward a safe landing
+class ThinIce(BossModule module) : Components.Knockback(module, ignoreImmunes: true, stopAtWall: true)
+{
+    private const float SlideDistance = 8.5f;
+
+    private static bool OnIce(Actor actor) => actor.FindStatus(SID.ThinIce) != null;
+
+    public override IEnumerable<Source> Sources(int slot, Actor actor)
+    {
+        if (OnIce(actor))
+            yield return new(actor.Position, SlideDistance, default, null, actor.Rotation, Kind.DirForward);
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (OnIce(actor))
+            hints.Add($"Thin ice: each step slides you ~{SlideDistance:f1}y, move only when you must!", false);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        // a Megavolt target still has to reach a puddle; its Fetters stops the slide on the spot
+        if (!OnIce(actor) || Module.FindComponent<Megavolt>()?.WantsPuddle(slot, actor) == true)
+            return;
+
+        var isUnsafe = DestinationUnsafe(slot, actor);
+        if (!isUnsafe.CallOnce(actor.Position))
+        {
+            hints.AddSpecialMode(AIHints.SpecialMode.NoMovement, WorldState.CurrentTime);
+            return;
+        }
+
+        var from = new WVec(actor.Position);
+        hints.AddForbiddenZone(Sdf.Discrete(p =>
+        {
+            var dir = (p - from).Normalized();
+            var land = from + dir * VV.Min(VV.Create(SlideDistance), CalculateDistance(from, dir));
+            return isUnsafe(WVec.Select((p - from).LengthSq() < 1f, from, land));
+        }), WorldState.CurrentTime);
+    }
+}
 
 // marked players stand in a slime puddle: the Fetters it gives makes them immune to the hit 9.2s after the icon
 class Megavolt(BossModule module) : BossComponent(module)
@@ -72,6 +114,8 @@ class Megavolt(BossModule module) : BossComponent(module)
     private const float SlimeRadius = 2.5f;
 
     private IEnumerable<Actor> ActiveSlimes => _slimes.Where(s => s.EventState != 7);
+
+    public bool WantsPuddle(int slot, Actor actor) => _targets[slot] && actor.FindStatus(SID.Fetters) == null;
 
     // each marked player without Fetters takes the nearest slime nobody before them took
     private Actor? AssignedSlime(int slot)
@@ -195,6 +239,7 @@ class D142YmirStates : StateMachineBuilder
             .ActivateOnEnter<Iceberg>()
             .ActivateOnEnter<Shardstorm>()
             .ActivateOnEnter<Megavolt>()
+            .ActivateOnEnter<ThinIce>()
             .Raw.Update = () => AnyDead(module, (uint)OID.Boss) || AnyDead(module, (uint)OID.YmirIce);
     }
 
@@ -216,13 +261,9 @@ class D142YmirStates : StateMachineBuilder
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4911, Incomplete = true)]
 public class D142Ymir(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
-    private static readonly WPos[] vertices = [new(-80f, -104.1f), new(-76.4f, -103.7f), new(-72.8f, -104.3f), new(-71.2f, -105.1f), new(-67.2f, -108.7f), new(-66.2f, -110.2f),
-        new(-65.8f, -112.1f), new(-63.4f, -114.4f), new(-61.6f, -117.3f), new(-62.1f, -119.2f), new(-61.4f, -120.7f), new(-61.4f, -129f), new(-61.6f, -130.7f), new(-64f, -133.2f),
-        new(-66f, -138f), new(-69.9f, -141.5f), new(-76.5f, -143.6f), new(-80f, -143.3f), new(-83.2f, -142.3f), new(-90f, -141.3f), new(-93f, -139.5f), new(-94.1f, -138.1f),
-        new(-97.1f, -135.9f), new(-99.7f, -133.2f), new(-98.8f, -130.8f), new(-99.5f, -114.9f), new(-98.2f, -113.5f), new(-96.1f, -112.7f), new(-94.2f, -109.8f), new(-88.7f, -105.3f),
-        new(-87f, -104.8f), new(-85.1f, -104.9f), new(-81.8f, -103.9f)];
+    // navmesh floor (inflated 0.5), door stubs cut at the east and west walls
     private static readonly WPos ArenaCenter = new(-80.55f, -123.65f);
-    private static readonly ArenaBoundsCustom arena = new(21.4f, new PolygonClipper().Simplify(new(vertices.Select(v => v - ArenaCenter))));
+    private static readonly ArenaBoundsCustom arena = new(21, new([new RelPolygonWithHoles([new(6.96f, -18.82f), new(11.09f, -17.53f), new(12.28f, -16.10f), new(12.73f, -16.10f), new(14.22f, -14.90f), new(15.98f, -9.86f), new(17.49f, -8.10f), new(17.71f, -7.41f), new(19.05f, -6.43f), new(19.05f, 3.11f), new(18.11f, 3.83f), new(18.84f, 6.48f), new(17.43f, 8.73f), new(14.51f, 11.16f), new(14.01f, 14.44f), new(10.93f, 16.49f), new(10.14f, 18.08f), new(9.00f, 18.36f), new(7.92f, 19.18f), new(6.78f, 18.95f), new(6.34f, 19.62f), new(3.79f, 19.90f), new(0.03f, 19.40f), new(-1.53f, 19.67f), new(-3.57f, 18.65f), new(-6.53f, 18.65f), new(-8.94f, 17.85f), new(-11.62f, 15.71f), new(-12.12f, 14.42f), new(-13.15f, 13.40f), new(-13.89f, 13.40f), new(-18.70f, 9.12f), new(-18.70f, 4.56f), new(-19.05f, 4.50f), new(-19.05f, -5.12f), new(-18.63f, -5.24f), new(-18.17f, -8.09f), new(-16.45f, -9.80f), new(-16.45f, -10.31f), new(-15.11f, -11.63f), new(-14.51f, -12.54f), new(-13.80f, -12.71f), new(-13.99f, -13.45f), new(-12.55f, -15.47f), new(-9.42f, -17.55f), new(-7.03f, -18.35f), new(-4.45f, -18.35f), new(-1.09f, -18.83f), new(2.48f, -19.85f), new(4.66f, -19.85f)])]));
 
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
