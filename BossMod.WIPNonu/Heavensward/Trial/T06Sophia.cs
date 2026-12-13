@@ -154,7 +154,10 @@ class GnosticSpear(BossModule module) : Components.StandardAOEs(module, AID.Gnos
 class RingOfPainCast(BossModule module) : Components.StandardAOEs(module, AID.RingOfPain, 5);
 class RingOfPain(BossModule module) : Components.VoidzoneAtCastTarget(module, 5, AID.RingOfPain, OID.RingOfPain, 1.7f, a => a.EventState == 7);
 
-class Demiurges(BossModule module) : Components.DirectionalParry(module, (uint)OID.TheFirstDemiurge)
+// wiki kill order: Second (heals, gaze) first, Third (ice puddles) next, First (parry) last
+class SecondDemiurge(BossModule module) : Components.Adds(module, (uint)OID.TheSecondDemiurge, 3);
+class ThirdDemiurge(BossModule module) : Components.Adds(module, (uint)OID.TheThirdDemiurge, 2);
+class Demiurges(BossModule module) : Components.DirectionalParry(module, (uint)OID.TheFirstDemiurge, normalPriority: 1)
 {
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
@@ -319,6 +322,8 @@ class T06SophiaStates : StateMachineBuilder
             .ActivateOnEnter<RingOfPain>()
             .ActivateOnEnter<RingOfPainCast>()
             .ActivateOnEnter<Demiurges>()
+            .ActivateOnEnter<SecondDemiurge>()
+            .ActivateOnEnter<ThirdDemiurge>()
             .ActivateOnEnter<Pairs>()
             .ActivateOnEnter<ScalesOfWisdom>()
             .ActivateOnEnter<Quasar>()
