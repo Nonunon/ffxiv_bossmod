@@ -48,9 +48,9 @@ class Glory(BossModule module) : Components.StandardAOEs(module, AID.Glory, new 
 class CureIII(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.CureIII, AID.CureIII, 10f, 3.5f);
 class CureIVDark(BossModule module) : Components.ProximityAOEs(module, AID.CureIVDark, 15f);
 
-// TODO: Puttos (BMR AddsMulti) not ported
+class Puttos(BossModule module) : Components.AddsMulti(module, [OID.HighPutto, OID.LowPutto], 2);
 
-// TODO: RegenBleed (BMR VoidzoneAtCastTarget) not ported
+class RegenBleed(BossModule module) : Components.VoidzoneAtCastTarget(module, 8, AID.RegenReverse, OID.RegenBleed, 0.2f);
 
 // TODO: RegenHeal (BMR BossComponent) not ported
 
@@ -108,6 +108,8 @@ class D123KuribuStates : StateMachineBuilder
             .ActivateOnEnter<CureIII>()
             .ActivateOnEnter<CureIVDark>()
             .ActivateOnEnter<CureIVLight>()
+            .ActivateOnEnter<Puttos>()
+            .ActivateOnEnter<RegenBleed>()
             .Raw.Update = () =>
             {
                 var boss = module.PrimaryActor;

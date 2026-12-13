@@ -78,7 +78,7 @@ class NeuroSquamaFacing(BossModule module) : Components.CastCounter(module, AID.
     }
 }
 
-// TODO: ToxicCloud (BMR BossComponent) not ported
+class ToxicCloud(BossModule module) : Components.Voidzone(module, 4, OID.ToxicSquama, moveHintLength: 3);
 
 class PollenPuddle(BossModule module) : Components.Voidzone(module, 6f, (uint)OID.PollenPuddle, a => a.EventState == 7);
 
@@ -91,7 +91,8 @@ class D121AchamothStates : StateMachineBuilder
             .ActivateOnEnter<NeuroSquamaFacing>()
             .ActivateOnEnter<Enthrallment>()
             .ActivateOnEnter<PsychoSquama>()
-            .ActivateOnEnter<PollenPuddle>();
+            .ActivateOnEnter<PollenPuddle>()
+            .ActivateOnEnter<ToxicCloud>();
     }
 }
 

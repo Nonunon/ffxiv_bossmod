@@ -43,7 +43,8 @@ class AncientStone(BossModule module) : Components.StandardAOEs(module, AID.Anci
 class AncientLibra(BossModule module) : Components.RaidwideCastDelay(module, AID.AncientLibraVisual, AID.AncientLibra, 2.1f);
 class AmdaporiGargoyle(BossModule module) : Components.Adds(module, (uint)OID.AmdaporiGargoyle, 1);
 
-// TODO: ArcaneSphere (BMR Adds) not ported
+class AncientHolyVisual(BossModule module) : Components.RaidwideCast(module, AID.AncientHolyVisual, "Kill the sphere!");
+class ArcaneSphere(BossModule module) : Components.Adds(module, (uint)OID.ArcaneSphere, 2);
 
 // TODO: Orbs (BMR BossComponent) not ported
 
@@ -55,7 +56,9 @@ class D122WingedLionStates : StateMachineBuilder
             .ActivateOnEnter<AncientAero>()
             .ActivateOnEnter<AncientStone>()
             .ActivateOnEnter<AncientLibra>()
-            .ActivateOnEnter<AmdaporiGargoyle>();
+            .ActivateOnEnter<AmdaporiGargoyle>()
+            .ActivateOnEnter<AncientHolyVisual>()
+            .ActivateOnEnter<ArcaneSphere>();
     }
 }
 
