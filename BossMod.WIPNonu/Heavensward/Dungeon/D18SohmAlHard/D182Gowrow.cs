@@ -36,7 +36,40 @@ class Fireball(BossModule module) : Components.StandardAOEs(module, AID.Fireball
 class WildCharge(BossModule module) : Components.ChargeAOEs(module, AID.WildCharge, 4f);
 class HotCharge(BossModule module) : Components.ChargeAOEs(module, AID.HotCharge, 6f);
 
-// TODO: SlashingWind (BMR GenericAOEs) not ported
+class SlashingWind(BossModule module) : Components.GenericAOEs(module, AID.WindSlash)
+{
+    private readonly List<(Actor wind, DateTime activation)> _winds = [];
+    private static readonly AOEShapeCircle _shape = new(6);
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _winds.Select(w => new AOEInstance(_shape, w.wind.Position, default, w.activation));
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID == OID.SlashingWind)
+            _winds.Add((actor, WorldState.FutureTime(5.9f)));
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            var i = _winds.FindIndex(w => w.wind == caster);
+            if (i >= 0)
+                _winds[i] = (caster, Module.CastFinishAt(spell));
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            _winds.RemoveAll(w => w.wind == caster);
+        }
+    }
+
+    public override void OnActorDestroyed(Actor actor) => _winds.RemoveAll(w => w.wind == actor);
+}
 
 class LavaFlow(BossModule module) : Components.GenericAOEs(module, AID.LavaFlow)
 {
@@ -84,7 +117,8 @@ class D182GowrowStates : StateMachineBuilder
             .ActivateOnEnter<Fireball>()
             .ActivateOnEnter<WildCharge>()
             .ActivateOnEnter<HotCharge>()
-            .ActivateOnEnter<LavaFlow>();
+            .ActivateOnEnter<LavaFlow>()
+            .ActivateOnEnter<SlashingWind>();
     }
 }
 

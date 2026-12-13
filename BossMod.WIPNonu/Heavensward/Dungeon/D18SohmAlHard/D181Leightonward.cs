@@ -31,7 +31,46 @@ class Excretion(BossModule module) : Components.SingleTargetCast(module, AID.Exc
 // TODO: Heavy was a BMR CleansableDebuff; vbm has no such component
 class InflammableFumes(BossModule module) : Components.RaidwideCastDelay(module, AID.InflammableFumesVisual, AID.InflammableFumes, 4f);
 
-// TODO: SporeSacs (BMR GenericAOEs) not ported
+class SporeSacs(BossModule module) : Components.GenericAOEs(module)
+{
+    private readonly List<(Actor sac, AOEShape shape, DateTime activation)> _sacs = [];
+    private static readonly AOEShapeCircle _small = new(8), _big = new(18);
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _sacs.Select(s => new AOEInstance(s.shape, s.sac.Position, default, s.activation));
+
+    public override void OnActorCreated(Actor actor)
+    {
+        AOEShape? shape = (OID)actor.OID switch
+        {
+            OID.SmallSporeSac => _small,
+            OID.SporeSac => _big,
+            _ => null
+        };
+        if (shape != null)
+            _sacs.Add((actor, shape, WorldState.FutureTime(10.1f)));
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID is AID.GloriousBlazeSmall or AID.GloriousBlazeBig)
+        {
+            var i = _sacs.FindIndex(s => s.sac == caster);
+            if (i >= 0)
+                _sacs[i] = _sacs[i] with { activation = Module.CastFinishAt(spell) };
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID is AID.GloriousBlazeSmall or AID.GloriousBlazeBig)
+        {
+            ++NumCasts;
+            _sacs.RemoveAll(s => s.sac == caster);
+        }
+    }
+
+    public override void OnActorDestroyed(Actor actor) => _sacs.RemoveAll(s => s.sac == actor);
+}
 
 class D181LeightonwardStates : StateMachineBuilder
 {
@@ -40,7 +79,8 @@ class D181LeightonwardStates : StateMachineBuilder
         TrivialPhase()
             .ActivateOnEnter<WildHorn>()
             .ActivateOnEnter<Excretion>()
-            .ActivateOnEnter<InflammableFumes>();
+            .ActivateOnEnter<InflammableFumes>()
+            .ActivateOnEnter<SporeSacs>();
     }
 }
 

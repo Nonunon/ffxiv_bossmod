@@ -47,14 +47,14 @@ class MoltenSilkDonut(BossModule module) : Components.StandardAOEs(module, AID.M
 class MoltenSilkCone(BossModule module) : Components.GroupedAOEs(module, [AID.MoltenSilkCone1, AID.MoltenSilkCone2], new AOEShapeCone(11.6f, 135f.Degrees()));
 class ScorpionsTail(BossModule module) : Components.Adds(module, (uint)OID.ScorpionsTail, 1);
 
-// TODO: ScorpionsClaw (BMR Adds) not ported
+class ScorpionsClaw(BossModule module) : Components.Adds(module, (uint)OID.ScorpionsClaw, 2);
 
 // TODO: ArenaChange (BMR BossComponent) not ported
 
-// TODO: LavaPuddleSmall (BMR Voidzone) not ported
+class LavaPuddleSmall(BossModule module) : Components.Voidzone(module, 4, OID.LavaPuddleSmall, a => a.EventState == 7);
 
-// TODO: LavaPuddleMedium (BMR Voidzone) not ported
-// TODO: LavaPuddleLarge (BMR Voidzone) not ported
+class LavaPuddleMedium(BossModule module) : Components.Voidzone(module, 7, OID.LavaPuddleMedium, a => a.EventState == 7);
+class LavaPuddleLarge(BossModule module) : Components.Voidzone(module, 10, OID.LavaPuddleLarge, a => a.EventState == 7);
 
 class D183LavaScorpionStates : StateMachineBuilder
 {
@@ -68,7 +68,11 @@ class D183LavaScorpionStates : StateMachineBuilder
             .ActivateOnEnter<RealmShaker>()
             .ActivateOnEnter<MoltenSilkDonut>()
             .ActivateOnEnter<MoltenSilkCone>()
-            .ActivateOnEnter<ScorpionsTail>();
+            .ActivateOnEnter<ScorpionsTail>()
+            .ActivateOnEnter<ScorpionsClaw>()
+            .ActivateOnEnter<LavaPuddleSmall>()
+            .ActivateOnEnter<LavaPuddleMedium>()
+            .ActivateOnEnter<LavaPuddleLarge>();
     }
 }
 
