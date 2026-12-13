@@ -38,7 +38,59 @@ public enum TetherID : uint
 
 class StripMine(BossModule module) : Components.ProximityAOEs(module, AID.StripMine, 15f);
 class Corrupture(BossModule module) : Components.RaidwideCast(module, AID.Corrupture);
-class Frack(BossModule module) : Components.Cleave(module, AID.Frack, new AOEShapeRect(6.5f, 2f));
+// no cast, but it follows Strip Mine by 7.7-8s, Batter by 3s and Loose Screw by 4-6s, so it only shows then
+class Frack(BossModule module) : Components.Cleave(module, AID.Frack, new AOEShapeRect(10, 2))
+{
+    private DateTime _from;
+    private DateTime _to;
+
+    private bool Active => WorldState.CurrentTime >= _from && WorldState.CurrentTime < _to;
+
+    private void Expect(float from, float to)
+    {
+        _from = WorldState.FutureTime(from);
+        _to = WorldState.FutureTime(to);
+        NextExpected = WorldState.FutureTime(to - 0.5f);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.StripMine:
+                Expect(4.7f, 8.5f);
+                break;
+            case AID.Batter:
+                Expect(0, 3.6f);
+                break;
+            case AID.LooseScrewVisual:
+                Expect(3, 6.5f);
+                break;
+            case AID.Frack:
+                _to = WorldState.CurrentTime;
+                break;
+        }
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Active)
+            base.AddHints(slot, actor, hints);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Active)
+            base.AddAIHints(slot, actor, assignment, hints);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Active)
+            base.DrawArenaForeground(pcSlot, pc);
+    }
+}
 class Batter(BossModule module) : Components.StandardAOEs(module, AID.Batter, 7.5f);
 class LooseScrew(BossModule module) : Components.GenericAOEs(module, AID.LooseScrew)
 {
