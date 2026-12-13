@@ -51,7 +51,39 @@ class GrenadoShot(BossModule module) : Components.StandardAOEs(module, AID.Grena
 
 // TODO: GrenadoShotBait (BMR BaitAwayIcon) not ported
 
-// TODO: FiresandKegs (BMR GenericAOEs) not ported
+class FiresandKegs(BossModule module) : Components.GenericAOEs(module, AID.Explosion)
+{
+    private readonly Dictionary<ulong, DateTime> _marked = [];
+    private static readonly AOEShapeCircle _shape = new(10);
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        foreach (var (id, activation) in _marked)
+            if (WorldState.Actors.Find(id) is { IsDead: false } keg)
+                yield return new(_shape, keg.Position, default, activation);
+    }
+
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (iconID == (uint)IconID.Target && (OID)actor.OID == OID.FiresandKeg)
+            _marked[actor.InstanceID] = WorldState.FutureTime(7);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            _marked.Remove(caster.InstanceID);
+        }
+        else if ((AID)spell.Action.ID == AID.LeadShot)
+        {
+            _marked[spell.MainTargetID] = WorldState.FutureTime(1.6f);
+        }
+    }
+
+    public override void OnActorDestroyed(Actor actor) => _marked.Remove(actor.InstanceID);
+}
 
 // TODO: TreasureChests (BMR BossComponent) not ported
 
@@ -65,6 +97,7 @@ class D143SlafyrsynStates : StateMachineBuilder
             .ActivateOnEnter<SpreadShot>()
             .ActivateOnEnter<BulletHell>()
             .ActivateOnEnter<GrenadoShot>()
+            .ActivateOnEnter<FiresandKegs>()
             .Raw.Update = module.Finished;
     }
 }

@@ -41,7 +41,7 @@ class Overpower(BossModule module) : Components.StandardAOEs(module, AID.Overpow
 class IronTempest(BossModule module) : Components.StandardAOEs(module, AID.IronTempest, 5.55f);
 class Sirens(BossModule module) : Components.AddsMulti(module, [(uint)OID.Targirl, (uint)OID.Lodeswoman, (uint)OID.Gunner], 1);
 
-// TODO: BattleCoeurl (BMR Adds) not ported
+class BattleCoeurl(BossModule module) : Components.Adds(module, (uint)OID.BattleCoeurl, 2);
 
 class D141SanguineSirensStates : StateMachineBuilder
 {
@@ -53,6 +53,7 @@ class D141SanguineSirensStates : StateMachineBuilder
             .ActivateOnEnter<Overpower>()
             .ActivateOnEnter<IronTempest>()
             .ActivateOnEnter<Sirens>()
+            .ActivateOnEnter<BattleCoeurl>()
             .Raw.Update = () => module.PrimaryActor.IsDeadOrDestroyed || module.PrimaryActor.IsTargetable;
     }
 }

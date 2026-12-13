@@ -57,7 +57,40 @@ class Iceberg(BossModule module) : Components.SpreadFromIcon(module, (uint)IconI
 
 // TODO: Megavolt (BMR BossComponent) not ported
 
-// TODO: Shardstorm (BMR GenericAOEs) not ported
+class Shardstorm(BossModule module) : Components.GenericAOEs(module, AID.Shardstorm)
+{
+    private readonly List<(Actor icicle, DateTime activation)> _icicles = [];
+    private static readonly AOEShapeCircle _shape = new(15);
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _icicles.Select(i => new AOEInstance(_shape, i.icicle.Position, default, i.activation));
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID == OID.Icicle)
+            _icicles.Add((actor, WorldState.FutureTime(9.8f)));
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            var i = _icicles.FindIndex(i => i.icicle == caster);
+            if (i >= 0)
+                _icicles[i] = (caster, Module.CastFinishAt(spell));
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            _icicles.RemoveAll(i => i.icicle == caster);
+        }
+    }
+
+    public override void OnActorDestroyed(Actor actor) => _icicles.RemoveAll(i => i.icicle == actor);
+}
 
 class D142YmirStates : StateMachineBuilder
 {
@@ -69,6 +102,7 @@ class D142YmirStates : StateMachineBuilder
             .ActivateOnEnter<LightningChain>()
             .ActivateOnEnter<Excretion>()
             .ActivateOnEnter<Iceberg>()
+            .ActivateOnEnter<Shardstorm>()
             .Raw.Update = () => AnyDead(module, (uint)OID.Boss) || AnyDead(module, (uint)OID.YmirIce);
     }
 
