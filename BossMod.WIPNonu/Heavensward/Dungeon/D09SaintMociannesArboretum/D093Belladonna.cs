@@ -36,7 +36,24 @@ class Petal(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.
 
 // TODO: Deracinator (BMR SingleTargetInstant) not ported
 
-// TODO: Mildew (BMR GenericAOEs) not ported
+class Mildew(BossModule module) : Components.GenericAOEs(module, AID.Mildew)
+{
+    private readonly List<(Actor bulb, DateTime activation)> _bulbs = [];
+    private static readonly AOEShapeCircle _shape = new(6);
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _bulbs.Select(b => new AOEInstance(_shape, b.bulb.Position, default, b.activation));
+
+    public override void OnActorModelStateChange(Actor actor, byte modelState, byte animState1, byte animState2)
+    {
+        if ((OID)actor.OID != OID.BloatedBulb)
+            return;
+        _bulbs.RemoveAll(b => b.bulb == actor);
+        if (animState1 == 1)
+            _bulbs.Add((actor, WorldState.FutureTime(10)));
+    }
+
+    public override void OnActorDestroyed(Actor actor) => _bulbs.RemoveAll(b => b.bulb == actor);
+}
 
 class D093BelladonnaStates : StateMachineBuilder
 {
@@ -46,7 +63,8 @@ class D093BelladonnaStates : StateMachineBuilder
             .ActivateOnEnter<AtropineSpore>()
             .ActivateOnEnter<SoulVacuum>()
             .ActivateOnEnter<FrondFatale>()
-            .ActivateOnEnter<Petal>();
+            .ActivateOnEnter<Petal>()
+            .ActivateOnEnter<Mildew>();
     }
 }
 

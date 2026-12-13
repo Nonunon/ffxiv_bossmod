@@ -35,7 +35,8 @@ class ExtremelyBadBreath(BossModule module) : Components.StandardAOEs(module, AI
 
 // TODO: EarthyBreath (BMR GenericAOEs) not ported
 
-// TODO: ResinVoidzone (BMR Voidzone) not ported
+class ResinVoidzone(BossModule module) : Components.Voidzone(module, 5, OID.ResinVoidzone, a => a.EventState == 7);
+class RoseHip(BossModule module) : Components.Adds(module, (uint)OID.RoseHip, 1);
 
 class BurrFester(BossModule module) : Components.RaidwideCast(module, AID.BurrFester);
 
@@ -45,7 +46,9 @@ class D091RoseGardenStates : StateMachineBuilder
     {
         TrivialPhase()
             .ActivateOnEnter<BurrFester>()
-            .ActivateOnEnter<ExtremelyBadBreath>();
+            .ActivateOnEnter<ExtremelyBadBreath>()
+            .ActivateOnEnter<ResinVoidzone>()
+            .ActivateOnEnter<RoseHip>();
     }
 }
 

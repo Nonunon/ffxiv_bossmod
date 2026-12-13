@@ -75,7 +75,8 @@ class StingerCell(BossModule module) : Components.Cleave(module, AID.StingerCell
     }
 }
 
-// TODO: Apitoxin (BMR VoidzoneAtCastTarget) not ported
+class Apitoxin(BossModule module) : Components.VoidzoneAtCastTarget(module, 6, AID.Apitoxin, OID.PoisonVoidzone, 0.7f, a => a.EventState == 7);
+class KnightHawk(BossModule module) : Components.Adds(module, (uint)OID.KnightHawk, 1);
 
 class StraightSpindle(BossModule module) : Components.StandardAOEs(module, AID.StraightSpindle, new AOEShapeRect(51.08f, 1.5f));
 class Crossfire(BossModule module) : Components.StandardAOEs(module, AID.Crossfire, new AOEShapeRect(50.5f, 7f));
@@ -89,7 +90,9 @@ class D092QueenHawkStates : StateMachineBuilder
             .ActivateOnEnter<StingerCell>()
             .ActivateOnEnter<StraightSpindle>()
             .ActivateOnEnter<StoneskinPhysical>()
-            .ActivateOnEnter<Crossfire>();
+            .ActivateOnEnter<Crossfire>()
+            .ActivateOnEnter<Apitoxin>()
+            .ActivateOnEnter<KnightHawk>();
     }
 }
 
