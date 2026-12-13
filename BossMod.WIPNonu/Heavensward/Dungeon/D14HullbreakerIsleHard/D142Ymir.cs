@@ -50,12 +50,103 @@ public enum TetherID : uint
 // TODO: HeadSnatch (BMR Cleave) not ported
 class BlanketThunder(BossModule module) : Components.RaidwideCast(module, AID.BlanketThunder);
 class FlashFreeze(BossModule module) : Components.RaidwideCast(module, AID.FlashFreeze);
-class LightningChain(BossModule module) : Components.Chains(module, (uint)TetherID.LightningChain, AID.LightningChain);
+// the tether breaks once the pair is about 14-15y apart
+class LightningChain(BossModule module) : Components.Chains(module, (uint)TetherID.LightningChain, AID.LightningChain)
+{
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Partners[slot].Partner is Actor partner)
+            hints.AddForbiddenZone(ShapeDistance.Circle(partner.Position, 15.5f), WorldState.FutureTime(3));
+    }
+}
 class Excretion(BossModule module) : Components.StandardAOEs(module, AID.Excretion, 3f);
 class Iceberg(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Iceberg, AID.Iceberg, 6f, 5.4f);
 // TODO: ThinIce (BMR ThinIce) not ported
 
-// TODO: Megavolt (BMR BossComponent) not ported
+// marked players stand in a slime puddle: the Fetters it gives makes them immune to the hit 9.2s after the icon
+class Megavolt(BossModule module) : BossComponent(module)
+{
+    private readonly IReadOnlyList<Actor> _slimes = module.Enemies(OID.Slime);
+    private BitMask _targets;
+    private DateTime _activation;
+    private const float SlimeRadius = 2.5f;
+
+    private IEnumerable<Actor> ActiveSlimes => _slimes.Where(s => s.EventState != 7);
+
+    // each marked player without Fetters takes the nearest slime nobody before them took
+    private Actor? AssignedSlime(int slot)
+    {
+        var slimes = ActiveSlimes.ToList();
+        foreach (var (s, p) in Raid.WithSlot())
+        {
+            if (!_targets[s] || p.FindStatus(SID.Fetters) != null)
+                continue;
+            var best = slimes.MinBy(x => (x.Position - p.Position).LengthSq());
+            if (s == slot)
+                return best;
+            if (best != null)
+                slimes.Remove(best);
+        }
+        return null;
+    }
+
+    public override void Update()
+    {
+        if (_targets.Any() && WorldState.CurrentTime > _activation.AddSeconds(3))
+            _targets.Reset();
+    }
+
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (iconID == (uint)IconID.Megavolt && Raid.TryFindSlot(actor.InstanceID, out var slot))
+        {
+            _targets.Set(slot);
+            _activation = WorldState.FutureTime(9.2f);
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == AID.Megavolt && Raid.TryFindSlot(spell.MainTargetID, out var slot))
+            _targets.Clear(slot);
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (_targets[slot] && actor.FindStatus(SID.Fetters) == null)
+            hints.Add("Stand in a slime puddle!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (actor.FindStatus(SID.Fetters) != null)
+            return;
+        if (_targets[slot])
+        {
+            if (AssignedSlime(slot) is Actor slime)
+                hints.GoalZones.Add(AIHints.GoalSingleTarget(slime.Position, 1.5f, 10));
+            return;
+        }
+        foreach (var s in ActiveSlimes)
+            hints.AddForbiddenZone(ShapeDistance.Circle(s.Position, SlimeRadius + 0.5f));
+        foreach (var (s, p) in Raid.WithSlot().Exclude(slot))
+            if (_targets[s])
+                hints.AddForbiddenZone(ShapeDistance.Circle(p.Position, 3.5f), _activation);
+    }
+
+    public override void DrawArenaBackground(int pcSlot, Actor pc)
+    {
+        foreach (var s in ActiveSlimes)
+            Arena.ZoneCircle(s.Position, SlimeRadius, _targets[pcSlot] ? ArenaColor.SafeFromAOE : ArenaColor.AOE);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        foreach (var (s, p) in Raid.WithSlot())
+            if (_targets[s])
+                Arena.AddCircle(p.Position, 3, ArenaColor.Danger);
+    }
+}
 
 class Shardstorm(BossModule module) : Components.GenericAOEs(module, AID.Shardstorm)
 {
@@ -103,6 +194,7 @@ class D142YmirStates : StateMachineBuilder
             .ActivateOnEnter<Excretion>()
             .ActivateOnEnter<Iceberg>()
             .ActivateOnEnter<Shardstorm>()
+            .ActivateOnEnter<Megavolt>()
             .Raw.Update = () => AnyDead(module, (uint)OID.Boss) || AnyDead(module, (uint)OID.YmirIce);
     }
 

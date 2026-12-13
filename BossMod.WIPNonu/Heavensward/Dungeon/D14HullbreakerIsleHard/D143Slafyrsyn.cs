@@ -49,7 +49,17 @@ class BulletHell(BossModule module) : Components.RaidwideCast(module, AID.Bullet
 class GrenadoShot(BossModule module) : Components.StandardAOEs(module, AID.GrenadoShot, 5f);
 // TODO: Heavy was a BMR CleansableDebuff; vbm has no such component
 
-// TODO: GrenadoShotBait (BMR BaitAwayIcon) not ported
+// crosshair on a player (kegs get the same icon), Grenado Shot lands on them 11s later
+class GrenadoShotBait(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeCircle(5), (uint)IconID.Target, AID.GrenadoShot, 11, true)
+{
+    public override Actor? BaitSource(Actor target) => target.Type == ActorType.Player ? Module.Enemies(OID.Mistbeard).FirstOrDefault() : null;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.GrenadoShot)
+            CurrentBaits.Clear();
+    }
+}
 
 class FiresandKegs(BossModule module) : Components.GenericAOEs(module, AID.Explosion)
 {
@@ -85,7 +95,68 @@ class FiresandKegs(BossModule module) : Components.GenericAOEs(module, AID.Explo
     public override void OnActorDestroyed(Actor actor) => _marked.Remove(actor.InstanceID);
 }
 
-// TODO: TreasureChests (BMR BossComponent) not ported
+// Poison Mist: potion chests each cure one player, bomb chests explode
+class TreasureChests(BossModule module) : BossComponent(module)
+{
+    private readonly IReadOnlyList<Actor> _potions = module.Enemies(OID.PotionChest);
+    private readonly IReadOnlyList<Actor> _bombs = module.Enemies(OID.BombChest);
+    private readonly HashSet<ulong> _used = [];
+    private const float BombRadius = 2.5f;
+    private const float PotionRadius = 1.5f;
+
+    private IEnumerable<Actor> Active(IReadOnlyList<Actor> chests) => chests.Where(c => !_used.Contains(c.InstanceID) && c.EventState != 7);
+
+    // each poisoned player takes the nearest potion nobody before them took
+    private Actor? AssignedPotion(int slot)
+    {
+        var potions = Active(_potions).ToList();
+        foreach (var (s, p) in Raid.WithSlot())
+        {
+            if (p.FindStatus(SID.DirtyVenom) == null)
+                continue;
+            var best = potions.MinBy(x => (x.Position - p.Position).LengthSq());
+            if (s == slot)
+                return best;
+            if (best != null)
+                potions.Remove(best);
+        }
+        return null;
+    }
+
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        if ((OID)actor.OID is OID.PotionChest or OID.BombChest && state is 0x01000200u or 0x04000800u)
+            _used.Add(actor.InstanceID);
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Active(_bombs).Any(b => actor.Position.InCircle(b.Position, BombRadius)))
+            hints.Add("Avoid bomb chest!");
+        if (actor.FindStatus(SID.DirtyVenom) != null && Active(_potions).Any())
+            hints.Add("Touch a potion chest to cure the poison!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var b in Active(_bombs))
+            hints.AddForbiddenZone(ShapeDistance.Circle(b.Position, BombRadius));
+        if (actor.FindStatus(SID.DirtyVenom) != null && AssignedPotion(slot) is Actor potion)
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(potion.Position, 1, 10));
+    }
+
+    public override void DrawArenaBackground(int pcSlot, Actor pc)
+    {
+        foreach (var b in Active(_bombs))
+            Arena.ZoneCircle(b.Position, BombRadius, ArenaColor.AOE);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        foreach (var p in Active(_potions))
+            Arena.AddCircle(p.Position, PotionRadius, ArenaColor.Safe);
+    }
+}
 
 class D143SlafyrsynStates : StateMachineBuilder
 {
@@ -98,6 +169,8 @@ class D143SlafyrsynStates : StateMachineBuilder
             .ActivateOnEnter<BulletHell>()
             .ActivateOnEnter<GrenadoShot>()
             .ActivateOnEnter<FiresandKegs>()
+            .ActivateOnEnter<GrenadoShotBait>()
+            .ActivateOnEnter<TreasureChests>()
             .Raw.Update = module.Finished;
     }
 }
