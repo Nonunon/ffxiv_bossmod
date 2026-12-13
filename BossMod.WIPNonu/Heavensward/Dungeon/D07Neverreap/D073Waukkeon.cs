@@ -33,6 +33,31 @@ class Turbine(BossModule module) : Components.RaidwideCast(module, AID.Turbine);
 class Aero(BossModule module) : Components.SingleTargetCast(module, AID.Aero);
 
 class Ability74Degrees(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeRect(25, 3), (uint)IconID.Icon1, AID.Ability74Degrees, 4.4f);
+// after Deep Depression he rushes around until Turbine, Vacuum Wave going off 1-2y from him the whole time
+class VacuumWave(BossModule module) : Components.GenericAOEs(module, AID.VacuumWave)
+{
+    private bool _active;
+    private static readonly AOEShapeCircle _shape = new(7);
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (_active)
+            yield return new(_shape, Module.PrimaryActor.Position, default, WorldState.FutureTime(1));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == AID.DeepDepression)
+            _active = true;
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.Turbine)
+            _active = false;
+    }
+}
+
 class DivineWind(BossModule module) : Components.Voidzone(module, 6, OID.DivineWind, moveHintLength: 2);
 
 class DivineMistAdds(BossModule module) : Components.Adds(module, (uint)OID.DivineMist, 2);
@@ -49,7 +74,8 @@ class D073WaukkeonStates : StateMachineBuilder
             .ActivateOnEnter<Turbine>()
             .ActivateOnEnter<Aero>()
             .ActivateOnEnter<Ability74Degrees>()
-            .ActivateOnEnter<DivineWind>();
+            .ActivateOnEnter<DivineWind>()
+            .ActivateOnEnter<VacuumWave>();
     }
 }
 
