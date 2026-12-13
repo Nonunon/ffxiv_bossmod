@@ -118,6 +118,8 @@ class OneOneOneOneTonzeSwing(BossModule module) : BossComponent(module)
     }
 }
 
+class Feast(BossModule module) : Components.CastHint(module, AID.Feast, "Kill the add before it gets eaten!");
+class FeastAdds(BossModule module) : Components.AddsMulti(module, [OID.FlawedShabti, OID.ContinuumConservator, OID.FlawedNaga, OID.Urstrix], 1);
 class DisorientingGroan(BossModule module) : Components.KnockbackFromCastTarget(module, AID.DisorientingGroan, 20f, stopAtWall: true);
 
 class D082MinotaurStates : StateMachineBuilder
@@ -129,7 +131,9 @@ class D082MinotaurStates : StateMachineBuilder
             .ActivateOnEnter<OneOneTonzeSwipe>()
             .ActivateOnEnter<OneOneOneTonzeSwing>()
             .ActivateOnEnter<DisorientingGroan>()
-            .ActivateOnEnter<TenTonzeSlash>();
+            .ActivateOnEnter<TenTonzeSlash>()
+            .ActivateOnEnter<Feast>()
+            .ActivateOnEnter<FeastAdds>();
     }
 }
 
