@@ -46,7 +46,61 @@ class AmdaporiGargoyle(BossModule module) : Components.Adds(module, (uint)OID.Am
 class AncientHolyVisual(BossModule module) : Components.RaidwideCast(module, AID.AncientHolyVisual, "Kill the sphere!");
 class ArcaneSphere(BossModule module) : Components.Adds(module, (uint)OID.ArcaneSphere, 2);
 
-// TODO: Orbs (BMR BossComponent) not ported
+// orbs grow until they explode on everyone; step in to pop them early, but not with the matching resistance down from Ancient Libra
+class Orbs(BossModule module) : BossComponent(module)
+{
+    private readonly IReadOnlyList<Actor> _wind = module.Enemies(OID.WindOrb);
+    private readonly IReadOnlyList<Actor> _stone = module.Enemies(OID.StoneOrb);
+    private readonly IReadOnlyList<Actor> _holy = module.Enemies(OID.HolyOrb);
+    private readonly HashSet<ulong> _done = [];
+
+    private IEnumerable<Actor> ActiveOrbs => _wind.Concat(_stone).Concat(_holy).Where(o => !_done.Contains(o.InstanceID) && o.EventState != 7);
+
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        if ((OID)actor.OID is OID.WindOrb or OID.StoneOrb or OID.HolyOrb && state is 0x00010002u or 0x01000200u)
+            _done.Add(actor.InstanceID);
+    }
+
+    private static bool SafeToPop(Actor orb, Actor player) => (OID)orb.OID switch
+    {
+        OID.WindOrb => player.FindStatus(SID.WindResistanceDownII) == null,
+        OID.StoneOrb => player.FindStatus(SID.EarthResistanceDownII) == null,
+        _ => true
+    };
+
+    // nearest safe non-tank, the tank only if nobody else can
+    private Actor? Popper(Actor orb) => Raid.WithoutSlot().Where(p => SafeToPop(orb, p)).OrderBy(p => p.InstanceID == Module.PrimaryActor.TargetID).ThenBy(p => (p.Position - orb.Position).LengthSq()).FirstOrDefault();
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (ActiveOrbs.Any())
+            hints.Add("Pop the orbs before they explode!");
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (ActiveOrbs.Any(o => Popper(o) == actor))
+            hints.Add("Pop the orb!", false);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var o in ActiveOrbs)
+        {
+            if (!SafeToPop(o, actor))
+                hints.AddForbiddenZone(ShapeDistance.Circle(o.Position, 2));
+            else if (Popper(o) == actor)
+                hints.GoalZones.Add(AIHints.GoalSingleTarget(o.Position, 1, 10));
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        foreach (var o in ActiveOrbs)
+            Arena.AddCircle(o.Position, 1.5f, !SafeToPop(o, pc) ? ArenaColor.Danger : Popper(o) == pc ? ArenaColor.Safe : ArenaColor.Object);
+    }
+}
 
 class D122WingedLionStates : StateMachineBuilder
 {
@@ -58,7 +112,8 @@ class D122WingedLionStates : StateMachineBuilder
             .ActivateOnEnter<AncientLibra>()
             .ActivateOnEnter<AmdaporiGargoyle>()
             .ActivateOnEnter<AncientHolyVisual>()
-            .ActivateOnEnter<ArcaneSphere>();
+            .ActivateOnEnter<ArcaneSphere>()
+            .ActivateOnEnter<Orbs>();
     }
 }
 

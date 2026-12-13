@@ -45,14 +45,36 @@ public enum IconID : uint
 }
 
 class Glory(BossModule module) : Components.StandardAOEs(module, AID.Glory, new AOEShapeCone(42.7f, 45f.Degrees()));
-class CureIII(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.CureIII, AID.CureIII, 10f, 3.5f);
+// the icon can come without a cast when Kuribu dies or revives during it
+class CureIII(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.CureIII, AID.CureIII, 10f, 3.5f)
+{
+    public override void Update() => Spreads.RemoveAll(s => s.Activation < WorldState.FutureTime(-1.5f));
+}
 class CureIVDark(BossModule module) : Components.ProximityAOEs(module, AID.CureIVDark, 15f);
 
 class Puttos(BossModule module) : Components.AddsMulti(module, [OID.HighPutto, OID.LowPutto], 2);
 
 class RegenBleed(BossModule module) : Components.VoidzoneAtCastTarget(module, 8, AID.RegenReverse, OID.RegenBleed, 0.2f);
 
-// TODO: RegenHeal (BMR BossComponent) not ported
+// Regen heals Kuribu while she stands in it, so the tank drags her out
+class RegenHeal(BossModule module) : BossComponent(module)
+{
+    private readonly IReadOnlyList<Actor> _zones = module.Enemies(OID.RegenHeal);
+    private IEnumerable<Actor> Active => _zones.Where(z => z.EventState != 7);
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (actor.InstanceID == Module.PrimaryActor.TargetID && Active.Any(z => Module.PrimaryActor.Position.InCircle(z.Position, 8)))
+            hints.Add("Pull Kuribu out of the Regen circle!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (actor.InstanceID == Module.PrimaryActor.TargetID)
+            foreach (var z in Active)
+                hints.AddForbiddenZone(ShapeDistance.Circle(z.Position, 12));
+    }
+}
 
 class CureIVLight(BossModule module) : Components.CastCounter(module, AID.CureIVLight)
 {
@@ -110,6 +132,7 @@ class D123KuribuStates : StateMachineBuilder
             .ActivateOnEnter<CureIVLight>()
             .ActivateOnEnter<Puttos>()
             .ActivateOnEnter<RegenBleed>()
+            .ActivateOnEnter<RegenHeal>()
             .Raw.Update = () =>
             {
                 var boss = module.PrimaryActor;
