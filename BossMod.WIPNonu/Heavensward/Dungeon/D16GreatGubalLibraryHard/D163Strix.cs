@@ -52,16 +52,96 @@ class GravityDrop(BossModule module) : Components.StandardAOEs(module, AID.Gravi
 class MeteorImpact(BossModule module) : Components.ProximityAOEs(module, AID.MeteorImpact, 15f);
 class Comet(BossModule module) : Components.StandardAOEs(module, AID.Comet, 4f);
 
-// TODO: PropertyCircles (BMR BossComponent) not ported
+// standing in a circle of the right kind gives the status that makes the next property harmless
+abstract class PropertyCircles(BossModule module, OID circleOID, SID statusID, AID resolveCast, AID resolveEvent, float radius, string hint) : BossComponent(module)
+{
+    private readonly IReadOnlyList<Actor> _circles = module.Enemies(circleOID);
+    private DateTime _activation;
 
-// TODO: Quakes (BMR PropertyCircles) not ported
-// TODO: Tornados (BMR PropertyCircles) not ported
+    private IEnumerable<Actor> ActiveCircles => _circles.Where(c => c.EventState != 7);
 
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == resolveCast)
+            _activation = Module.CastFinishAt(spell);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == resolveEvent)
+            _activation = default;
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (_activation != default && ActiveCircles.Any())
+            hints.Add(hint, actor.FindStatus(statusID) == null);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var circles = ActiveCircles.ToList();
+        if (_activation != default && circles.Count > 0 && actor.FindStatus(statusID) == null)
+            hints.AddForbiddenZone(ShapeDistance.Union([.. circles.Select(c => ShapeDistance.Circle(c.Position, radius - 0.5f))]).Inverted(), _activation);
+    }
+
+    public override void DrawArenaBackground(int pcSlot, Actor pc)
+    {
+        foreach (var c in ActiveCircles)
+        {
+            if (_activation != default)
+                Arena.ZoneCircle(c.Position, radius, ArenaColor.SafeFromAOE);
+            else
+                Arena.AddCircle(c.Position, radius, ArenaColor.Object);
+        }
+    }
+}
+
+class Quakes(BossModule module) : PropertyCircles(module, OID.LevitationCircle, SID.Levitation, AID.Quakes, AID.Quakes, 6, "Stand in a levitation circle!");
+class Tornados(BossModule module) : PropertyCircles(module, OID.GravityCircle, SID.Leaden, AID.TornadosVisual, AID.Tornados, 5, "Stand in a gravity circle!");
 // TODO: WaterCircles (BMR BossComponent) not ported
 
 // TODO: TornadosSpread (BMR GenericStackSpread) not ported
 
-// TODO: EclipticMeteor (BMR GenericLineOfSightAOE) not ported
+class EclipticMeteor(BossModule module) : Components.GenericLineOfSightAOE(module, AID.EclipticMeteor, 100, false)
+{
+    private static readonly WPos _origin = new(364, -154);
+    private Actor? _caster;
+
+    private void Refresh()
+    {
+        if (_caster?.CastInfo == null)
+            return;
+        var blockers = Module.Enemies(OID.Meteor).Where(m => !m.IsDeadOrDestroyed).Select(m => (m.Position, m.HitboxRadius)).ToList();
+        if (blockers.Count > 0)
+            Modify(_origin, blockers, Module.CastFinishAt(_caster.CastInfo, 1));
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.EclipticMeteorVisual)
+        {
+            _caster = caster;
+            Refresh();
+        }
+    }
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID == OID.Meteor)
+            Refresh();
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            _caster = null;
+            Modify(null, []);
+        }
+    }
+}
 
 class D163StrixStates : StateMachineBuilder
 {
@@ -74,7 +154,10 @@ class D163StrixStates : StateMachineBuilder
             .ActivateOnEnter<LevitationDrop>()
             .ActivateOnEnter<GravityDrop>()
             .ActivateOnEnter<MeteorImpact>()
-            .ActivateOnEnter<Comet>();
+            .ActivateOnEnter<Comet>()
+            .ActivateOnEnter<Quakes>()
+            .ActivateOnEnter<Tornados>()
+            .ActivateOnEnter<EclipticMeteor>();
     }
 }
 
