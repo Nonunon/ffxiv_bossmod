@@ -80,10 +80,48 @@ class EarthShaker(BossModule module) : Components.BaitAwayIcon(module, new AOESh
     public override Actor? BaitSource(Actor target) => ((T05Sephirot)Module).BossP3();
 }
 
-// TODO: DaatSpread (BMR GenericStackSpread) not ported
+// the tank cast is followed by three random 5y hits, so everyone spreads until they land
+class DaatSpread(BossModule module) : Components.GenericStackSpread(module)
+{
+    private int _randomHits;
 
-// TODO: Ascension (BMR GenericAOEs) not ported; drawn from the cast instead
-class Ascension(BossModule module) : Components.StandardAOEs(module, AID.Ascension, 6);
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.DaatMT)
+        {
+            var activation = Module.CastFinishAt(spell, 1.1f);
+            Spreads.AddRange(Raid.WithoutSlot().Select(p => new Spread(p, 5, activation)));
+            _randomHits = 0;
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == AID.DaatRandom && ++_randomHits >= 3)
+            Spreads.Clear();
+    }
+}
+
+// the wind circle lifts players up, standing in it dodges Pillar of Severity
+class Ascension(BossModule module) : Components.GenericAOEs(module, AID.Ascension, invertedText: "Stand in the Ascension circle!")
+{
+    private AOEInstance? _aoe;
+    private static readonly AOEShapeCircle _shape = new(6);
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Utils.ZeroOrOne(_aoe);
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action == WatchedAction)
+            _aoe = new(_shape, caster.Position, default, Module.CastFinishAt(spell), ArenaColor.SafeFromAOE, Inverted: true);
+    }
+
+    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action == WatchedAction)
+            _aoe = null;
+    }
+}
 
 class T05SephirotStates : StateMachineBuilder
 {
@@ -103,6 +141,7 @@ class T05SephirotStates : StateMachineBuilder
             .ActivateOnEnter<ChesedGevurah>()
             .ActivateOnEnter<FiendishWail>()
             .ActivateOnEnter<DaatMT>()
+            .ActivateOnEnter<DaatSpread>()
             .ActivateOnEnter<Revelation>()
             .ActivateOnEnter<EarthShaker>()
             .Raw.Update = () => module.BossP3()?.IsDeadOrDestroyed ?? false;
