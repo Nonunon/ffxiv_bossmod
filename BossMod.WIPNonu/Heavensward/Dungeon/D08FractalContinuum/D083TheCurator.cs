@@ -60,7 +60,17 @@ class Educator(BossModule module) : Components.GenericAOEs(module)
         return center + new WDir(x, z);
     }
 
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoes;
+    // broken tiles hurt (Broken Glass) until the director resets the floor
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        foreach (var a in _aoes)
+            yield return a;
+        if (activeCells.NumSetBits() == 16)
+            yield break;
+        for (var i = 0; i < 16; ++i)
+            if (activeCells[i])
+                yield return new(square, CellCenter(i));
+    }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
@@ -75,7 +85,6 @@ class Educator(BossModule module) : Components.GenericAOEs(module)
                 activeCells[(columnStart << 2) | i] = true;
                 activeCells[(i << 2) | rowStart] = true;
             }
-            UpdateArenaBounds();
         }
         else if (id == (uint)AID.TheEducatorBootSequence)
         {
@@ -106,7 +115,6 @@ class Educator(BossModule module) : Components.GenericAOEs(module)
         {
             var index = CellIndex(caster.Position);
             activeCells[index] = true;
-            UpdateArenaBounds();
         }
     }
 
@@ -119,11 +127,6 @@ class Educator(BossModule module) : Components.GenericAOEs(module)
         activeCells = default;
         Arena.Bounds = new ArenaBoundsSquare(19.5f);
         Arena.Center = center;
-    }
-
-    private void UpdateArenaBounds()
-    {
-        // TODO: BMR cut the broken tiles (activeCells) out of the arena with its shape builder
     }
 }
 
