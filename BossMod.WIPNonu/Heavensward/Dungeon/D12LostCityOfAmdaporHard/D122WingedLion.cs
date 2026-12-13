@@ -47,14 +47,22 @@ class AncientHolyVisual(BossModule module) : Components.RaidwideCast(module, AID
 class ArcaneSphere(BossModule module) : Components.Adds(module, (uint)OID.ArcaneSphere, 2);
 
 // orbs grow until they explode on everyone; step in to pop them early, but not with the matching resistance down from Ancient Libra
+// (wind down skips aero orbs, earth down skips stone orbs); the healer goes first, DPS join after 2s, the tank after 4s
 class Orbs(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _wind = module.Enemies(OID.WindOrb);
     private readonly IReadOnlyList<Actor> _stone = module.Enemies(OID.StoneOrb);
     private readonly IReadOnlyList<Actor> _holy = module.Enemies(OID.HolyOrb);
     private readonly HashSet<ulong> _done = [];
+    private readonly Dictionary<ulong, DateTime> _spawned = [];
 
     private IEnumerable<Actor> ActiveOrbs => _wind.Concat(_stone).Concat(_holy).Where(o => !_done.Contains(o.InstanceID) && o.EventState != 7);
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID is OID.WindOrb or OID.StoneOrb or OID.HolyOrb)
+            _spawned[actor.InstanceID] = WorldState.CurrentTime;
+    }
 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
@@ -69,8 +77,21 @@ class Orbs(BossModule module) : BossComponent(module)
         _ => true
     };
 
-    // nearest safe non-tank, the tank only if nobody else can
-    private Actor? Popper(Actor orb) => Raid.WithoutSlot().Where(p => SafeToPop(orb, p)).OrderBy(p => p.InstanceID == Module.PrimaryActor.TargetID).ThenBy(p => (p.Position - orb.Position).LengthSq()).FirstOrDefault();
+    private float Age(Actor orb) => _spawned.TryGetValue(orb.InstanceID, out var t) ? (float)(WorldState.CurrentTime - t).TotalSeconds : 10;
+
+    private static float JoinDelay(Actor player) => player.Role switch
+    {
+        Role.Healer => 0,
+        Role.Tank => 4,
+        _ => 2
+    };
+
+    // nearest safe player whose turn has come
+    private Actor? Popper(Actor orb)
+    {
+        var age = Age(orb);
+        return Raid.WithoutSlot().Where(p => SafeToPop(orb, p) && JoinDelay(p) <= age).MinBy(p => (p.Position - orb.Position).LengthSq());
+    }
 
     public override void AddGlobalHints(GlobalHints hints)
     {
