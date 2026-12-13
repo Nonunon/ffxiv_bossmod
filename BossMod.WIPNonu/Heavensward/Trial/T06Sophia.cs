@@ -151,18 +151,164 @@ class DivineSpark(BossModule module) : Components.CastGaze(module, AID.DivineSpa
 class CureII(BossModule module) : Components.CastInterruptHint(module, AID.CureII);
 class GnosticSpear(BossModule module) : Components.StandardAOEs(module, AID.GnosticSpear, new AOEShapeRect(20.75f, 2f));
 
-// TODO: RingOfPain (BMR VoidzoneAtCastTarget) not ported; the lingering voidzone is not drawn, only the cast
-class RingOfPain(BossModule module) : Components.StandardAOEs(module, AID.RingOfPain, 5);
+class RingOfPain(BossModule module) : Components.VoidzoneAtCastTarget(module, 5, AID.RingOfPain, OID.RingOfPain, 1.7f, a => a.EventState == 7);
 
-// TODO: Demiurges (BMR DirectionalParry) not ported
+class Demiurges(BossModule module) : Components.DirectionalParry(module, (uint)OID.TheFirstDemiurge)
+{
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        var sides = (AID)spell.Action.ID switch
+        {
+            AID.VerticalKenoma => Side.Front | Side.Back,
+            AID.HorizontalKenoma => Side.Left | Side.Right,
+            _ => Side.None
+        };
+        if (sides != Side.None)
+            PredictParrySide(caster.InstanceID, sides);
+    }
+}
 
-// TODO: Pairs (BMR BossComponent) not ported
+// two colours of marker, each player has to stand next to someone of the other colour and away from their own
+class Pairs(BossModule module) : BossComponent(module)
+{
+    private const float Radius = 4;
+    private BitMask _players1;
+    private BitMask _players2;
 
-// TODO: Tilt (BMR GenericKnockback) not ported
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (!Raid.TryFindSlot(actor.InstanceID, out var slot))
+            return;
+        if (iconID == (uint)IconID.Pairs1)
+            _players1.Set(slot);
+        else if (iconID == (uint)IconID.Pairs2)
+            _players2.Set(slot);
+    }
 
-// TODO: ScalesOfWisdom (BMR Tilt) not ported
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID is AID.DischordantDamnation1 or AID.DischordantCleansing1 or AID.DischordantDamnation2 or AID.DischordantCleansing2)
+        {
+            _players1.Reset();
+            _players2.Reset();
+        }
+    }
 
-// TODO: Quasar (BMR Tilt) not ported
+    private bool AtRisk(int slot, Actor actor)
+    {
+        var same = _players1[slot] ? _players1 : _players2;
+        var opposite = _players1[slot] ? _players2 : _players1;
+        var paired = false;
+        foreach (var (s, p) in Raid.WithSlot().Exclude(slot).InRadius(actor.Position, Radius))
+        {
+            if (same[s])
+                return true;
+            paired |= opposite[s];
+        }
+        return !paired;
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if ((_players1 | _players2)[slot] && AtRisk(slot, actor))
+            hints.Add("Stack with opposite color!");
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        var all = _players1 | _players2;
+        if (!all[pcSlot])
+            return;
+        foreach (var (s, p) in Raid.WithSlot().Exclude(pcSlot).IncludedInMask(all))
+            Arena.AddCircle(p.Position, Radius, _players1[s] == _players1[pcSlot] ? ArenaColor.Danger : ArenaColor.Safe);
+    }
+}
+
+// the scales tilt the whole arena towards the heavier side and everyone slides that way
+abstract class Tilt(BossModule module, bool walls) : Components.Knockback(module, AID.QuasarTilt, stopAtWall: walls)
+{
+    protected const float DistanceShort = 19;
+    protected const float DistanceLong = 25;
+    protected float Distance;
+    protected Angle Direction;
+    protected DateTime Activation;
+
+    public override IEnumerable<Source> Sources(int slot, Actor actor)
+    {
+        if (Distance > 0)
+            yield return new(Module.Center, Distance, Activation, null, Direction, Kind.DirForward);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if (spell.Action == WatchedAction)
+            Distance = 0;
+    }
+}
+
+class ScalesOfWisdom(BossModule module) : Tilt(module, true)
+{
+    private bool _active;
+    private int _tilts;
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.ScalesOfWisdomStart:
+                _active = true;
+                _tilts = 0;
+                Distance = DistanceShort;
+                Direction = -90.Degrees();
+                Activation = WorldState.FutureTime(7.9f);
+                break;
+            case AID.QuasarTilt:
+                if (_active && ++_tilts == 1)
+                {
+                    Distance = DistanceShort;
+                    Direction = 90.Degrees();
+                    Activation = WorldState.FutureTime(5);
+                }
+                break;
+            case AID.ScalesOfWisdomRaidwide:
+                _active = false;
+                break;
+        }
+    }
+}
+
+// each meteor lands on one pan; one extra on a side is a short slide, two or more is a long one
+class Quasar(BossModule module) : Tilt(module, false)
+{
+    private int _left;
+    private int _right;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID != AID.QuasarMeteor)
+            return;
+        if (spell.LocXZ.X < Module.Center.X)
+            ++_left;
+        else
+            ++_right;
+        var diff = Math.Abs(_left - _right);
+        Distance = diff == 0 ? 0 : diff == 1 ? DistanceShort : DistanceLong;
+        Direction = (_left > _right ? -90 : 90).Degrees();
+        Activation = Module.CastFinishAt(spell, 0.7f);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if (spell.Action == WatchedAction)
+        {
+            _left = 0;
+            _right = 0;
+        }
+    }
+}
 
 class T06SophiaStates : StateMachineBuilder
 {
@@ -170,6 +316,10 @@ class T06SophiaStates : StateMachineBuilder
     {
         TrivialPhase()
             .ActivateOnEnter<RingOfPain>()
+            .ActivateOnEnter<Demiurges>()
+            .ActivateOnEnter<Pairs>()
+            .ActivateOnEnter<ScalesOfWisdom>()
+            .ActivateOnEnter<Quasar>()
             .ActivateOnEnter<ThunderIII>()
             .ActivateOnEnter<AeroIII>()
             .ActivateOnEnter<ThunderII>()
