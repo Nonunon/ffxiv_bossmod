@@ -35,6 +35,8 @@ public enum AID : uint
     DemonicDive = 7717,
     Sarva2 = 7719,
     IceAndFire = 7720,
+    BitingHalberd = 7721, // BossP2->self, 5.0s cast, range 50+R 270-degree cone
+    TailEnd = 7722, // BossP2->self, 5.0s cast, range 15 circle
     Ciclicle = 7723,
     SouthernCrossVisual = 7724,
     SouthernCross = 7725,
@@ -54,6 +56,8 @@ public enum AID : uint
     InfiniteIce = 7771,
     TheSouthStar = 7772,
     TheNorthStar = 7773,
+    TheSouthStarFail = 7774, // Helper->self, no cast, range 100 circle, tower soaked wrong or not at all
+    TheNorthStarFail = 7775, // Helper->self, no cast, range 100 circle, tower soaked wrong or not at all
     BrokenSeal = 7776
 }
 
@@ -74,13 +78,60 @@ class MetalCutterP2(BossModule module) : Components.Cleave(module, AID.MetalCutt
 class FlareStar(BossModule module) : Components.StandardAOEs(module, AID.FlareStar, 6f);
 class TwinSpiritFirst(BossModule module) : Components.ChargeAOEs(module, AID.TwinSpiritFirst, 5);
 class TwinSpiritSecond(BossModule module) : Components.ChargeAOEs(module, AID.TwinSpiritSecond, 5);
-class DemonicDive(BossModule module) : Components.StackWithIcon(module, (uint)IconID.DemonicDive, AID.DemonicDive, 7f, 5.2f, 7);
+// the dive lands on a location, not on the marked healer, so the stock clear-by-target never fires
+class DemonicDive(BossModule module) : Components.StackWithIcon(module, (uint)IconID.DemonicDive, AID.DemonicDive, 7f, 5.2f, 7)
+{
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == StackAction)
+        {
+            Stacks.Clear();
+            ++NumFinishedStacks;
+        }
+    }
+}
 class Ciclicle(BossModule module) : Components.StandardAOEs(module, AID.Ciclicle, new AOEShapeDonut(10f, 20f));
 class SouthernCross(BossModule module) : Components.StandardAOEs(module, AID.SouthernCross, 6f);
 class Comet(BossModule module) : Components.StandardAOEs(module, AID.Comet, 4f);
 class MeracydianMeteor(BossModule module) : Components.CastHint(module, AID.MeracydianMeteor, "Kill the Execrated Wit!", true);
 class Tyrfing(BossModule module) : Components.SingleTargetCast(module, AID.Tyrfing);
-// TODO: FireIII (BMR Cleave) not ported
+// Fire III is a 5y circle on the Tyrfing target about 5s after the combo ends
+class FireIII(BossModule module) : Components.GenericBaitAway(module, AID.FireIII, centerAtTarget: true)
+{
+    private static readonly AOEShapeCircle _shape = new(5);
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.Tyrfing && WorldState.Actors.Find(spell.TargetID) is var target && target != null)
+        {
+            CurrentBaits.Clear();
+            CurrentBaits.Add(new(caster, target, _shape, Module.CastFinishAt(spell, 5.3f)));
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            CurrentBaits.Clear();
+        }
+    }
+}
+
+class BitingHalberd(BossModule module) : Components.StandardAOEs(module, AID.BitingHalberd, new AOEShapeCone(55.27f, 135.Degrees()));
+class TailEnd(BossModule module) : Components.StandardAOEs(module, AID.TailEnd, 15);
+
+// Ahura Mazda hits everyone 9.6s after the third Sarva (9.4-9.7 over nine logs)
+class AhuraMazda(BossModule module) : Components.RaidwideInstant(module, AID.AhuraMazda, 9.6f)
+{
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if ((AID)spell.Action.ID == AID.Sarva3)
+            Activation = WorldState.FutureTime(Delay);
+    }
+}
 class WaveCannon(BossModule module) : Components.StandardAOEs(module, AID.WaveCannon, new AOEShapeRect(55.3f, 5f));
 
 class FlamingHalberd(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.FlamingHalberd, AID.FlamingHalberd, 12f, 5.1f)
@@ -131,6 +182,7 @@ class BrokenSeal(BossModule module) : BossComponent(module)
     private readonly IReadOnlyList<Actor> _fireTowers = module.Enemies(OID.FireTower);
     private readonly IReadOnlyList<Actor> _iceTowers = module.Enemies(OID.IceTower);
     private const float Radius = 2;
+    private DateTime _activation;
 
     private IReadOnlyList<Actor>? Towers(Actor actor) => actor.FindStatus(SID.InfiniteFire) != null ? _fireTowers : actor.FindStatus(SID.InfiniteIce) != null ? _iceTowers : null;
 
@@ -139,6 +191,30 @@ class BrokenSeal(BossModule module) : BossComponent(module)
         var active = Towers(actor)?.Where(t => t.EventState != 7).ToList();
         if (active is { Count: > 0 } && !active.Any(t => actor.Position.InCircle(t.Position, Radius)))
             hints.Add("Soak the tower!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var own = Towers(actor);
+        var activation = _activation == default ? WorldState.FutureTime(15) : _activation;
+        foreach (var t in _fireTowers.Concat(_iceTowers).Where(t => t.EventState != 7))
+            if (own == null || !own.Contains(t))
+                hints.AddForbiddenZone(ShapeDistance.Circle(t.Position, Radius + 1), activation);
+        var mine = own?.Where(t => t.EventState != 7).ToList();
+        if (mine is { Count: > 0 })
+            hints.AddForbiddenZone(ShapeDistance.Union([.. mine.Select(t => ShapeDistance.Circle(t.Position, Radius - 0.5f))]).Inverted(), activation);
+    }
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID is OID.FireTower or OID.IceTower)
+            _activation = WorldState.FutureTime(15.4f);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID is AID.TheSouthStar or AID.TheNorthStar)
+            _activation = default;
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
@@ -177,7 +253,11 @@ class T07ZurvanStates : StateMachineBuilder
             .ActivateOnEnter<FlamingHalberdVoidzone>()
             .ActivateOnEnter<IcyVoidzone>()
             .ActivateOnEnter<SouthernCrossVoidzone>()
-            .ActivateOnEnter<BrokenSeal>(), "Single phase")
+            .ActivateOnEnter<BrokenSeal>()
+            .ActivateOnEnter<FireIII>()
+            .ActivateOnEnter<BitingHalberd>()
+            .ActivateOnEnter<TailEnd>()
+            .ActivateOnEnter<AhuraMazda>(), "Single phase")
             .Raw.Update = () =>
             {
                 var p2 = module.Enemies((uint)OID.BossP2);
