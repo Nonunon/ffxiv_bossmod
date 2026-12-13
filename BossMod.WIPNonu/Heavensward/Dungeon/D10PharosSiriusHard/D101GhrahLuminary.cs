@@ -46,9 +46,55 @@ class DamnationDive(BossModule module) : Components.StandardAOEs(module, AID.Dam
 class CorruptionTransformed(BossModule module) : Components.Adds(module, (uint)OID.CorruptionTransformed, 3);
 class CorruptionAdds(BossModule module) : Components.AddsMulti(module, [(uint)OID.CorruptionSpider, (uint)OID.CorruptionRaptor], 2);
 
-// TODO: PoisonPuddle (BMR Voidzone) not ported
+class PoisonPuddle(BossModule module) : Components.Voidzone(module, 3, OID.PoisonPuddle, a => a.EventState == 7);
 
-// TODO: Prey (BMR BossComponent) not ported
+// Prey passes on contact: run it into one of the passive mobs circling the room before Aetheric Mimicry goes off
+class Prey(BossModule module) : BossComponent(module)
+{
+    private readonly IReadOnlyList<Actor> _screamers = module.Enemies(OID.SiriusScreamer);
+    private readonly IReadOnlyList<Actor> _spiders = module.Enemies(OID.Spider);
+    private readonly Dictionary<ulong, ulong> _tethers = [];
+
+    private bool IsAlreadyTargeted(Actor mob) => mob.FindStatus(SID.Prey) != null || _tethers.ContainsValue(mob.InstanceID);
+    private IEnumerable<Actor> FreeMobs => _screamers.Concat(_spiders).Where(m => !m.IsDead && !IsAlreadyTargeted(m));
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.Targeting)
+            _tethers[source.InstanceID] = tether.Target;
+    }
+
+    public override void OnUntethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.Targeting)
+            _tethers.Remove(source.InstanceID);
+    }
+
+    public override void OnActorDestroyed(Actor actor) => _tethers.Remove(actor.InstanceID);
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (actor.FindStatus(SID.Prey) != null)
+            hints.Add("Pass Prey to a circling mob!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (actor.FindStatus(SID.Prey) != null && FreeMobs.MinBy(m => (m.Position - actor.Position).LengthSq()) is Actor mob)
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(mob.Position, 1.5f, 10));
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (pc.FindStatus(SID.Prey) == null)
+            return;
+        foreach (var m in FreeMobs)
+        {
+            Arena.Actor(m, ArenaColor.Safe, true);
+            Arena.AddCircle(m.Position, m.HitboxRadius + 0.5f, ArenaColor.Safe);
+        }
+    }
+}
 
 class D101GhrahLuminaryStates : StateMachineBuilder
 {
@@ -60,7 +106,9 @@ class D101GhrahLuminaryStates : StateMachineBuilder
             .ActivateOnEnter<LuminousLancet>()
             .ActivateOnEnter<DamnationDive>()
             .ActivateOnEnter<CorruptionTransformed>()
-            .ActivateOnEnter<CorruptionAdds>();
+            .ActivateOnEnter<CorruptionAdds>()
+            .ActivateOnEnter<PoisonPuddle>()
+            .ActivateOnEnter<Prey>();
     }
 }
 

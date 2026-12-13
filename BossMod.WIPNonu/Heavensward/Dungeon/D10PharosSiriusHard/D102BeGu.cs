@@ -67,7 +67,15 @@ class TitansAnger(BossModule module) : Components.StandardAOEs(module, AID.Titan
 class CorruptedGel(BossModule module) : Components.Adds(module, (uint)OID.CorruptedGel, 1);
 class Furnaceman(BossModule module) : Components.Adds(module, (uint)OID.Furnaceman, 2);
 
-// TODO: AlchemyEngine (BMR Adds) not ported
+// tethered to the boss, the wiki says destroy them immediately
+class AlchemyEngine(BossModule module) : Components.Adds(module, (uint)OID.AlchemyEngine, 3)
+{
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (Actors.Any(a => !a.IsDead))
+            hints.Add("Destroy the Alchemy Engines!");
+    }
+}
 
 class ShockingCounter(BossModule module) : BossComponent(module)
 {
@@ -90,7 +98,47 @@ class ShockingCounter(BossModule module) : BossComponent(module)
     }
 }
 
-// TODO: Plumes (BMR BossComponent) not ported
+// fissures leak aether until a Corrupted Gel is killed on top of the plume
+class Plumes(BossModule module) : BossComponent(module)
+{
+    private readonly IReadOnlyList<Actor> _plumes = module.Enemies(OID.Plume);
+    private readonly IReadOnlyList<Actor> _gels = module.Enemies(OID.CorruptedGel);
+    private readonly HashSet<ulong> _tethered = [];
+    private const float Radius = 2;
+
+    private bool HasGel(Actor actor) => _tethered.Contains(actor.InstanceID) || _gels.Any(g => !g.IsDeadOrDestroyed && g.TargetID == actor.InstanceID);
+    private Actor? NearestPlume(Actor actor) => _plumes.Where(p => p.EventState != 7).MinBy(p => (p.Position - actor.Position).LengthSq());
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.CorruptedGel)
+            _tethered.Add(tether.Target);
+    }
+
+    public override void OnUntethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.CorruptedGel)
+            _tethered.Remove(tether.Target);
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (HasGel(actor) && NearestPlume(actor) != null)
+            hints.Add("Bring the gel to a plume and kill it there!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (HasGel(actor) && NearestPlume(actor) is Actor plume)
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(plume.Position, Radius, 5));
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        foreach (var p in _plumes.Where(p => p.EventState != 7))
+            Arena.AddCircle(p.Position, Radius, ArenaColor.Object);
+    }
+}
 
 class D102BeGuStates : StateMachineBuilder
 {
@@ -105,7 +153,9 @@ class D102BeGuStates : StateMachineBuilder
             .ActivateOnEnter<TitansAnger>()
             .ActivateOnEnter<CorruptedGel>()
             .ActivateOnEnter<Furnaceman>()
-            .ActivateOnEnter<ShockingCounter>();
+            .ActivateOnEnter<ShockingCounter>()
+            .ActivateOnEnter<AlchemyEngine>()
+            .ActivateOnEnter<Plumes>();
     }
 }
 
