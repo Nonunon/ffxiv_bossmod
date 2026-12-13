@@ -151,6 +151,7 @@ class DivineSpark(BossModule module) : Components.CastGaze(module, AID.DivineSpa
 class CureII(BossModule module) : Components.CastInterruptHint(module, AID.CureII);
 class GnosticSpear(BossModule module) : Components.StandardAOEs(module, AID.GnosticSpear, new AOEShapeRect(20.75f, 2f));
 
+class RingOfPainCast(BossModule module) : Components.StandardAOEs(module, AID.RingOfPain, 5);
 class RingOfPain(BossModule module) : Components.VoidzoneAtCastTarget(module, 5, AID.RingOfPain, OID.RingOfPain, 1.7f, a => a.EventState == 7);
 
 class Demiurges(BossModule module) : Components.DirectionalParry(module, (uint)OID.TheFirstDemiurge)
@@ -316,6 +317,7 @@ class T06SophiaStates : StateMachineBuilder
     {
         TrivialPhase()
             .ActivateOnEnter<RingOfPain>()
+            .ActivateOnEnter<RingOfPainCast>()
             .ActivateOnEnter<Demiurges>()
             .ActivateOnEnter<Pairs>()
             .ActivateOnEnter<ScalesOfWisdom>()
