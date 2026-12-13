@@ -24,6 +24,32 @@ public enum AID : uint
 class FeatherSquall1(BossModule module) : Components.StandardAOEs(module, AID.FeatherSquall1, 6);
 
 class NunyenuncsShadowAdds(BossModule module) : Components.Adds(module, (uint)OID.NunyenuncsShadow, 1);
+
+// the shadow spawns hidden in the mist and stays untargetable until someone gets close, but its position is known from the start
+class HiddenShadow(BossModule module) : BossComponent(module)
+{
+    private readonly IReadOnlyList<Actor> _shadows = module.Enemies(OID.NunyenuncsShadow);
+
+    private IEnumerable<Actor> Hidden => _shadows.Where(s => !s.IsDead && !s.IsTargetable);
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (Hidden.Any())
+            hints.Add("Find the shadow in the mist!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var s in Hidden)
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(s.Position, 3, 5));
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        foreach (var s in Hidden)
+            Arena.Actor(s, ArenaColor.Enemy);
+    }
+}
 class NunyenuncsFeatherAdds(BossModule module) : Components.Adds(module, (uint)OID.NunyenuncsFeather, 2);
 
 class D071NunyenuncStates : StateMachineBuilder
@@ -32,10 +58,11 @@ class D071NunyenuncStates : StateMachineBuilder
     {
         TrivialPhase()
             .ActivateOnEnter<NunyenuncsShadowAdds>()
+            .ActivateOnEnter<HiddenShadow>()
             .ActivateOnEnter<NunyenuncsFeatherAdds>()
             .ActivateOnEnter<FeatherSquall1>();
     }
 }
 
 [ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 33, NameID = 3726, Incomplete = true)]
-public class D071Nunyenunc(ModuleInit init) : BossModule(init, new(52.9f, 223.7f), new ArenaBoundsCircle(19)); // TODO: arena from where players stood, not traced
+public class D071Nunyenunc(ModuleInit init) : BossModule(init, new(53.9f, 221.6f), new ArenaBoundsCircle(20));
