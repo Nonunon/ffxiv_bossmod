@@ -30,7 +30,57 @@ public enum SID : uint
 }
 
 class SeedOfTheRivers(BossModule module) : Components.StandardAOEs(module, AID.SeedOfTheRivers, 5f);
-class Sanctification(BossModule module) : Components.Cleave(module, AID.Sanctification, new AOEShapeCone(16.5f, 60f.Degrees()), activeWhileCasting: false);
+// no cast, but it keeps a rhythm: 5.1s into the pull, 2.1s or 9.1s after Unholy, 7.3s after the Educator; only shown then
+class Sanctification(BossModule module) : Components.Cleave(module, AID.Sanctification, new AOEShapeCone(16.5f, 60f.Degrees()), activeWhileCasting: false)
+{
+    private readonly List<(DateTime from, DateTime to)> _windows = [(module.WorldState.CurrentTime, module.WorldState.FutureTime(5.6f))];
+
+    private bool Active => _windows.Any(w => WorldState.CurrentTime >= w.from && WorldState.CurrentTime < w.to);
+
+    private void Expect(float from, float to) => _windows.Add((WorldState.FutureTime(from), WorldState.FutureTime(to)));
+
+    public override void Update()
+    {
+        _windows.RemoveAll(w => w.to < WorldState.CurrentTime);
+        NextExpected = _windows.Count > 0 ? _windows.Min(w => w.to).AddSeconds(-0.5f) : default;
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.Unholy:
+                Expect(0, 2.5f);
+                Expect(7.5f, 9.6f);
+                break;
+            case AID.TheEducator:
+                Expect(5.2f, 7.7f);
+                break;
+            case AID.Sanctification:
+                _windows.Clear();
+                break;
+        }
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Active)
+            base.AddHints(slot, actor, hints);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Active)
+            base.AddAIHints(slot, actor, assignment, hints);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Active)
+            base.DrawArenaForeground(pcSlot, pc);
+    }
+}
 
 class Educator(BossModule module) : Components.GenericAOEs(module)
 {
