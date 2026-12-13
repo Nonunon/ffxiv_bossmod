@@ -72,7 +72,8 @@ public enum IconID : uint
 class MetalCutterP1(BossModule module) : Components.Cleave(module, AID.MetalCutterP1, new AOEShapeCone(37.4f, 45f.Degrees()));
 class MetalCutterP2(BossModule module) : Components.Cleave(module, AID.MetalCutterP2, new AOEShapeCone(35.3f, 45f.Degrees()), (uint)OID.BossP2);
 class FlareStar(BossModule module) : Components.StandardAOEs(module, AID.FlareStar, 6f);
-// TODO: TwinSpirit (BMR SimpleChargeAOEGroups) not ported
+class TwinSpiritFirst(BossModule module) : Components.ChargeAOEs(module, AID.TwinSpiritFirst, 5);
+class TwinSpiritSecond(BossModule module) : Components.ChargeAOEs(module, AID.TwinSpiritSecond, 5);
 class DemonicDive(BossModule module) : Components.StackWithIcon(module, (uint)IconID.DemonicDive, AID.DemonicDive, 7f, 5.2f, 7);
 class Ciclicle(BossModule module) : Components.StandardAOEs(module, AID.Ciclicle, new AOEShapeDonut(10f, 20f));
 class SouthernCross(BossModule module) : Components.StandardAOEs(module, AID.SouthernCross, 6f);
@@ -91,11 +92,9 @@ class FlamingHalberd(BossModule module) : Components.SpreadFromIcon(module, (uin
     }
 }
 
-// TODO: ZurvanVoidzone (BMR Voidzone) not ported
-
-// TODO: FlamingHalberdVoidzone (BMR ZurvanVoidzone) not ported
-// TODO: IcyVoidzone (BMR ZurvanVoidzone) not ported
-// TODO: SouthernCrossVoidzone (BMR ZurvanVoidzone) not ported
+class FlamingHalberdVoidzone(BossModule module) : Components.Voidzone(module, 8, OID.FlamingHalberdVoidzone, a => a.EventState == 7);
+class IcyVoidzone(BossModule module) : Components.Voidzone(module, 5, OID.IcyVoidzone, a => a.EventState == 7);
+class SouthernCrossVoidzone(BossModule module) : Components.Voidzone(module, 6, OID.SouthernCrossVoidzone, a => a.EventState == 7);
 
 class Platforms(BossModule module) : Components.GenericAOEs(module)
 {
@@ -126,7 +125,35 @@ class Platforms(BossModule module) : Components.GenericAOEs(module)
     }
 }
 
-// TODO: BrokenSeal (BMR BossComponent) not ported
+// Infinite Fire players soak fire towers, Infinite Ice players soak ice towers
+class BrokenSeal(BossModule module) : BossComponent(module)
+{
+    private readonly IReadOnlyList<Actor> _fireTowers = module.Enemies(OID.FireTower);
+    private readonly IReadOnlyList<Actor> _iceTowers = module.Enemies(OID.IceTower);
+    private const float Radius = 2;
+
+    private IReadOnlyList<Actor>? Towers(Actor actor) => actor.FindStatus(SID.InfiniteFire) != null ? _fireTowers : actor.FindStatus(SID.InfiniteIce) != null ? _iceTowers : null;
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        var active = Towers(actor)?.Where(t => t.EventState != 7).ToList();
+        if (active is { Count: > 0 } && !active.Any(t => actor.Position.InCircle(t.Position, Radius)))
+            hints.Add("Soak the tower!");
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        var own = Towers(pc);
+        DrawTowers(_fireTowers, own == _fireTowers);
+        DrawTowers(_iceTowers, own == _iceTowers);
+    }
+
+    private void DrawTowers(IReadOnlyList<Actor> towers, bool safe)
+    {
+        foreach (var t in towers.Where(t => t.EventState != 7))
+            Arena.AddCircle(t.Position, Radius, safe ? ArenaColor.Safe : ArenaColor.Danger, 2);
+    }
+}
 
 class T07ZurvanStates : StateMachineBuilder
 {
@@ -144,7 +171,13 @@ class T07ZurvanStates : StateMachineBuilder
             .ActivateOnEnter<Tyrfing>()
             .ActivateOnEnter<WaveCannon>()
             .ActivateOnEnter<FlamingHalberd>()
-            .ActivateOnEnter<Platforms>(), "Single phase")
+            .ActivateOnEnter<Platforms>()
+            .ActivateOnEnter<TwinSpiritFirst>()
+            .ActivateOnEnter<TwinSpiritSecond>()
+            .ActivateOnEnter<FlamingHalberdVoidzone>()
+            .ActivateOnEnter<IcyVoidzone>()
+            .ActivateOnEnter<SouthernCrossVoidzone>()
+            .ActivateOnEnter<BrokenSeal>(), "Single phase")
             .Raw.Update = () =>
             {
                 var p2 = module.Enemies((uint)OID.BossP2);
