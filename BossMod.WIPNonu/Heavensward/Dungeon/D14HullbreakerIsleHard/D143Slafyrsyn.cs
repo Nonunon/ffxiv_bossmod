@@ -176,15 +176,8 @@ class D143SlafyrsynStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4913, Incomplete = true)]
-public class D143Slafyrsyn(ModuleInit init) : BossModule(init, ArenaCenter, arena)
+public class D143Slafyrsyn(ModuleInit init) : BossModule(init, new(-353.55f, 56.55f), new ArenaBoundsCircle(20))
 {
-    private static readonly WPos[] vertices = [new(-354f, 76.5f), new(-350.4f, 76.2f), new(-346.9f, 75.4f), new(-343.7f, 73.9f), new(-340.7f, 71.8f), new(-338.2f, 69.2f),
-        new(-335.4f, 64.7f), new(-334.2f, 61.3f), new(-333.6f, 57.8f), new(-333.7f, 54.2f), new(-334.5f, 50.8f), new(-336.6f, 46f), new(-338.7f, 43.2f), new(-340f, 42f),
-        new(-348.9f, 37.1f), new(-354f, 36.6f), new(-360.6f, 37.9f), new(-363.7f, 39.3f), new(-367.6f, 42.4f), new(-371.6f, 47.8f), new(-372.7f, 51f), new(-373.5f, 56f),
-        new(-373.3f, 59.4f), new(-372.5f, 61f), new(-365.6f, 72.5f), new(-362.6f, 74.4f), new(-359.3f, 75.6f)];
-    private static readonly WPos ArenaCenter = new(-353.55f, 56.55f);
-    private static readonly ArenaBoundsCustom arena = new(20.1f, new PolygonClipper().Simplify(new(vertices.Select(v => v - ArenaCenter))));
-
     public bool Finished()
     {
         var mistbeard = Enemies((uint)OID.Mistbeard);
