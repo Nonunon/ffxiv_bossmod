@@ -56,10 +56,7 @@ class SeduceOld(BossModule module) : BossComponent(module)
             return;
         var chests = FreeChests.Select(c => ShapeDistance.Circle(c.Position, ChestRadius)).ToList();
         if (chests.Count > 0)
-        {
-            var any = ShapeDistance.Union(chests);
-            hints.AddForbiddenZone(p => -any(p), _seduce);
-        }
+            hints.AddForbiddenZone(ShapeDistance.Union(chests).Inverted(), _seduce);
     }
 
     public override void DrawArenaBackground(int pcSlot, Actor pc)
