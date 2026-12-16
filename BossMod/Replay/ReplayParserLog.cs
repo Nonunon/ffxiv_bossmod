@@ -486,6 +486,12 @@ public sealed class ReplayParserLog : IDisposable
                 _input.ReadInt();
                 return null;
             };
+            // Reborn version 33 ends each log with a JSON pull summary
+            _dispatch[new("META"u8)] = () =>
+            {
+                _input.ReadString();
+                return null;
+            };
         }
     }
 
