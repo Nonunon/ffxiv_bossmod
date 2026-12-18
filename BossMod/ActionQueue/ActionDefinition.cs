@@ -185,16 +185,19 @@ public sealed class ActionDefinitions
     public static readonly ActionID IDSprint = new(ActionType.Spell, 3);
     public static readonly ActionID IDAutoAttack = new(ActionType.Spell, 7);
     public static readonly ActionID IDAutoShot = new(ActionType.Spell, 8);
+
+    // TODO: generalize based on mainstat -> highest available (-> ilevel sync?)
     public static readonly ActionID IDPotionStr = new(ActionType.Item, 1049234); // hq grade 3 gemdraught of strength
     public static readonly ActionID IDPotionDex = new(ActionType.Item, 1049235); // hq grade 3 gemdraught of dexterity
     public static readonly ActionID IDPotionVit = new(ActionType.Item, 1049236); // hq grade 3 gemdraught of vitality
     public static readonly ActionID IDPotionInt = new(ActionType.Item, 1049237); // hq grade 3 gemdraught of intelligence
     public static readonly ActionID IDPotionMnd = new(ActionType.Item, 1049238); // hq grade 3 gemdraught of mind
 
-    // TODO: remove later, this is for the ucob project
+    // TODO: generalize based on primary stats -> highest available
     public static readonly ActionID IDClamCake = new(ActionType.Item, 1049247);
     public static readonly ActionID IDFruitcake = new(ActionType.Item, 1049242);
     public static readonly ActionID IDPopcorn = new(ActionType.Item, 1049240);
+    public static readonly ActionID IDNachos = new(ActionType.Item, 1049239);
 
     // content specific consumables
     public static readonly ActionID IDPotionSustaining = new(ActionType.Item, 20309);
@@ -245,6 +248,7 @@ public sealed class ActionDefinitions
         RegisterItem(IDClamCake, 2.1f);
         RegisterItem(IDFruitcake, 2.1f);
         RegisterItem(IDPopcorn, 2.1f);
+        RegisterItem(IDNachos, 2.1f);
 
         RegisterItem(IDMiscItemGreens, 1.1f);
 
@@ -270,8 +274,6 @@ public sealed class ActionDefinitions
         for (var i = 1u; i <= 3; i++)
             RegisterDeepDungeon(new(ActionType.Magicite, i));
 
-        // crucible items are weird because 1. the player can carry duplicates and 2. different items have different allowed targets
-        // additionally, XBMItem has no reference to the Action sheet, and since both sets of IDs are contiguous, i'm tempted to say that the correspondence is hardcoded
         for (var i = CrucibleID.G1BeastPotion; i < CrucibleID.Count; i++)
         {
             var aid = new ActionID(ActionType.Crucible, (uint)i);
