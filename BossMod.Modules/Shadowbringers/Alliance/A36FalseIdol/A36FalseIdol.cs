@@ -146,6 +146,7 @@ class A36FalseIdolStates : StateMachineBuilder
             .ActivateOnEnter<Shockwave>()
             .ActivateOnEnter<Towerfall>()
             .ActivateOnEnter<Energy>()
+            .ActivateOnEnter<NorthEdge>()
             .Raw.Update = () => module.PrimaryActor.IsDeadOrDestroyed
                 && module.Enemies(OID.BossP2).All(i => i.IsDeadOrDestroyed);
     }
