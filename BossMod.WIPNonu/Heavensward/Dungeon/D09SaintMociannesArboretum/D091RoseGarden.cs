@@ -133,27 +133,36 @@ class ExtremelyBadBreathRotation(BossModule module) : Components.GenericRotating
     }
 }
 
-class EarthyBreathFirst(BossModule module) : Components.StandardAOEs(module, AID.EarthyBreathFirst, new AOEShapeCone(7.5f, 15.Degrees()));
-class EarthyBreathRest(BossModule module) : Components.GenericAOEs(module, AID.EarthyBreathRest)
+class EarthyBreath(BossModule module) : Components.GenericAOEs(module, AID.EarthyBreathRest)
 {
-    private readonly List<(Actor bud, AOEInstance aoe)> _buds = [];
-    private static readonly AOEShapeRect _shape = new(7.5f, 1.5f);
+    private readonly List<(Actor source, AOEInstance aoe)> _buds = [];
+    private static readonly AOEShapeCone _shape = new(7.5f, 15.Degrees());
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _buds.Select(b => b.aoe);
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
-        if ((AID)spell.Action.ID == AID.EarthyBreathVisual)
+        if ((AID)spell.Action.ID == AID.EarthyBreathFirst)
             _buds.Add((caster, new(_shape, caster.Position, spell.Rotation, Module.CastFinishAt(spell))));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action != WatchedAction)
+            return;
+        ++NumCasts;
+        var index = _buds.FindIndex(b => b.source == caster);
+        if (index >= 0)
+            _buds[index] = (caster, new(_shape, caster.Position, spell.Rotation, WorldState.FutureTime(0.6f)));
     }
 
     public override void OnActorModelStateChange(Actor actor, byte modelState, byte animState1, byte animState2)
     {
-        if (modelState == 0)
-            _buds.RemoveAll(b => b.bud == actor);
+        if (actor == Module.PrimaryActor && modelState == 0)
+            _buds.Clear();
     }
 
-    public override void OnActorDestroyed(Actor actor) => _buds.RemoveAll(b => b.bud == actor);
+    public override void OnActorDestroyed(Actor actor) => _buds.RemoveAll(b => b.source == actor);
 }
 
 class ResinVoidzone(BossModule module) : Components.Voidzone(module, 5, OID.ResinVoidzone, a => a.EventState == 7);
@@ -177,8 +186,7 @@ class D091RoseGardenStates : StateMachineBuilder
             .ActivateOnEnter<BurrFester>()
             .ActivateOnEnter<VineProbe>()
             .ActivateOnEnter<ExtremelyBadBreathRotation>()
-            .ActivateOnEnter<EarthyBreathFirst>()
-            .ActivateOnEnter<EarthyBreathRest>()
+            .ActivateOnEnter<EarthyBreath>()
             .ActivateOnEnter<ExtremelyBadBreath>()
             .ActivateOnEnter<ResinVoidzone>()
             .ActivateOnEnter<RoseHip>();
