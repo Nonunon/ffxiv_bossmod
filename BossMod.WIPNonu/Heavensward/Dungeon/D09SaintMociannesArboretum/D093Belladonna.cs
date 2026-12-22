@@ -34,7 +34,34 @@ class SoulVacuum(BossModule module) : Components.RaidwideCast(module, AID.SoulVa
 class FrondFatale(BossModule module) : Components.CastGaze(module, AID.FrondFatale);
 class Petal(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Spreadmarker, AID.Petal, 8f, 3.1f);
 
-// TODO: Deracinator (BMR SingleTargetInstant) not ported
+class Deracinator(BossModule module) : Components.SingleTargetInstant(module, AID.Deracinator, 4.2f)
+{
+    private bool _bulbsSeen;
+
+    private void Expect(float delay)
+    {
+        if (Raid.TryFindSlot(Module.PrimaryActor.TargetID, out var slot))
+            Targets.Add((slot, WorldState.FutureTime(delay)));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.Deracinator:
+                Targets.Clear();
+                break;
+            case AID.FrondFatale:
+                Expect(Delay);
+                break;
+            case AID.MildewSpawn when !_bulbsSeen:
+                _bulbsSeen = true;
+                Expect(17.2f);
+                break;
+        }
+    }
+}
 
 class Mildew(BossModule module) : Components.GenericAOEs(module, AID.Mildew)
 {
@@ -64,12 +91,13 @@ class D093BelladonnaStates : StateMachineBuilder
             .ActivateOnEnter<SoulVacuum>()
             .ActivateOnEnter<FrondFatale>()
             .ActivateOnEnter<Petal>()
+            .ActivateOnEnter<Deracinator>()
             .ActivateOnEnter<Mildew>();
     }
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 41, NameID = 4658, Incomplete = true)]
-public class D093Belladonna(ModuleInit init) : BossModule(init, new(-16.441f, -11.753f), new ArenaBoundsRect(20f, 1.25f)) // TODO: first shape of BMR's BuildArena; its cut-outs and unions not ported
+public class D093Belladonna(ModuleInit init) : BossModule(init, default, new ArenaBoundsCircle(19.5f))
 {
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {

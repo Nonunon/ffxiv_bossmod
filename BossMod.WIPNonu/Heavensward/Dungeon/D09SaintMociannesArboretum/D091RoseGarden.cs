@@ -27,18 +27,147 @@ public enum AID : uint
     ExplosiveDehiscence = 5234 // RoseHip->self, no cast, range 40 circle, rose hips if not killed fast enough
 }
 
-// TODO: VineProbe (BMR Cleave) not ported
+class VineProbe(BossModule module) : Components.Cleave(module, AID.VineProbe, new AOEShapeRect(11.775f, 3.5f))
+{
+    private DateTime _from;
+    private DateTime _to;
+    private int _sinceHips = -1;
+
+    private bool Active => WorldState.CurrentTime >= _from && WorldState.CurrentTime < _to;
+
+    private void Expect(float delay)
+    {
+        _from = WorldState.FutureTime(delay - 2.5f);
+        _to = WorldState.FutureTime(delay + 0.7f);
+        NextExpected = WorldState.FutureTime(delay);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.Schizocarps:
+                _sinceHips = 0;
+                Expect(6.1f);
+                break;
+            case AID.VineProbe:
+                _to = default;
+                if (_sinceHips < 0 && NumCasts == 1)
+                    Expect(7.1f);
+                else if (_sinceHips == 0)
+                    Expect(14.2f);
+                if (_sinceHips >= 0)
+                    ++_sinceHips;
+                break;
+        }
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Active)
+            base.AddHints(slot, actor, hints);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Active)
+            base.AddAIHints(slot, actor, assignment, hints);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Active)
+            base.DrawArenaForeground(pcSlot, pc);
+    }
+}
 
 class ExtremelyBadBreath(BossModule module) : Components.StandardAOEs(module, AID.ExtremelyBadBreath, new AOEShapeCone(24.775f, 45f.Degrees()));
 
-// TODO: ExtremelyBadBreathRotation (BMR GenericRotatingAOE) not ported
+class ExtremelyBadBreathRotation(BossModule module) : Components.GenericRotatingAOE(module)
+{
+    private int _numBreaths;
+    private Angle _start;
+    private DateTime _firstTurn;
+    private static readonly AOEShapeCone _shape = new(24.775f, 45.Degrees());
 
-// TODO: EarthyBreath (BMR GenericAOEs) not ported
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        foreach (var s in Sequences)
+        {
+            if (s.Increment == default)
+            {
+                yield return new(_shape, s.Origin, _start + 45.Degrees(), _firstTurn);
+                yield return new(_shape, s.Origin, _start - 45.Degrees(), _firstTurn);
+            }
+        }
+        foreach (var aoe in base.ActiveAOEs(slot, actor))
+            yield return aoe;
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID != AID.ExtremelyBadBreathFirst)
+            return;
+        _start = spell.Rotation;
+        _firstTurn = Module.CastFinishAt(spell, 3.3f);
+        Sequences.Add(new(_shape, caster.Position, spell.Rotation, default, Module.CastFinishAt(spell), 1.1f, _numBreaths++ == 0 ? 15 : 27, 8));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID is not (AID.ExtremelyBadBreathFirst or AID.ExtremelyBadBreathRepeat) || Sequences.Count == 0)
+            return;
+        ref var s = ref Sequences.AsSpan()[0];
+        var turned = (spell.Rotation - _start).Normalized();
+        if (s.Increment == default && Math.Abs(turned.Deg) > 0.05f)
+            s.Increment = (turned.Rad > 0 ? 11.6f : -11.6f).Degrees();
+        s.Rotation = spell.Rotation;
+        AdvanceSequence(0, WorldState.CurrentTime);
+    }
+
+    public override void OnActorModelStateChange(Actor actor, byte modelState, byte animState1, byte animState2)
+    {
+        if (actor == Module.PrimaryActor && modelState == 0)
+            Sequences.Clear();
+    }
+}
+
+class EarthyBreathFirst(BossModule module) : Components.StandardAOEs(module, AID.EarthyBreathFirst, new AOEShapeCone(7.5f, 15.Degrees()));
+class EarthyBreathRest(BossModule module) : Components.GenericAOEs(module, AID.EarthyBreathRest)
+{
+    private readonly List<(Actor bud, AOEInstance aoe)> _buds = [];
+    private static readonly AOEShapeRect _shape = new(7.5f, 1.5f);
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _buds.Select(b => b.aoe);
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.EarthyBreathVisual)
+            _buds.Add((caster, new(_shape, caster.Position, spell.Rotation, Module.CastFinishAt(spell))));
+    }
+
+    public override void OnActorModelStateChange(Actor actor, byte modelState, byte animState1, byte animState2)
+    {
+        if (modelState == 0)
+            _buds.RemoveAll(b => b.bud == actor);
+    }
+
+    public override void OnActorDestroyed(Actor actor) => _buds.RemoveAll(b => b.bud == actor);
+}
 
 class ResinVoidzone(BossModule module) : Components.Voidzone(module, 5, OID.ResinVoidzone, a => a.EventState == 7);
 class RoseHip(BossModule module) : Components.Adds(module, (uint)OID.RoseHip, 1);
 
-class BurrFester(BossModule module) : Components.RaidwideCast(module, AID.BurrFester);
+class BurrFester(BossModule module) : Components.RaidwideInstant(module, AID.BurrFester, 12.2f)
+{
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if ((AID)spell.Action.ID == AID.Schizocarps)
+            Activation = WorldState.FutureTime(Delay);
+    }
+}
 
 class D091RoseGardenStates : StateMachineBuilder
 {
@@ -46,6 +175,10 @@ class D091RoseGardenStates : StateMachineBuilder
     {
         TrivialPhase()
             .ActivateOnEnter<BurrFester>()
+            .ActivateOnEnter<VineProbe>()
+            .ActivateOnEnter<ExtremelyBadBreathRotation>()
+            .ActivateOnEnter<EarthyBreathFirst>()
+            .ActivateOnEnter<EarthyBreathRest>()
             .ActivateOnEnter<ExtremelyBadBreath>()
             .ActivateOnEnter<ResinVoidzone>()
             .ActivateOnEnter<RoseHip>();
@@ -53,7 +186,7 @@ class D091RoseGardenStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 41, NameID = 4653, Incomplete = true)]
-public class D091RoseGarden(ModuleInit init) : BossModule(init, new(18.221f, -90.993f), new ArenaBoundsRect(20f, 1.25f)) // TODO: first shape of BMR's BuildArena; its cut-outs and unions not ported
+public class D091RoseGarden(ModuleInit init) : BossModule(init, new(0, -82.15f), new ArenaBoundsCircle(19.5f))
 {
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
