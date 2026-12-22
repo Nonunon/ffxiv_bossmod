@@ -81,7 +81,57 @@ class BigBurstGrey(BossModule module) : Components.RaidwideCast(module, AID.BigB
 class BlueFlame(BossModule module) : Components.RaidwideCast(module, AID.BlueFlame);
 class BigBurstLongVisual(BossModule module) : Components.RaidwideCast(module, AID.BigBurstLongVisual, "Kill the grey bombs!");
 class LavaBomb(BossModule module) : Components.Adds(module, (uint)OID.LavaBomb, 1);
-class RemedyBomb(BossModule module) : Components.Adds(module, (uint)OID.RemedyBomb, 2);
+
+// crawls to the nearest grey bomb, hits shove it back; it tethers once it's close and 5.1s later blows up the whole room
+// once every grey bomb is dead it pops on its own for nothing
+class RemedyBomb(BossModule module) : Components.Adds(module, (uint)OID.RemedyBomb, 2)
+{
+    private readonly IReadOnlyList<Actor> _greys = module.Enemies(OID.GreyBomb2);
+    private readonly Dictionary<ulong, DateTime> _explosions = [];
+
+    private Actor? NearestGrey(Actor remedy) => _greys.Where(g => g.IsTargetable && !g.IsDead).MinBy(g => (g.Position - remedy.Position).LengthSq());
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.RemedyBomb)
+            _explosions[source.InstanceID] = WorldState.FutureTime(5.1f);
+    }
+
+    public override void OnUntethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID == (uint)TetherID.RemedyBomb)
+            _explosions.Remove(source.InstanceID);
+    }
+
+    public override void OnIsDeadChanged(Actor actor)
+    {
+        if (actor.IsDead)
+            _explosions.Remove(actor.InstanceID);
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_explosions.Count > 0)
+            hints.Add("Bombs are about to blow, kill the grey or hit the blue away!");
+        else if (ActiveActors.Any(r => NearestGrey(r) != null))
+            hints.Add("Kill grey bombs before the blue ones reach them!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        foreach (var at in _explosions.Values)
+            hints.AddPredictedDamage(Raid.WithSlot().Mask(), at);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        base.DrawArenaForeground(pcSlot, pc);
+        foreach (var r in ActiveActors)
+            if (NearestGrey(r) is { } grey)
+                Arena.AddLine(r.Position, grey.Position, ArenaColor.Danger);
+    }
+}
 class GreyBombs(BossModule module) : Components.AddsMulti(module, [OID.GreyBomb1, OID.GreyBomb2], 3);
 
 class D103ProgenitrixStates : StateMachineBuilder
