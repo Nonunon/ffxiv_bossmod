@@ -248,5 +248,5 @@ class D102BeGuStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 40, NameID = 4571, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 40, NameID = 4571)]
 public class D102BeGu(ModuleInit init) : BossModule(init, new(42.05f, -56.05f), new ArenaBoundsCircle(19.5f));
