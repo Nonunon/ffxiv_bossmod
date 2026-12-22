@@ -70,5 +70,5 @@ class D011ToweringOliphantStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 36, NameID = 3405, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 36, NameID = 3405)]
 public class D011ToweringOliphant(ModuleInit init) : BossModule(init, new(0, 0), new ArenaBoundsSquare(20.5f));

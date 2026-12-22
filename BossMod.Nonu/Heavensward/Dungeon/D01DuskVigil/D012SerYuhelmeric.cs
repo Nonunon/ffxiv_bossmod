@@ -103,5 +103,5 @@ class D012SerYuhelmericStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 36, NameID = 3406, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 36, NameID = 3406)]
 public class D012SerYuhelmeric(ModuleInit init) : BossModule(init, new(192, -120), new ArenaBoundsSquare(20.5f));

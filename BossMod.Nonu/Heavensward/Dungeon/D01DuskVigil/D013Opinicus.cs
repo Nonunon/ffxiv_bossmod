@@ -138,7 +138,7 @@ class D013OpinicusStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 36, NameID = 3409, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 36, NameID = 3409)]
 public class D013Opinicus(ModuleInit init) : BossModule(init, new(-69.6f, -388), new ArenaBoundsCircle(19.5f))
 {
     public IEnumerable<Actor> Rubble => Enemies(OID.Rubble1).Concat(Enemies(OID.Rubble2)).Concat(Enemies(OID.Rubble3)).Concat(Enemies(OID.Rubble4)).Concat(Enemies(OID.Rubble5)).Concat(Enemies(OID.Rubble6)).Where(r => !r.IsDeadOrDestroyed);
