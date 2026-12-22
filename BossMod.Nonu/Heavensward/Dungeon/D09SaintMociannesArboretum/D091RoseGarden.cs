@@ -193,7 +193,7 @@ class D091RoseGardenStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 41, NameID = 4653, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 41, NameID = 4653)]
 public class D091RoseGarden(ModuleInit init) : BossModule(init, new(0, -82.15f), new ArenaBoundsCircle(19.5f))
 {
     protected override void DrawEnemies(int pcSlot, Actor pc)
