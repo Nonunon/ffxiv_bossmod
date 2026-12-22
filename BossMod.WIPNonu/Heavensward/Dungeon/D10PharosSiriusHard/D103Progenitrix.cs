@@ -40,7 +40,40 @@ public enum TetherID : uint
     RemedyBomb = 46
 }
 
-// TODO: ScaldingScolding (BMR Cleave) not ported
+class ScaldingScolding(BossModule module) : Components.GenericAOEs(module, AID.ScaldingScolding, "GTFO from cleave!")
+{
+    private DateTime _next;
+    private bool _again;
+    private static readonly AOEShapeCone _shape = new(11.75f, 60.Degrees());
+
+    private Actor? Source => Module.Enemies(OID.Progenitor).Concat([Module.PrimaryActor]).FirstOrDefault(a => a.IsTargetable && !a.IsDead);
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (_next != default && WorldState.CurrentTime > _next.AddSeconds(-2.5f) && WorldState.CurrentTime < _next.AddSeconds(0.7f) && Source is { } source && source.TargetID != actor.InstanceID)
+            yield return new(_shape, source.Position, WorldState.Actors.Find(source.TargetID) is { } target ? source.AngleTo(target) : source.Rotation, _next);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.BombshellDrop:
+                _next = WorldState.FutureTime(6.2f);
+                _again = true;
+                break;
+            case AID.BlueFlame:
+                _next = WorldState.FutureTime(6.2f);
+                _again = false;
+                break;
+            case AID.ScaldingScolding:
+                ++NumCasts;
+                _next = _again ? WorldState.FutureTime(13.4f) : default;
+                _again = false;
+                break;
+        }
+    }
+}
 class Sap(BossModule module) : Components.StandardAOEs(module, AID.Sap, 8f);
 class BigBurst(BossModule module) : Components.RaidwideCast(module, AID.BigBurst);
 class BigBurstLava(BossModule module) : Components.StandardAOEs(module, AID.BigBurstLava, 6.9f);
@@ -56,6 +89,7 @@ class D103ProgenitrixStates : StateMachineBuilder
     public D103ProgenitrixStates(BossModule module) : base(module)
     {
         TrivialPhase()
+            .ActivateOnEnter<ScaldingScolding>()
             .ActivateOnEnter<Sap>()
             .ActivateOnEnter<BigBurst>()
             .ActivateOnEnter<BigBurstLava>()
