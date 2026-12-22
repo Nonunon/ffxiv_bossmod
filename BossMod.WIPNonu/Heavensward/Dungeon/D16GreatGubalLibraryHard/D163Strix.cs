@@ -52,13 +52,14 @@ class GravityDrop(BossModule module) : Components.StandardAOEs(module, AID.Gravi
 class MeteorImpact(BossModule module) : Components.ProximityAOEs(module, AID.MeteorImpact, 15f);
 class Comet(BossModule module) : Components.StandardAOEs(module, AID.Comet, 4f);
 
-// standing in a circle of the right kind gives the status that makes the next property harmless
-abstract class PropertyCircles(BossModule module, OID circleOID, SID statusID, AID resolveCast, AID resolveEvent, float radius, string hint) : BossComponent(module)
+// standing in a circle of the right kind gives the status that makes the next property harmless; it falls off within a second of stepping out, so stay in until it hits
+abstract class PropertyCircles(BossModule module, OID circleOID, SID statusID, AID resolveCast, float radius, string hint) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _circles = module.Enemies(circleOID);
     private DateTime _activation;
 
     private IEnumerable<Actor> ActiveCircles => _circles.Where(c => c.EventState != 7);
+    private bool Active => WorldState.CurrentTime < _activation.AddSeconds(1.5f);
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
@@ -66,30 +67,24 @@ abstract class PropertyCircles(BossModule module, OID circleOID, SID statusID, A
             _activation = Module.CastFinishAt(spell);
     }
 
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
-    {
-        if ((AID)spell.Action.ID == resolveEvent)
-            _activation = default;
-    }
-
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (_activation != default && ActiveCircles.Any())
+        if (Active && ActiveCircles.Any())
             hints.Add(hint, actor.FindStatus(statusID) == null);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         var circles = ActiveCircles.ToList();
-        if (_activation != default && circles.Count > 0 && actor.FindStatus(statusID) == null)
-            hints.AddForbiddenZone(ShapeDistance.Union([.. circles.Select(c => ShapeDistance.Circle(c.Position, radius - 0.5f))]).Inverted(), _activation);
+        if (Active && circles.Count > 0)
+            hints.AddForbiddenZone(ShapeDistance.Union([.. circles.Select(c => ShapeDistance.Circle(c.Position, radius - 1))]).Inverted(), _activation);
     }
 
     public override void DrawArenaBackground(int pcSlot, Actor pc)
     {
         foreach (var c in ActiveCircles)
         {
-            if (_activation != default)
+            if (Active)
                 Arena.ZoneCircle(c.Position, radius, ArenaColor.SafeFromAOE);
             else
                 Arena.AddCircle(c.Position, radius, ArenaColor.Object);
@@ -97,9 +92,48 @@ abstract class PropertyCircles(BossModule module, OID circleOID, SID statusID, A
     }
 }
 
-class Quakes(BossModule module) : PropertyCircles(module, OID.LevitationCircle, SID.Levitation, AID.Quakes, AID.Quakes, 6, "Stand in a levitation circle!");
-class Tornados(BossModule module) : PropertyCircles(module, OID.GravityCircle, SID.Leaden, AID.TornadosVisual, AID.Tornados, 5, "Stand in a gravity circle!");
-// TODO: WaterCircles (BMR BossComponent) not ported
+class Quakes(BossModule module) : PropertyCircles(module, OID.LevitationCircle, SID.Levitation, AID.Quakes, 6, "Stay in a levitation circle!");
+class Tornados(BossModule module) : PropertyCircles(module, OID.GravityCircle, SID.Leaden, AID.TornadosVisual, 5, "Stay in a gravity circle!");
+
+// stepping into water toggles Imp: it cures imps and turns everyone else into one
+class WaterCircles(BossModule module) : BossComponent(module)
+{
+    private readonly IReadOnlyList<Actor> _circles = module.Enemies(OID.WaterCircle);
+    private const float Radius = 4;
+
+    private IEnumerable<Actor> ActiveCircles => _circles.Where(c => c.EventState != 7);
+    private static bool IsImp(Actor actor) => actor.FindStatus(SID.Imp) != null;
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (IsImp(actor))
+        {
+            if (ActiveCircles.Any())
+                hints.Add("Step in the water to cure Imp!");
+        }
+        else if (ActiveCircles.Any(c => actor.Position.InCircle(c.Position, Radius)))
+            hints.Add("GTFO from water, it turns you into an imp!");
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var imp = IsImp(actor);
+        foreach (var c in ActiveCircles)
+        {
+            if (imp)
+                hints.GoalZones.Add(AIHints.GoalSingleTarget(c.Position, 2.5f, 10));
+            else
+                hints.AddForbiddenZone(ShapeDistance.Circle(c.Position, Radius));
+        }
+    }
+
+    public override void DrawArenaBackground(int pcSlot, Actor pc)
+    {
+        var color = IsImp(pc) ? ArenaColor.SafeFromAOE : ArenaColor.AOE;
+        foreach (var c in ActiveCircles)
+            Arena.ZoneCircle(c.Position, Radius, color);
+    }
+}
 
 // TODO: TornadosSpread (BMR GenericStackSpread) not ported
 
@@ -157,6 +191,7 @@ class D163StrixStates : StateMachineBuilder
             .ActivateOnEnter<Comet>()
             .ActivateOnEnter<Quakes>()
             .ActivateOnEnter<Tornados>()
+            .ActivateOnEnter<WaterCircles>()
             .ActivateOnEnter<EclipticMeteor>();
     }
 }
