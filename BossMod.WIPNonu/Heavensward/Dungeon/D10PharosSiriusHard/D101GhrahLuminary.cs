@@ -46,9 +46,10 @@ class DamnationDive(BossModule module) : Components.StandardAOEs(module, AID.Dam
 class CorruptionTransformed(BossModule module) : Components.Adds(module, (uint)OID.CorruptionTransformed, 3);
 class CorruptionAdds(BossModule module) : Components.AddsMulti(module, [(uint)OID.CorruptionSpider, (uint)OID.CorruptionRaptor], 2);
 
-class PoisonPuddle(BossModule module) : Components.Voidzone(module, 3, OID.PoisonPuddle, a => a.EventState == 7);
+class PoisonPuddle(BossModule module) : Components.Voidzone(module, 4.5f, OID.PoisonPuddle, a => a.EventState == 7);
 
 // Prey passes on contact: run it into one of the passive mobs circling the room before Aetheric Mimicry goes off
+// spiders leave poison pools behind and screamers don't, so a spider has to be a lot closer to be worth it
 class Prey(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _screamers = module.Enemies(OID.SiriusScreamer);
@@ -57,6 +58,7 @@ class Prey(BossModule module) : BossComponent(module)
 
     private bool IsAlreadyTargeted(Actor mob) => mob.FindStatus(SID.Prey) != null || _tethers.ContainsValue(mob.InstanceID);
     private IEnumerable<Actor> FreeMobs => _screamers.Concat(_spiders).Where(m => !m.IsDead && !IsAlreadyTargeted(m));
+    private Actor? BestMob(Actor actor) => FreeMobs.MinBy(m => (m.Position - actor.Position).Length() + ((OID)m.OID == OID.Spider ? 12 : 0));
 
     public override void OnTethered(Actor source, in ActorTetherInfo tether)
     {
@@ -75,12 +77,12 @@ class Prey(BossModule module) : BossComponent(module)
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         if (actor.FindStatus(SID.Prey) != null)
-            hints.Add("Pass Prey to a circling mob!");
+            hints.Add("Pass Prey to a Screamer, spiders leave poison!");
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (actor.FindStatus(SID.Prey) != null && FreeMobs.MinBy(m => (m.Position - actor.Position).LengthSq()) is Actor mob)
+        if (actor.FindStatus(SID.Prey) != null && BestMob(actor) is Actor mob)
             hints.GoalZones.Add(AIHints.GoalSingleTarget(mob.Position, 1.5f, 10));
     }
 
@@ -90,8 +92,9 @@ class Prey(BossModule module) : BossComponent(module)
             return;
         foreach (var m in FreeMobs)
         {
-            Arena.Actor(m, ArenaColor.Safe, true);
-            Arena.AddCircle(m.Position, m.HitboxRadius + 0.5f, ArenaColor.Safe);
+            var color = (OID)m.OID == OID.Spider ? ArenaColor.Object : ArenaColor.Safe;
+            Arena.Actor(m, color, true);
+            Arena.AddCircle(m.Position, m.HitboxRadius + 0.5f, color);
         }
     }
 }
