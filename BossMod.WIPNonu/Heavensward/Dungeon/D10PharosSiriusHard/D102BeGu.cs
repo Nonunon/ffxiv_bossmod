@@ -116,16 +116,15 @@ class LooseScrew(BossModule module) : Components.GenericAOEs(module, AID.LooseSc
     }
 }
 class TitansAnger(BossModule module) : Components.StandardAOEs(module, AID.TitansAnger, 3f);
-class CorruptedGel(BossModule module) : Components.Adds(module, (uint)OID.CorruptedGel, 1);
 class Furnaceman(BossModule module) : Components.Adds(module, (uint)OID.Furnaceman, 2);
 
-// tethered to the boss, the wiki says destroy them immediately
-class AlchemyEngine(BossModule module) : Components.Adds(module, (uint)OID.AlchemyEngine, 3)
+// Shocking Counter starts ~5s after they spawn and only ends when the last one dies
+class AlchemyEngine(BossModule module) : Components.Adds(module, (uint)OID.AlchemyEngine, 4)
 {
     public override void AddGlobalHints(GlobalHints hints)
     {
         if (Actors.Any(a => !a.IsDead))
-            hints.Add("Destroy the Alchemy Engines!");
+            hints.Add("Destroy the Alchemy Engines to stop his counter!");
     }
 }
 
@@ -137,7 +136,7 @@ class ShockingCounter(BossModule module) : BossComponent(module)
     {
         if (Active)
         {
-            hints.Add("Don't attack Be Gu during Shocking Counter!");
+            hints.Add("Don't hit Be Gu, he shocks you back!");
         }
     }
 
@@ -150,45 +149,84 @@ class ShockingCounter(BossModule module) : BossComponent(module)
     }
 }
 
-// fissures leak aether until a Corrupted Gel is killed on top of the plume
+// every open fissure lets a gel in about every 15s; a gel that dies within 2y of one plugs it for good, and one left alive for 25s casts Corrupture
+// gels trail ~2y behind the player they're tethered to, so that player stands just past the fissure
 class Plumes(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _plumes = module.Enemies(OID.Plume);
     private readonly IReadOnlyList<Actor> _gels = module.Enemies(OID.CorruptedGel);
-    private readonly HashSet<ulong> _tethered = [];
-    private const float Radius = 2;
+    private readonly HashSet<ulong> _plugged = [];
+    private readonly Dictionary<ulong, ulong> _tethers = [];
+    private readonly Dictionary<ulong, DateTime> _killBy = [];
+    private const float PlugRadius = 2;
 
-    private bool HasGel(Actor actor) => _tethered.Contains(actor.InstanceID) || _gels.Any(g => !g.IsDeadOrDestroyed && g.TargetID == actor.InstanceID);
-    private Actor? NearestPlume(Actor actor) => _plumes.Where(p => p.EventState != 7).MinBy(p => (p.Position - actor.Position).LengthSq());
+    private IEnumerable<Actor> Open => _plumes.Where(p => p.EventState != 7 && !_plugged.Contains(p.InstanceID));
+    private IEnumerable<Actor> ActiveGels => _gels.Where(g => g.IsTargetable && !g.IsDead);
+    private Actor? NearestOpen(Actor gel) => Open.MinBy(p => (p.Position - gel.Position).LengthSq());
+    private Actor? MyGel(Actor player) => ActiveGels.FirstOrDefault(g => _tethers.TryGetValue(g.InstanceID, out var target) && target == player.InstanceID);
+    private bool OutOfTime(Actor gel) => _killBy.TryGetValue(gel.InstanceID, out var by) && WorldState.CurrentTime > by;
+    private bool ShouldKill(Actor gel) => NearestOpen(gel) is not { } plume || gel.Position.InCircle(plume.Position, PlugRadius - 0.2f) || OutOfTime(gel);
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID == OID.CorruptedGel)
+            _killBy[actor.InstanceID] = WorldState.FutureTime(17);
+    }
+
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        if ((OID)actor.OID == OID.Plume && state == 0x00400080)
+            _plugged.Add(actor.InstanceID);
+    }
 
     public override void OnTethered(Actor source, in ActorTetherInfo tether)
     {
         if (tether.ID == (uint)TetherID.CorruptedGel)
-            _tethered.Add(tether.Target);
+            _tethers[source.InstanceID] = tether.Target;
     }
 
     public override void OnUntethered(Actor source, in ActorTetherInfo tether)
     {
         if (tether.ID == (uint)TetherID.CorruptedGel)
-            _tethered.Remove(tether.Target);
+            _tethers.Remove(source.InstanceID);
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (Open.Any() && ActiveGels.Any())
+            hints.Add("Kill gels on top of the fissures to plug them!");
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (HasGel(actor) && NearestPlume(actor) != null)
-            hints.Add("Bring the gel to a plume and kill it there!");
+        if (MyGel(actor) is { } gel && !ShouldKill(gel))
+            hints.Add("Drag your gel onto a fissure!");
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (HasGel(actor) && NearestPlume(actor) is Actor plume)
-            hints.GoalZones.Add(AIHints.GoalSingleTarget(plume.Position, Radius, 5));
+        foreach (var g in ActiveGels)
+            hints.SetPriority(g, ShouldKill(g) ? 3 : AIHints.Enemy.PriorityPointless);
+
+        if (MyGel(actor) is { } gel && !OutOfTime(gel) && NearestOpen(gel) is { } plume)
+        {
+            var toPlume = plume.Position - gel.Position;
+            var spot = toPlume.LengthSq() > 1 ? plume.Position + 1.5f * toPlume.Normalized() : plume.Position;
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(spot, 1, 5));
+        }
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        foreach (var p in _plumes.Where(p => p.EventState != 7))
-            Arena.AddCircle(p.Position, Radius, ArenaColor.Object);
+        var mine = MyGel(pc);
+        foreach (var p in Open)
+            Arena.AddCircle(p.Position, PlugRadius, mine != null && p == NearestOpen(mine) ? ArenaColor.Safe : ArenaColor.Object);
+        foreach (var g in ActiveGels)
+        {
+            Arena.Actor(g, ShouldKill(g) ? ArenaColor.Enemy : ArenaColor.Object);
+            if (_tethers.TryGetValue(g.InstanceID, out var target) && WorldState.Actors.Find(target) is { } player)
+                Arena.AddLine(g.Position, player.Position, g == mine ? ArenaColor.Safe : ArenaColor.Object);
+        }
     }
 }
 
@@ -203,7 +241,6 @@ class D102BeGuStates : StateMachineBuilder
             .ActivateOnEnter<Batter>()
             .ActivateOnEnter<LooseScrew>()
             .ActivateOnEnter<TitansAnger>()
-            .ActivateOnEnter<CorruptedGel>()
             .ActivateOnEnter<Furnaceman>()
             .ActivateOnEnter<ShockingCounter>()
             .ActivateOnEnter<AlchemyEngine>()
