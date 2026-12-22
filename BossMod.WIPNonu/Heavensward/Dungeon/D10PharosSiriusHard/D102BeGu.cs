@@ -212,12 +212,4 @@ class D102BeGuStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 40, NameID = 4571, Incomplete = true)]
-public class D102BeGu(ModuleInit init) : BossModule(init, ArenaCenter, arena)
-{
-    private static readonly WPos[] vertices = [new(42f, -35.9f), new(48.9f, -37.1f), new(52.1f, -38.6f), new(55f, -40.6f), new(57.4f, -43f), new(59.5f, -45.9f), new(61f, -49.1f),
-        new(61.8f, -52.5f), new(61.5f, -61.2f), new(59.5f, -66.1f), new(57.5f, -69f), new(55f, -71.5f), new(50.5f, -74.3f), new(47.2f, -75.5f), new(42f, -76.2f), new(38.5f, -75.9f),
-        new(33.5f, -74.3f), new(29f, -71.4f), new(26.6f, -69f), new(24.6f, -66.1f), new(22.4f, -61.3f), new(22.3f, -52.5f), new(22.4f, -50.7f), new(24.6f, -46f), new(26.6f, -43.1f),
-        new(29.1f, -40.6f), new(35.1f, -37.1f)];
-    private static readonly WPos ArenaCenter = new(42.05f, -56.05f);
-    private static readonly ArenaBoundsCustom arena = new(20.4f, new PolygonClipper().Simplify(new(vertices.Select(v => v - ArenaCenter))));
-}
+public class D102BeGu(ModuleInit init) : BossModule(init, new(42.05f, -56.05f), new ArenaBoundsCircle(19.5f));

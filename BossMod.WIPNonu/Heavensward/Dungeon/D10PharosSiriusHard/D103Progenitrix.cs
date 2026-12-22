@@ -116,15 +116,8 @@ class D103ProgenitrixStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 40, NameID = 4575, Incomplete = true)]
-public class D103Progenitrix(ModuleInit init) : BossModule(init, ArenaCenter, arena)
+public class D103Progenitrix(ModuleInit init) : BossModule(init, new(-95.4f, -291.75f), new ArenaBoundsCircle(19.5f))
 {
-    private static readonly WPos[] vertices = [new(-95.4f, -272.3f), new(-89.8f, -272.2f), new(-88f, -272.7f), new(-84.7f, -274.4f), new(-81.7f, -276.7f), new(-79.3f, -279.5f),
-        new(-77.4f, -282.6f), new(-76.1f, -286f), new(-75.4f, -291.3f), new(-76.7f, -298f), new(-78f, -301.1f), new(-81f, -305.1f), new(-83.4f, -307.2f), new(-87.6f, -309.7f),
-        new(-90.7f, -310.7f), new(-95.4f, -311.3f), new(-100.1f, -310.7f), new(-103.2f, -309.7f), new(-107.4f, -307.3f), new(-109.8f, -305.1f), new(-112.8f, -301.1f), new(-114.2f, -298f),
-        new(-115.4f, -291.2f), new(-114.7f, -286f), new(-113.4f, -282.6f), new(-111.5f, -279.5f), new(-109.1f, -276.7f), new(-106.1f, -274.4f), new(-102.8f, -272.7f)];
-    private static readonly WPos ArenaCenter = new(-95.4f, -291.75f);
-    private static readonly ArenaBoundsCustom arena = new(20.4f, new PolygonClipper().Simplify(new(vertices.Select(v => v - ArenaCenter))));
-
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
         Arena.Actor(PrimaryActor, ArenaColor.Enemy);

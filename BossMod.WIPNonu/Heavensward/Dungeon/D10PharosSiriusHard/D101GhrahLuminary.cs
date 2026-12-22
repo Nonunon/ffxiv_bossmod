@@ -113,8 +113,4 @@ class D101GhrahLuminaryStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 40, NameID = 4567, Incomplete = true)]
-public class D101GhrahLuminary(ModuleInit init) : BossModule(init, default, arena)
-{
-    private static readonly ArenaBoundsCustom arena = new(21.32f, new PolygonClipper().Difference(new(CurveApprox.Circle(21.32f, 1 / 90f)),
-        new((WDir[])[new(19.74f, -7.25f), new(21.74f, -7.25f), new(21.74f, 7.25f), new(19.74f, 7.25f)])));
-}
+public class D101GhrahLuminary(ModuleInit init) : BossModule(init, default, new ArenaBoundsCircle(19.7f));
