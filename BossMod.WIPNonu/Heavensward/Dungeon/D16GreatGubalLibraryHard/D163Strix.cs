@@ -137,43 +137,71 @@ class WaterCircles(BossModule module) : BossComponent(module)
 
 // TODO: TornadosSpread (BMR GenericStackSpread) not ported
 
-class EclipticMeteor(BossModule module) : Components.GenericLineOfSightAOE(module, AID.EclipticMeteor, 100, false)
+// two rocks drop while the Behemoth casts for 24s, anyone without a rock between them and the middle gets hit by the meteor
+class BehemothWard(BossModule module) : BossComponent(module)
 {
-    private static readonly WPos _origin = new(364, -154);
-    private Actor? _caster;
-
-    private void Refresh()
-    {
-        if (_caster?.CastInfo == null)
-            return;
-        var blockers = Module.Enemies(OID.Meteor).Where(m => !m.IsDeadOrDestroyed).Select(m => (m.Position, m.HitboxRadius)).ToList();
-        if (blockers.Count > 0)
-            Modify(_origin, blockers, Module.CastFinishAt(_caster.CastInfo, 1));
-    }
-
-    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
-    {
-        if ((AID)spell.Action.ID == AID.EclipticMeteorVisual)
-        {
-            _caster = caster;
-            Refresh();
-        }
-    }
+    private readonly IReadOnlyList<Actor> _wards = module.Enemies(OID.BehemothWard);
+    private bool _done;
 
     public override void OnActorCreated(Actor actor)
     {
-        if ((OID)actor.OID == OID.Meteor)
-            Refresh();
+        if ((OID)actor.OID == OID.BehemothWard)
+            _done = false;
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
+        if ((AID)spell.Action.ID == AID.EclipticMeteor)
+            _done = true;
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (!_done && _wards.Any(w => !w.IsDeadOrDestroyed))
+            hints.Add("Dodge the falling rocks, then hide behind one from the Behemoth!");
+    }
+}
+
+// the cover is short: people 9y+ straight behind a rock or leaning out of its side still got hit, everyone right behind it lived
+class EclipticMeteor(BossModule module) : Components.CastCounter(module, AID.EclipticMeteor)
+{
+    private static readonly WPos _origin = new(364, -154);
+    private const float SpotRadius = 1.8f;
+    private readonly IReadOnlyList<Actor> _rocks = module.Enemies(OID.Meteor);
+    private DateTime _activation;
+
+    private IEnumerable<WPos> Spots => _activation == default ? [] : _rocks.Where(r => !r.IsDeadOrDestroyed).Select(r => r.Position + 4 * (r.Position - _origin).Normalized());
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.EclipticMeteorVisual)
+            _activation = Module.CastFinishAt(spell, 1.1f);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
         if (spell.Action == WatchedAction)
-        {
-            ++NumCasts;
-            _caster = null;
-            Modify(null, []);
-        }
+            _activation = default;
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Spots.Any())
+            hints.Add("Hide right behind a rock!", !Spots.Any(p => actor.Position.InCircle(p, SpotRadius)));
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var spots = Spots.ToList();
+        if (spots.Count > 0)
+            hints.AddForbiddenZone(ShapeDistance.Union([.. spots.Select(p => ShapeDistance.Circle(p, SpotRadius - 0.3f))]).Inverted(), _activation);
+    }
+
+    public override void DrawArenaBackground(int pcSlot, Actor pc)
+    {
+        foreach (var p in Spots)
+            Arena.ZoneCircle(p, SpotRadius, ArenaColor.SafeFromAOE);
     }
 }
 
@@ -192,6 +220,7 @@ class D163StrixStates : StateMachineBuilder
             .ActivateOnEnter<Quakes>()
             .ActivateOnEnter<Tornados>()
             .ActivateOnEnter<WaterCircles>()
+            .ActivateOnEnter<BehemothWard>()
             .ActivateOnEnter<EclipticMeteor>();
     }
 }
