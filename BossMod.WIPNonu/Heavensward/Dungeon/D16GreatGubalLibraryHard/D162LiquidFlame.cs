@@ -43,11 +43,97 @@ public enum TetherID : uint
     Slosh = 57
 }
 
-class SearingWind1(BossModule module) : Components.Cleave(module, AID.SearingWind1, new AOEShapeCone(11f, 30f.Degrees()));
-class SearingWind2(BossModule module) : Components.Cleave(module, AID.SearingWind2, new AOEShapeCone(13f, 30f.Degrees()));
+// no cast, but always at the same moments, so the cone only shows then
+abstract class SearingWind(BossModule module, AID aid, float range) : Components.Cleave(module, aid, new AOEShapeCone(range, 30f.Degrees()))
+{
+    private DateTime _from;
+    private DateTime _to;
+
+    private bool Active => WorldState.CurrentTime >= _from && WorldState.CurrentTime < _to;
+
+    protected void Expect(float from, float to)
+    {
+        _from = WorldState.FutureTime(from);
+        _to = WorldState.FutureTime(to);
+        NextExpected = WorldState.FutureTime(to - 0.7f);
+    }
+
+    protected void Clear() => _to = default;
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Active)
+            base.AddHints(slot, actor, hints);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Active)
+            base.AddAIHints(slot, actor, assignment, hints);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Active)
+            base.DrawArenaForeground(pcSlot, pc);
+    }
+}
+
+// human form: once right after the pull, then 4.1-4.6s after every Slosh
+class SearingWind1(BossModule module) : SearingWind(module, AID.SearingWind1, 12)
+{
+    private bool _pulled;
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.AutoAttack:
+                if (!_pulled && caster == Module.PrimaryActor)
+                {
+                    _pulled = true;
+                    Expect(0, 6.9f);
+                }
+                break;
+            case AID.Slosh:
+                Expect(1.5f, 5.3f);
+                break;
+            case AID.SearingWind1:
+                Clear();
+                break;
+        }
+    }
+}
+
+// hand form: twice after Seal of Night and Day, 4.1s apart
+class SearingWind2(BossModule module) : SearingWind(module, AID.SearingWind2, 13)
+{
+    private bool _again;
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.SealOfNightAndDay:
+                _again = true;
+                Expect(1.5f, 4.8f);
+                break;
+            case AID.SearingWind2:
+                if (_again)
+                    Expect(1.5f, 4.8f);
+                else
+                    Clear();
+                _again = false;
+                break;
+        }
+    }
+}
 class Bibliocide(BossModule module) : Components.RaidwideCast(module, AID.Bibliocide);
 class SeaOfFlames(BossModule module) : Components.StandardAOEs(module, AID.SeaOfFlames, 6f);
 
+// tethers someone and charges them, the further they are the less it hurts (about 5k up close, 2.5k past 18y)
 class Slosh(BossModule module) : Components.BaitAwayChargeCast(module, AID.Slosh, 2f)
 {
     public override void AddHints(int slot, Actor actor, TextHints hints)
@@ -59,7 +145,7 @@ class Slosh(BossModule module) : Components.BaitAwayChargeCast(module, AID.Slosh
             var b = CurrentBaits[i];
             if (b.Target == actor && actor.Position.InCircle(b.Source.Position, 18f))
             {
-                hints.Add("Move far away from boss!");
+                hints.Add("Stretch the tether, run from the boss!");
                 return;
             }
         }
