@@ -49,7 +49,7 @@ abstract class SearingWind(BossModule module, AID aid, float range) : Components
     private DateTime _from;
     private DateTime _to;
 
-    private bool Active => WorldState.CurrentTime >= _from && WorldState.CurrentTime < _to;
+    protected bool Active => WorldState.CurrentTime >= _from && WorldState.CurrentTime < _to;
 
     protected void Expect(float from, float to)
     {
@@ -80,9 +80,34 @@ abstract class SearingWind(BossModule module, AID aid, float range) : Components
 }
 
 // human form: once right after the pull, then 4.1-4.6s after every Slosh
+// after Slosh the boss stands next to whoever it charged and the cone swings around as the tank runs in, so that player stays out of reach until the tank is there
 class SearingWind1(BossModule module) : SearingWind(module, AID.SearingWind1, 12)
 {
+    private const float SafeDistance = 13;
     private bool _pulled;
+    private ulong _charged;
+
+    private bool MustRun(Actor actor)
+    {
+        if (!Active || actor.InstanceID != _charged)
+            return false;
+        var tank = WorldState.Actors.Find(Module.PrimaryActor.TargetID);
+        return tank != null && tank != actor && !tank.Position.InCircle(Module.PrimaryActor.Position, 3.5f);
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        base.AddHints(slot, actor, hints);
+        if (MustRun(actor))
+            hints.Add("Get away from the boss, its cone follows the tank!", actor.Position.InCircle(Module.PrimaryActor.Position, SafeDistance));
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (MustRun(actor))
+            hints.AddForbiddenZone(ShapeDistance.Circle(Module.PrimaryActor.Position, SafeDistance), NextExpected);
+    }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
@@ -97,9 +122,11 @@ class SearingWind1(BossModule module) : SearingWind(module, AID.SearingWind1, 12
                 }
                 break;
             case AID.Slosh:
+                _charged = spell.MainTargetID;
                 Expect(1.5f, 5.3f);
                 break;
             case AID.SearingWind1:
+                _charged = 0;
                 Clear();
                 break;
         }
