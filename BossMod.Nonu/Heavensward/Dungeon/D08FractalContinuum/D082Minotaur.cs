@@ -140,7 +140,7 @@ class D082MinotaurStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 35, NameID = 3429, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 35, NameID = 3429)]
 public class D082Minotaur(ModuleInit init) : BossModule(init, new(-160.632f, 91.323f), new ArenaBoundsCircle(19.5f))
 {
     protected override void DrawEnemies(int pcSlot, Actor pc)
