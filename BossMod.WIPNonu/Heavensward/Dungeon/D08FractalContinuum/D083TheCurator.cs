@@ -85,7 +85,7 @@ class Sanctification(BossModule module) : Components.Cleave(module, AID.Sanctifi
 class Educator(BossModule module) : Components.GenericAOEs(module)
 {
     private readonly WPos center = new(0f, -350f);
-    private readonly AOEShapeRect square = new(5f, 5f, 5f);
+    private readonly AOEShapeRect square = new(5.5f, 5.5f, 5.5f); // 10y tiles, standing on the line still hurts
     private BitMask activeCells;
     private readonly List<AOEInstance> _aoes = [];
 
