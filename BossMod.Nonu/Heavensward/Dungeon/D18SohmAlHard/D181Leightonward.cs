@@ -169,7 +169,7 @@ class D181LeightonwardStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 221, NameID = 5529, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 221, NameID = 5529)]
 public class D181Leightonward(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
     private static readonly WPos[] vertices = [new(154.4f, 280.3f), new(172.2f, 276.5f), new(174f, 275.1f), new(178.6f, 270f), new(180.9f, 265.8f), new(182.4f, 261.1f), new(182.9f, 256.2f),
