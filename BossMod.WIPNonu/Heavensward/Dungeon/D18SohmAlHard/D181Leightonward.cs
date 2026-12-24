@@ -26,7 +26,76 @@ public enum SID : uint
     Heavy = 14
 }
 
-class WildHorn(BossModule module) : Components.Cleave(module, AID.WildHorn, new AOEShapeCone(16.96f, 60f.Degrees()));
+// no cast, but always at the same moments, so the cone only shows then: right after the pull, 9.2s after Inflammable Fumes, and twice after Excretion
+class WildHorn(BossModule module) : Components.Cleave(module, AID.WildHorn, new AOEShapeCone(16.96f, 60f.Degrees()))
+{
+    private DateTime _from;
+    private DateTime _to;
+    private bool _pulled;
+    private bool _again;
+
+    private bool Active => WorldState.CurrentTime >= _from && WorldState.CurrentTime < _to;
+
+    private void Expect(float from, float hit)
+    {
+        _from = WorldState.FutureTime(from);
+        _to = WorldState.FutureTime(hit + 0.4f);
+        NextExpected = WorldState.FutureTime(hit);
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Active)
+            base.AddHints(slot, actor, hints);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Active)
+            base.AddAIHints(slot, actor, assignment, hints);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Active)
+            base.DrawArenaForeground(pcSlot, pc);
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.Excretion)
+            _to = default;
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.AutoAttack:
+                if (!_pulled && caster == Module.PrimaryActor)
+                {
+                    _pulled = true;
+                    Expect(0, 5.2f);
+                }
+                break;
+            case AID.InflammableFumesVisual:
+                Expect(7, 9.2f);
+                break;
+            case AID.Excretion:
+                _again = true;
+                Expect(1.5f, 4.1f);
+                break;
+            case AID.WildHorn:
+                if (_again)
+                    Expect(3.5f, 6.1f);
+                else
+                    _to = default;
+                _again = false;
+                break;
+        }
+    }
+}
 class Excretion(BossModule module) : Components.SingleTargetCast(module, AID.Excretion);
 // TODO: Heavy was a BMR CleansableDebuff; vbm has no such component
 class InflammableFumes(BossModule module) : Components.RaidwideCastDelay(module, AID.InflammableFumesVisual, AID.InflammableFumes, 4f);
