@@ -225,7 +225,7 @@ class D163StrixStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 196, NameID = 5219, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 196, NameID = 5219)]
 public class D163Strix(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
     private static readonly WPos ArenaCenter = new(364, -154);

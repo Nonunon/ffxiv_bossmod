@@ -76,5 +76,5 @@ class D161DemonOfTheTomeStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 196, NameID = 5216, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 196, NameID = 5216)]
 public class D161DemonOfTheTome(ModuleInit init) : BossModule(init, default, new ArenaBoundsRect(19.6f, 9.5f));

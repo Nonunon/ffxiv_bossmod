@@ -435,7 +435,7 @@ class D162LiquidFlameStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 196, NameID = 5218, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 196, NameID = 5218)]
 public class D162LiquidFlame(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
     private static readonly WPos ArenaCenter = new(177.79f, 27.12f);
