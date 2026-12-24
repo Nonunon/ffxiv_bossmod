@@ -97,7 +97,7 @@ class WildHorn(BossModule module) : Components.Cleave(module, AID.WildHorn, new 
     }
 }
 class Excretion(BossModule module) : Components.SingleTargetCast(module, AID.Excretion);
-// TODO: Heavy was a BMR CleansableDebuff; vbm has no such component
+class Heavy(BossModule module) : Components.CleanseHint(module, (uint)SID.Heavy, AID.Excretion);
 class InflammableFumes(BossModule module) : Components.RaidwideCastDelay(module, AID.InflammableFumesVisual, AID.InflammableFumes, 4f);
 
 // the big sac hits the whole room, deadly up close and flat from 20y out
@@ -163,6 +163,7 @@ class D181LeightonwardStates : StateMachineBuilder
         TrivialPhase()
             .ActivateOnEnter<WildHorn>()
             .ActivateOnEnter<Excretion>()
+            .ActivateOnEnter<Heavy>()
             .ActivateOnEnter<InflammableFumes>()
             .ActivateOnEnter<SporeSacs>();
     }
