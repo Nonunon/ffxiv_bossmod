@@ -79,6 +79,9 @@ class OneOneOneOneTonzeSwing(BossModule module) : BossComponent(module)
             }
         }
         hints.InteractWithTarget = closest;
+        // the incubators stand outside of the arena, but can be used from about 7y away
+        if (closest != null)
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(closest.Position, 6.5f, 100));
     }
 
     public override void AddGlobalHints(GlobalHints hints)
