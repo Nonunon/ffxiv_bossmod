@@ -40,22 +40,40 @@ class NeuroSquama(BossModule module) : Components.RaidwideCast(module, AID.Neuro
 class Enthrallment(BossModule module) : Components.StandardAOEs(module, AID.Enthrallment, new AOEShapeCone(30.5f, 45f.Degrees()));
 class PsychoSquama(BossModule module) : Components.StandardAOEs(module, AID.PsychoSquama, new AOEShapeCone(33.6f, 45f.Degrees()));
 
+// the ghosts copy everyone's spot and facing ~0.7-1.1s after the cast ends and appear up to 0.5s later, so hold still until they are out
 class NeuroSquamaFacing(BossModule module) : Components.CastCounter(module, AID.NeuroSquama)
 {
     private DateTime _activation;
-    private static readonly Angle a90 = 90f.Degrees();
+    private DateTime _expire = DateTime.MaxValue;
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         if (spell.Action == WatchedAction)
         {
             _activation = Module.CastFinishAt(spell);
+            _expire = DateTime.MaxValue;
         }
     }
 
     public override void OnCastFinished(Actor caster, ActorCastInfo spell)
     {
         if (spell.Action == WatchedAction)
+        {
+            _expire = WorldState.FutureTime(2.5f);
+        }
+    }
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID == OID.WhisperOfExistence)
+        {
+            _activation = default;
+        }
+    }
+
+    public override void Update()
+    {
+        if (WorldState.CurrentTime > _expire)
         {
             _activation = default;
         }
@@ -75,7 +93,7 @@ class NeuroSquamaFacing(BossModule module) : Components.CastCounter(module, AID.
         {
             // the arena is ~20y across: from the outer 5y a ghost facing out covers almost nobody
             hints.AddForbiddenZone(ShapeDistance.Circle(Arena.Center, 15), _activation);
-            hints.ForbiddenDirections.Add((Angle.FromDirection(Arena.Center - actor.Position), a90, _activation));
+            hints.ForbiddenDirections.Add((Angle.FromDirection(Arena.Center - actor.Position), 135.Degrees(), _activation));
         }
     }
 }
