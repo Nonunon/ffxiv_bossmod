@@ -31,12 +31,27 @@ class Excretion(BossModule module) : Components.SingleTargetCast(module, AID.Exc
 // TODO: Heavy was a BMR CleansableDebuff; vbm has no such component
 class InflammableFumes(BossModule module) : Components.RaidwideCastDelay(module, AID.InflammableFumesVisual, AID.InflammableFumes, 4f);
 
+// the big sac hits the whole room, deadly up close and flat from 20y out
 class SporeSacs(BossModule module) : Components.GenericAOEs(module)
 {
     private readonly List<(Actor sac, AOEShape shape, DateTime activation)> _sacs = [];
-    private static readonly AOEShapeCircle _small = new(8), _big = new(18);
+    private static readonly AOEShapeCircle _small = new(8), _big = new(20);
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _sacs.Select(s => new AOEInstance(s.shape, s.sac.Position, default, s.activation));
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        foreach (var s in _sacs)
+            if (s.shape == _big)
+                hints.AddPredictedDamage(Raid.WithSlot().Mask(), s.activation);
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_sacs.Any(s => s.shape == _big))
+            hints.Add("Get far away from the big spore sac!");
+    }
 
     public override void OnActorCreated(Actor actor)
     {
