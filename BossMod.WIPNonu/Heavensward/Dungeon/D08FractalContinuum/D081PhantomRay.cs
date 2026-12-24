@@ -19,16 +19,33 @@ public enum AID : uint
     RapidSever = 3962 // Boss->players, 3.0s cast, single-target, tankbuster
 }
 
+// always twice in a row, the second set hits the quadrants the first one left safe
 class DoubleSever(BossModule module) : Components.StandardAOEs(module, AID.DoubleSever, new AOEShapeCone(30.5f, 45f.Degrees()))
 {
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    private readonly List<AOEInstance> _next = [];
+    private DateTime _firstHit;
+    private bool _second;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => base.ActiveAOEs(slot, actor).Concat(_next.Where(a => WorldState.CurrentTime < a.Activation.AddSeconds(1)));
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
-        if (Casters.Count == 0)
-            return;
-        base.AddAIHints(slot, actor, assignment, hints);
-        // stay close to the origin
-        var c = Casters[0];
-        hints.AddForbiddenZone(ShapeDistance.InvertedCircle(c.CastInfo!.LocXZ, 3f), Module.CastFinishAt(c.CastInfo));
+        base.OnCastStarted(caster, spell);
+        if (spell.Action == WatchedAction)
+        {
+            _second = WorldState.CurrentTime < _firstHit.AddSeconds(2.5f);
+            _next.Clear();
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if (spell.Action == WatchedAction && !_second)
+        {
+            _firstHit = WorldState.CurrentTime;
+            _next.Add(new(Shape, caster.Position, caster.Rotation + 90f.Degrees(), WorldState.FutureTime(4.2f)));
+        }
     }
 }
 class AtmosphericCompression(BossModule module) : Components.StandardAOEs(module, AID.AtmosphericCompression, 5f);
