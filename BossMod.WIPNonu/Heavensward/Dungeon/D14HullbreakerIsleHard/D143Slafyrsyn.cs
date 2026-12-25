@@ -47,7 +47,7 @@ class GhomoroSplitter(BossModule module) : Components.StandardAOEs(module, AID.G
 class SpreadShot(BossModule module) : Components.Cleave(module, AID.SpreadShot, new AOEShapeCone(8.6f, 45f.Degrees()), (uint)OID.Mistbeard);
 class BulletHell(BossModule module) : Components.RaidwideCast(module, AID.BulletHell);
 class GrenadoShot(BossModule module) : Components.StandardAOEs(module, AID.GrenadoShot, 5f);
-// TODO: Heavy was a BMR CleansableDebuff; vbm has no such component
+class Heavy(BossModule module) : Components.CleanseHint(module, (uint)SID.Heavy);
 
 // crosshair on a player (kegs get the same icon), Grenado Shot lands on them 11s later
 class GrenadoShotBait(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeCircle(5), (uint)IconID.Target, AID.GrenadoShot, 11, true)
@@ -168,6 +168,7 @@ class D143SlafyrsynStates : StateMachineBuilder
             .ActivateOnEnter<SpreadShot>()
             .ActivateOnEnter<BulletHell>()
             .ActivateOnEnter<GrenadoShot>()
+            .ActivateOnEnter<Heavy>()
             .ActivateOnEnter<FiresandKegs>()
             .ActivateOnEnter<GrenadoShotBait>()
             .ActivateOnEnter<TreasureChests>()
