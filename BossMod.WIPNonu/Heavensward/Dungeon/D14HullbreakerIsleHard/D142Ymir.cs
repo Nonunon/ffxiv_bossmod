@@ -62,11 +62,16 @@ class LightningChain(BossModule module) : Components.Chains(module, (uint)Tether
 class Excretion(BossModule module) : Components.StandardAOEs(module, AID.Excretion, 3f);
 class Iceberg(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Iceberg, AID.Iceberg, 6f, 5.4f);
 
-// after Flash Freeze every step slides you: ~1.5y of walking plus a ~6.5y slide, ~8.5y in all (walls stop you);
-// stand still unless where you are is about to be hit, then step only toward a safe landing
+// after Flash Freeze every step slides you 10y (walls stop you)
+// the AI stands still unless its spot is unsafe, a Megavolt target needs a slime, or a melee can slide back into range; the player's own keys are never held
 class ThinIce(BossModule module) : Components.Knockback(module, ignoreImmunes: true, stopAtWall: true)
 {
-    private const float SlideDistance = 8.5f;
+    private readonly Megavolt? _megavolt = module.FindComponent<Megavolt>();
+    private readonly Iceberg? _iceberg = module.FindComponent<Iceberg>();
+    private WPos _stepStart;
+
+    private const float SlideDistance = 10;
+    private const int Directions = 72;
 
     private static bool OnIce(Actor actor) => actor.FindStatus(SID.ThinIce) != null;
 
@@ -79,29 +84,81 @@ class ThinIce(BossModule module) : Components.Knockback(module, ignoreImmunes: t
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         if (OnIce(actor))
-            hints.Add($"Thin ice: each step slides you ~{SlideDistance:f1}y, move only when you must!", false);
+            hints.Add($"Thin ice: each step slides you {SlideDistance:f0}y, move only when you must!", false);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        // a Megavolt target still has to reach a puddle; its Fetters stops the slide on the spot
-        if (!OnIce(actor) || Module.FindComponent<Megavolt>()?.WantsPuddle(slot, actor) == true)
+        if (!OnIce(actor))
             return;
 
-        var isUnsafe = DestinationUnsafe(slot, actor);
-        if (!isUnsafe.CallOnce(actor.Position))
+        // a slide can't be steered, so let it finish
+        if (actor.LastFrameMovement == default)
+            _stepStart = actor.Position;
+        else if (!actor.Position.InCircle(_stepStart, 1))
         {
-            hints.AddSpecialMode(AIHints.SpecialMode.NoMovement, WorldState.CurrentTime);
+            hints.ForcedMovement = default(Vector3);
             return;
         }
 
-        var from = new WVec(actor.Position);
-        hints.AddForbiddenZone(Sdf.Discrete(p =>
+        var isUnsafe = DestinationUnsafe(slot, actor);
+        List<(Angle dir, Angle halfWidth)> steps = [];
+        if (_megavolt?.WantsPuddle(slot, actor) == true)
         {
-            var dir = (p - from).Normalized();
-            var land = from + dir * VV.Min(VV.Create(SlideDistance), CalculateDistance(from, dir));
-            return isUnsafe.Call(WVec.Select((p - from).LengthSq() < 1f, from, land));
-        }), WorldState.CurrentTime);
+            if (_megavolt.AssignedSlime(slot) is Actor slime)
+                steps = StepsToSlime(actor, slime.Position, isUnsafe);
+        }
+        else if (isUnsafe.CallOnce(actor.Position))
+        {
+            steps = Steps(actor, p => !isUnsafe.CallOnce(p));
+            if (steps.Count == 0)
+                return;
+        }
+        else if (actor.Role is Role.Tank or Role.Melee && _iceberg?.Active != true && Target() is Actor target)
+        {
+            var range = target.HitboxRadius + actor.HitboxRadius + 2.5f;
+            if (!actor.Position.InCircle(target.Position, range + 0.5f))
+                steps = Steps(actor, p => p.InCircle(target.Position, range) && !isUnsafe.CallOnce(p));
+        }
+
+        if (steps.Count == 0)
+        {
+            hints.ForcedMovement = default(Vector3);
+            return;
+        }
+
+        var allowed = ShapeDistance.Union([.. steps.Select(s => ShapeDistance.Cone(actor.Position, 50, s.dir, s.halfWidth))]);
+        hints.AddForbiddenZone(allowed.Inverted(), WorldState.CurrentTime);
+    }
+
+    private Actor? Target() => Module.Enemies(OID.YmirIce).Concat(Module.Enemies(OID.Boss)).FirstOrDefault(e => e.IsTargetable && !e.IsDead);
+
+    // Fetters stops the slide in the slime, so a slime within reach only has to be on the way
+    private List<(Angle, Angle)> StepsToSlime(Actor actor, WPos slime, PointTest isUnsafe)
+    {
+        var distance = (slime - actor.Position).Length();
+        if (distance <= SlideDistance + 1)
+            return [(Angle.FromDirection(slime - actor.Position), Angle.Asin(Math.Min(1, 1.5f / Math.Max(1.5f, distance))))];
+        var steps = Steps(actor, p => p.InCircle(slime, SlideDistance) && !isUnsafe.CallOnce(p));
+        return steps.Count > 0 ? steps : Steps(actor, p => (p - slime).Length() < distance - 5 && !isUnsafe.CallOnce(p));
+    }
+
+    private List<(Angle, Angle)> Steps(Actor actor, Func<WPos, bool> landing)
+    {
+        var width = 360.Degrees() / Directions;
+        var good = new bool[Directions];
+        for (var i = 0; i < Directions; ++i)
+        {
+            var dir = (i * width).ToDirection();
+            var distance = Math.Min(SlideDistance, Arena.IntersectRayBounds(actor.Position, dir) - 0.1f);
+            good[i] = distance > 1 && _megavolt?.CrossesSlime(actor.Position, dir, distance) != true && landing(actor.Position + distance * dir);
+        }
+
+        List<(Angle, Angle)> steps = [];
+        for (var i = 0; i < Directions; ++i)
+            if (good[i] && good[(i + 1) % Directions])
+                steps.Add(((i + 0.5f) * width, width * 0.5f));
+        return steps;
     }
 }
 
@@ -117,8 +174,10 @@ class Megavolt(BossModule module) : BossComponent(module)
 
     public bool WantsPuddle(int slot, Actor actor) => _targets[slot] && actor.FindStatus(SID.Fetters) == null;
 
+    public bool CrossesSlime(WPos from, WDir dir, float length) => ActiveSlimes.Any(s => s.Position.InRect(from, dir, length, 0, SlimeRadius + 0.5f));
+
     // each marked player without Fetters takes the nearest slime nobody before them took
-    private Actor? AssignedSlime(int slot)
+    public Actor? AssignedSlime(int slot)
     {
         var slimes = ActiveSlimes.ToList();
         foreach (var (s, p) in Raid.WithSlot())
