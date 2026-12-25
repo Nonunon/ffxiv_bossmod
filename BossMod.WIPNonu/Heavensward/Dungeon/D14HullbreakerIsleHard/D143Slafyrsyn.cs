@@ -42,9 +42,63 @@ public enum IconID : uint
     Target = 1
 }
 
-class GaladionRam(BossModule module) : Components.Cleave(module, AID.GaladionRam, new AOEShapeCone(20.6f, 45f.Degrees()));
+// cleaves are only shown from 2.5s before they're due
+abstract class TimedCleave(BossModule module, AID aid, AOEShape shape, uint enemyOID = 0) : Components.Cleave(module, aid, shape, enemyOID)
+{
+    private bool Imminent => NextExpected != default && WorldState.CurrentTime >= NextExpected.AddSeconds(-2.5f);
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Imminent)
+            base.AddHints(slot, actor, hints);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Imminent)
+            base.AddAIHints(slot, actor, assignment, hints);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Imminent)
+            base.DrawArenaForeground(pcSlot, pc);
+    }
+}
+
+class GaladionRam : TimedCleave
+{
+    public GaladionRam(BossModule module) : base(module, AID.GaladionRam, new AOEShapeCone(20.6f, 45f.Degrees()))
+    {
+        NextExpected = WorldState.FutureTime(3.5f);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if ((AID)spell.Action.ID == AID.GaladionRam)
+            NextExpected = WorldState.FutureTime(10);
+        else if ((AID)spell.Action.ID is AID.Maelstrike or AID.GhomoroSplitterVisual)
+            NextExpected = WorldState.FutureTime(4.3f);
+    }
+}
+
 class GhomoroSplitter(BossModule module) : Components.StandardAOEs(module, AID.GhomoroSplitter, 4f);
-class SpreadShot(BossModule module) : Components.Cleave(module, AID.SpreadShot, new AOEShapeCone(8.6f, 45f.Degrees()), (uint)OID.Mistbeard);
+class SpreadShot(BossModule module) : TimedCleave(module, AID.SpreadShot, new AOEShapeCone(8.6f, 45f.Degrees()), (uint)OID.Mistbeard)
+{
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        NextExpected = (AID)spell.Action.ID switch
+        {
+            AID.SpreadShot => default,
+            AID.LeadShot => WorldState.FutureTime(0.5f),
+            AID.GrenadoShot => WorldState.FutureTime(5),
+            AID.BulletHell => WorldState.FutureTime(7),
+            _ => NextExpected
+        };
+    }
+}
 class BulletHell(BossModule module) : Components.RaidwideCast(module, AID.BulletHell);
 class GrenadoShot(BossModule module) : Components.StandardAOEs(module, AID.GrenadoShot, 5f);
 class Heavy(BossModule module) : Components.CleanseHint(module, (uint)SID.Heavy);
