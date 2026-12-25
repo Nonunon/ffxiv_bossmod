@@ -320,7 +320,7 @@ class D142YmirStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4911, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4911)]
 public class D142Ymir(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
     // navmesh floor (inflated 0.5), door stubs cut at the east and west walls

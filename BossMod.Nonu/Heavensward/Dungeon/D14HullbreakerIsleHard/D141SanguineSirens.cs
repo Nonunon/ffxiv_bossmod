@@ -58,7 +58,7 @@ class D141SanguineSirensStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4848, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4848)]
 public class D141SanguineSirens(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
     private static readonly WPos[] vertices = [new(220f, 10.8f), new(230.2f, 10.8f), new(232.4f, 6.7f), new(236.6f, 3f), new(240.4f, -1.5f), new(242f, -9.1f), new(241.8f, -16.8f),

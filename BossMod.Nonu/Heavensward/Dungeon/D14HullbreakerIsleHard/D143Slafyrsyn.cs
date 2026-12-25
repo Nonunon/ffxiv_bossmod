@@ -238,7 +238,7 @@ class D143SlafyrsynStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4913, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4913)]
 public class D143Slafyrsyn(ModuleInit init) : BossModule(init, new(-353.55f, 56.55f), new ArenaBoundsCircle(20))
 {
     public bool Finished()
