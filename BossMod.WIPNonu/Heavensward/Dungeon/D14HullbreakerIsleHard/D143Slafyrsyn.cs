@@ -149,12 +149,13 @@ class FiresandKegs(BossModule module) : Components.GenericAOEs(module, AID.Explo
     public override void OnActorDestroyed(Actor actor) => _marked.Remove(actor.InstanceID);
 }
 
-// Poison Mist: potion chests each cure one player, bomb chests explode
+// Poison Mist: potion chests each cure one player, bomb chests explode; chests can only be opened 8s after they appear
 class TreasureChests(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _potions = module.Enemies(OID.PotionChest);
     private readonly IReadOnlyList<Actor> _bombs = module.Enemies(OID.BombChest);
     private readonly HashSet<ulong> _used = [];
+    private DateTime _openable;
     private const float BombRadius = 2.5f;
     private const float PotionRadius = 1.5f;
 
@@ -177,6 +178,12 @@ class TreasureChests(BossModule module) : BossComponent(module)
         return null;
     }
 
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID == OID.PotionChest)
+            _openable = WorldState.FutureTime(8);
+    }
+
     public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
         if ((OID)actor.OID is OID.PotionChest or OID.BombChest && state is 0x01000200u or 0x04000800u)
@@ -188,14 +195,15 @@ class TreasureChests(BossModule module) : BossComponent(module)
         if (Active(_bombs).Any(b => actor.Position.InCircle(b.Position, BombRadius)))
             hints.Add("Avoid bomb chest!");
         if (actor.FindStatus(SID.DirtyVenom) != null && Active(_potions).Any())
-            hints.Add("Touch a potion chest to cure the poison!");
+            hints.Add(WorldState.CurrentTime < _openable ? $"Potion chests open in {(_openable - WorldState.CurrentTime).TotalSeconds:f0}s" : "Touch a potion chest to cure the poison!", WorldState.CurrentTime >= _openable);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         foreach (var b in Active(_bombs))
             hints.AddForbiddenZone(ShapeDistance.Circle(b.Position, BombRadius));
-        if (actor.FindStatus(SID.DirtyVenom) != null && AssignedPotion(slot) is Actor potion)
+        // arrive as it opens instead of waiting on top of it
+        if (actor.FindStatus(SID.DirtyVenom) != null && AssignedPotion(slot) is Actor potion && WorldState.FutureTime((potion.Position - actor.Position).Length() / 6 + 0.5f) >= _openable)
             hints.GoalZones.Add(AIHints.GoalSingleTarget(potion.Position, 1, 10));
     }
 
