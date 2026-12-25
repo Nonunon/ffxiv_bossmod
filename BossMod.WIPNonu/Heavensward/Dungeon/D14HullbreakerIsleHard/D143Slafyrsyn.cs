@@ -256,6 +256,14 @@ public class D143Slafyrsyn(ModuleInit init) : BossModule(init, new(-353.55f, 56.
         return false;
     }
 
+    // kegs blow up when they die, never worth attacking
+    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var e in hints.PotentialTargets)
+            if ((OID)e.Actor.OID == OID.FiresandKeg)
+                e.Priority = AIHints.Enemy.PriorityInvincible;
+    }
+
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
         Arena.Actor(PrimaryActor, ArenaColor.Enemy);
