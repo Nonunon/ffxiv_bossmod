@@ -117,8 +117,11 @@ class ThinIce(BossModule module) : Components.Knockback(module, ignoreImmunes: t
         else if (actor.Role is Role.Tank or Role.Melee && _iceberg?.Active != true && Target() is Actor target)
         {
             var range = target.HitboxRadius + actor.HitboxRadius + 2.5f;
-            if (!actor.Position.InCircle(target.Position, range + 0.5f))
+            var distance = (target.Position - actor.Position).Length();
+            if (distance > range + 0.5f)
                 steps = Steps(actor, p => p.InCircle(target.Position, range) && !isUnsafe.CallOnce(p));
+            if (distance > range + SlideDistance && steps.Count == 0)
+                steps = Steps(actor, p => p.InCircle(target.Position, distance - 8) && !isUnsafe.CallOnce(p));
         }
 
         if (steps.Count == 0)
