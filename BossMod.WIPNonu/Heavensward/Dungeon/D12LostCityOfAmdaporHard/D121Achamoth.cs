@@ -144,13 +144,42 @@ class ToxicCloud(BossModule module) : Components.GenericAOEs(module, AID.Dissipa
     }
 }
 
-// each ghost keeps the facing its player had when Neuro Squama ended and casts Enthrallment that way every ~10s; shown (not forced) between casts
+// each ghost keeps the facing its player had just after Neuro Squama and casts Enthrallment that way on a fixed rhythm
+// first set: 8.3-9.2s after they appear, then every 10.1s; later sets: 5.7-6.1s, then every 21.1s
+// four crossed cones cover most of the room, so they count as dangerous a bit before the cast to leave time to walk out
 class GhostCones(BossModule module) : Components.GenericAOEs(module)
 {
+    private const float Lead = 1.5f;
+
     private readonly IReadOnlyList<Actor> _ghosts = module.Enemies(OID.WhisperOfExistence);
     private static readonly AOEShapeCone _cone = new(30.5f, 45.Degrees());
+    private int _sets;
+    private DateTime _lastSpawn;
+    private DateTime _nextCast;
 
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _ghosts.Where(g => !g.IsDead && g.CastInfo == null).Select(g => new AOEInstance(_cone, g.Position, g.Rotation, Risky: false));
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        var risky = _nextCast != default && WorldState.FutureTime(Lead) >= _nextCast;
+        return _ghosts.Where(g => !g.IsDead && g.CastInfo == null).Select(g => new AOEInstance(_cone, g.Position, g.Rotation, _nextCast.AddSeconds(3), Risky: risky));
+    }
+
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID != OID.WhisperOfExistence)
+            return;
+        if (WorldState.CurrentTime > _lastSpawn.AddSeconds(2))
+        {
+            ++_sets;
+            _nextCast = WorldState.FutureTime(_sets == 1 ? 8.3f : 5.7f);
+        }
+        _lastSpawn = WorldState.CurrentTime;
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.Enthrallment)
+            _nextCast = WorldState.FutureTime(_sets == 1 ? 10 : 21);
+    }
 }
 
 class PollenPuddle(BossModule module) : Components.Voidzone(module, 6f, (uint)OID.PollenPuddle, a => a.EventState == 7);
