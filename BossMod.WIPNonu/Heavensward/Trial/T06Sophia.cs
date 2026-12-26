@@ -159,6 +159,17 @@ class SecondDemiurge(BossModule module) : Components.Adds(module, (uint)OID.TheS
 class ThirdDemiurge(BossModule module) : Components.Adds(module, (uint)OID.TheThirdDemiurge, 2);
 class Demiurges(BossModule module) : Components.DirectionalParry(module, (uint)OID.TheFirstDemiurge, normalPriority: 1)
 {
+    // he turns to face his target, so whoever tanks him can't get out of the front and has to stop hitting him
+    private bool FacingWithFrontBlocked(Actor actor) => ActiveActors.Any(a => a.TargetID == actor.InstanceID && _actorStates.TryGetValue(a.InstanceID, out var s) && ((Side)(s | s >> 4) & Side.Front) != Side.None);
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (FacingWithFrontBlocked(actor))
+            hints.Add("Stop attacking the First Demiurge!", ActiveActors.Any(a => a.InstanceID == actor.TargetID));
+        else
+            base.AddHints(slot, actor, hints);
+    }
+
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         var sides = (AID)spell.Action.ID switch
