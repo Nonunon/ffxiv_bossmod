@@ -3,52 +3,69 @@ namespace BossMod.Stormblood.Dungeon.D12SwallowsCompass.D122Daidarabotchi;
 public enum OID : uint
 {
     Boss = 0x21D8, // R12.000, x1
-    Helper = 0x18D6, // R0.500, x37, Helper type
-    WhiteBaboon = 0x222F, // R1.050, x5
-    SaiTaisui = 0x224C, // R1.950, x2
-    Actor1EA98A = 0x1EA98A, // R0.500, x1, EventObj type
-    Actor1EA98B = 0x1EA98B, // R0.500, x1, EventObj type
-    Actor1EA98C = 0x1EA98C, // R0.500, x1, EventObj type
+    MudSmall = 0x1EA98A, // R0.500, x0 (spawn during fight), EventObj type
+    MudMedium = 0x1EA98B, // R0.500, x0 (spawn during fight), EventObj type
+    MudLarge = 0x1EA98C, // R0.500, x0 (spawn during fight), EventObj type
+    Helper = 0x18D6 // R0.500, x37, Helper type
 }
 
 public enum AID : uint
 {
-    GreaterPalm = 11163, // Boss->self, no cast, single-target
-    GreaterPalm1 = 11164, // Boss->self, no cast, single-target
-    GreaterPalm2 = 11165, // Helper->self, 4.5s cast, range 40+R width 20 rect
-    GreaterPalm3 = 11166, // Helper->self, 4.5s cast, range 40+R width 20 rect
-    Tributary = 11167, // Boss->self, 4.0s cast, single-target
-    Tributary1 = 11168, // Helper->self, 3.0s cast, range 40+R 30-degree cone
-    Mythmaker = 11171, // Boss->self, no cast, single-target
-    Mythmaker1 = 11172, // Helper->self, no cast, range 40+R circle
-    MountainFalls = 11173, // Helper->player, 5.0s cast, range 8 circle
     AutoAttack = 11473, // Boss->player, no cast, single-target
+    GreaterPalmRightVisual = 11163, // Boss->self, no cast, single-target
+    GreaterPalmLeftVisual = 11164, // Boss->self, no cast, single-target
+    GreaterPalmRight = 11165, // Helper->self, 4.5s cast, range 40+R width 20 rect
+    GreaterPalmLeft = 11166, // Helper->self, 4.5s cast, range 40+R width 20 rect
+    TributaryVisual = 11167, // Boss->self, 4.0s cast, single-target
+    Tributary = 11168, // Helper->self, 3.0s cast, range 40+R 30-degree cone
+    MirageFirst = 11169, // Helper->location, 4.0s cast, range 4 circle
+    MirageRest = 11170, // Helper->location, no cast, range 4 circle
+    MythmakerVisual = 11171, // Boss->self, no cast, single-target
+    Mythmaker = 11172, // Helper->self, no cast, range 40+R circle
+    MountainFalls = 11173 // Helper->player, 5.0s cast, range 8 circle
 }
 
 public enum IconID : uint
 {
-    Icon1 = 1, // player
-    Icon135 = 135, // player
+    Mirage = 1, // player
+    MountainFalls = 135 // player
 }
 
-class GreaterPalm2(BossModule module) : Components.StandardAOEs(module, AID.GreaterPalm2, new AOEShapeRect(40.5f, 10));
-class GreaterPalm3(BossModule module) : Components.StandardAOEs(module, AID.GreaterPalm3, new AOEShapeRect(40.5f, 10));
-class Tributary1(BossModule module) : Components.StandardAOEs(module, AID.Tributary1, new AOEShapeCone(40.5f, 15.Degrees()));
+class GreaterPalm(BossModule module) : Components.GroupedAOEs(module, [AID.GreaterPalmRight, AID.GreaterPalmLeft], new AOEShapeRect(40.5f, 10));
+class Tributary(BossModule module) : Components.StandardAOEs(module, AID.Tributary, new AOEShapeCone(40.5f, 15.Degrees()));
+class Mirage(BossModule module) : Components.StandardChasingAOEs(module, new AOEShapeCircle(4), AID.MirageFirst, AID.MirageRest, 5, 1, 5);
+class MountainFalls(BossModule module) : Components.SpreadFromCastTargets(module, AID.MountainFalls, 8);
 
-class MountainFallsSpread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon135, AID.MountainFalls, 8, 5.1f);
-// TODO: Icon1 (2 marks) not followed by a known action on the marked player
+class Mythmaker(BossModule module) : Components.RaidwideInstant(module, AID.Mythmaker, 5)
+{
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if ((AID)spell.Action.ID == AID.MythmakerVisual)
+            Activation = WorldState.FutureTime(Delay);
+    }
+}
+
+// every Mythmaker makes the lake bigger
+class MudSmall(BossModule module) : Components.Voidzone(module, 8, OID.MudSmall);
+class MudMedium(BossModule module) : Components.Voidzone(module, 11, OID.MudMedium);
+class MudLarge(BossModule module) : Components.Voidzone(module, 14, OID.MudLarge);
 
 class D122DaidarabotchiStates : StateMachineBuilder
 {
     public D122DaidarabotchiStates(BossModule module) : base(module)
     {
         TrivialPhase()
-            .ActivateOnEnter<MountainFallsSpread>()
-            .ActivateOnEnter<GreaterPalm2>()
-            .ActivateOnEnter<GreaterPalm3>()
-            .ActivateOnEnter<Tributary1>();
+            .ActivateOnEnter<GreaterPalm>()
+            .ActivateOnEnter<Tributary>()
+            .ActivateOnEnter<Mirage>()
+            .ActivateOnEnter<MountainFalls>()
+            .ActivateOnEnter<Mythmaker>()
+            .ActivateOnEnter<MudSmall>()
+            .ActivateOnEnter<MudMedium>()
+            .ActivateOnEnter<MudLarge>();
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 536, NameID = 7202, Incomplete = true)]
-public class D122Daidarabotchi(ModuleInit init) : BossModule(init, new(26.2f, 312.4f), new ArenaBoundsCircle(20)); // TODO: arena from where players stood, not traced
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 536, NameID = 7202, Incomplete = true)]
+public class D122Daidarabotchi(ModuleInit init) : BossModule(init, new(25.82f, 314.5f), new ArenaBoundsCircle(19.5f));
