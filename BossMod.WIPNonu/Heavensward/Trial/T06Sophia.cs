@@ -170,16 +170,26 @@ class Demiurges(BossModule module) : Components.DirectionalParry(module, (uint)O
             base.AddHints(slot, actor, hints);
     }
 
+    private static Side KenomaSides(ActorCastInfo spell) => (AID)spell.Action.ID switch
+    {
+        AID.VerticalKenoma => Side.Front | Side.Back,
+        AID.HorizontalKenoma => Side.Left | Side.Right,
+        _ => Side.None
+    };
+
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
-        var sides = (AID)spell.Action.ID switch
-        {
-            AID.VerticalKenoma => Side.Front | Side.Back,
-            AID.HorizontalKenoma => Side.Left | Side.Right,
-            _ => Side.None
-        };
+        var sides = KenomaSides(spell);
         if (sides != Side.None)
             PredictParrySide(caster.InstanceID, sides);
+    }
+
+    // the status comes 1s after the cast, anything used in between can still land on it
+    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
+    {
+        var sides = KenomaSides(spell);
+        if (sides != Side.None)
+            _actorStates[caster.InstanceID] = (int)sides;
     }
 }
 
