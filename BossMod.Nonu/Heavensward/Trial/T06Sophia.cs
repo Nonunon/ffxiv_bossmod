@@ -60,60 +60,36 @@ class ThunderIII(BossModule module) : Components.StandardAOEs(module, AID.Thunde
 class AeroIII(BossModule module) : Components.StandardAOEs(module, AID.AeroIII, 10f);
 class ThunderII(BossModule module) : Components.StandardAOEs(module, AID.ThunderII, new AOEShapeCone(20f, 45f.Degrees()));
 class QuasarProximity(BossModule module) : Components.StandardAOEs(module, AID.QuasarProximity, 15f);
-class LightDew(BossModule module) : Components.GenericAOEs(module, AID.LightDew)
+class LightDew(BossModule module) : Components.SimpleGenericAOE(module, AID.LightDew, new AOEShapeRect(55f, 9f))
 {
-    private static readonly AOEShapeRect _shape = new(55f, 9f);
-    private AOEInstance[] _aoe = [];
     private DateTime _pending;
-
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoe;
 
     public override void Update()
     {
-        if (_pending != default && _aoe.Length == 0)
-            Predict();
-    }
-
-    private void Predict()
-    {
-        var barbelo = Module.Enemies((uint)OID.Barbelo);
-        if (barbelo.Count == 0)
-            return;
-        var b = barbelo[0];
-        if (Math.Abs(b.Position.Z - Arena.Center.Z) < 12f)
-            return;
-        _aoe = [new(_shape, (b.Position - 3.1f * b.Rotation.ToDirection()), b.Rotation, _pending)];
+        if (_pending != default && Predicted == null && Module.Enemies(OID.Barbelo).FirstOrDefault() is { } b && Math.Abs(b.Position.Z - Arena.Center.Z) >= 12f)
+            Predict(b.Position - 3.1f * b.Rotation.ToDirection(), b.Rotation, _pending);
     }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         if (spell.Action == WatchedAction)
-            _aoe = [new(_shape, spell.LocXZ, spell.Rotation, Module.CastFinishAt(spell))];
+        {
+            _pending = default;
+            Predict(spell.LocXZ, spell.Rotation, Module.CastFinishAt(spell));
+        }
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        if (spell.Action.ID == (uint)AID.BarbeloSeparate)
-        {
+        base.OnEventCast(caster, spell);
+        if ((AID)spell.Action.ID == AID.BarbeloSeparate)
             _pending = WorldState.FutureTime(5.1f);
-            Predict();
-        }
-        else if (spell.Action == WatchedAction)
-        {
-            ++NumCasts;
-            _aoe = [];
-            _pending = default;
-        }
     }
 }
 
-class Onrush(BossModule module) : Components.GenericAOEs(module, AID.Onrush)
+class Onrush(BossModule module) : Components.SimpleGenericAOE(module, AID.Onrush, new AOEShapeRect(55f, 8f))
 {
-    private static readonly AOEShapeRect _shape = new(55f, 8f);
-    private AOEInstance[] _aoe = [];
     private bool _armed = true;
-
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoe;
 
     public override void Update()
     {
@@ -121,11 +97,10 @@ class Onrush(BossModule module) : Components.GenericAOEs(module, AID.Onrush)
         if (boss.IsTargetable)
         {
             _armed = true;
-            return;
         }
-        if (_armed && _aoe.Length == 0 && Math.Abs(boss.Position.X - Arena.Center.X) > 18f)
+        else if (_armed && Predicted == null && Math.Abs(boss.Position.X - Arena.Center.X) > 18f)
         {
-            _aoe = [new(_shape, (boss.Position - 3f * boss.Rotation.ToDirection()), boss.Rotation, WorldState.FutureTime(3.1f))];
+            Predict(boss.Position - 3f * boss.Rotation.ToDirection(), boss.Rotation, WorldState.FutureTime(3.1f));
             _armed = false;
         }
     }
@@ -133,16 +108,9 @@ class Onrush(BossModule module) : Components.GenericAOEs(module, AID.Onrush)
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         if (spell.Action == WatchedAction)
-            _aoe = [new(_shape, spell.LocXZ, spell.Rotation, Module.CastFinishAt(spell))];
-    }
-
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
-    {
-        if (spell.Action == WatchedAction)
         {
-            ++NumCasts;
-            _aoe = [];
             _armed = false;
+            Predict(spell.LocXZ, spell.Rotation, Module.CastFinishAt(spell));
         }
     }
 }
@@ -366,5 +334,5 @@ class T06SophiaStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "LTS, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 183, NameID = 5199)]
+[ModuleInfo(Contributors = "LTS & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 183, NameID = 5199)]
 public class T06Sophia(ModuleInit init) : BossModule(init, default, new ArenaBoundsRect(20f, 15f));

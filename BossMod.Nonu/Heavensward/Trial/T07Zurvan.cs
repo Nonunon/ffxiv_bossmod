@@ -308,6 +308,9 @@ class BrokenSeal(BossModule module) : BossComponent(module)
     }
 }
 
+class ExecratedWit(BossModule module) : Components.Adds(module, (uint)OID.ExecratedWit, 2);
+class ExecratedAdds(BossModule module) : Components.AddsMulti(module, [OID.ExecratedWill, OID.ExecratedThew], 1);
+
 class T07ZurvanStates : StateMachineBuilder
 {
     public T07ZurvanStates(BossModule module) : base(module)
@@ -334,7 +337,9 @@ class T07ZurvanStates : StateMachineBuilder
             .ActivateOnEnter<FireIII>()
             .ActivateOnEnter<BitingHalberd>()
             .ActivateOnEnter<TailEnd>()
-            .ActivateOnEnter<AhuraMazda>(), "Single phase")
+            .ActivateOnEnter<AhuraMazda>()
+            .ActivateOnEnter<ExecratedWit>()
+            .ActivateOnEnter<ExecratedAdds>(), "Single phase")
             .Raw.Update = () =>
             {
                 var p2 = module.Enemies((uint)OID.BossP2);
@@ -343,33 +348,16 @@ class T07ZurvanStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "LTS, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 223, NameID = 5567)]
+[ModuleInfo(Contributors = "LTS & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 223, NameID = 5567)]
 public class T07Zurvan(ModuleInit init) : BossModule(init, default, P1Floor)
 {
     // phase 1 Zurvan fills the middle, nobody can stand closer than 5.4y; the hole is gone in phase 2
     private static readonly ArenaBoundsCustom P1Floor = new(20, new(CurveApprox.Donut(5.4f, 20, 0.05f)));
     public static readonly ArenaBoundsCircle FullFloor = new(20);
-    private static readonly uint[] _adds = [(uint)OID.ExecratedWit, (uint)OID.ExecratedWill, (uint)OID.ExecratedThew];
-
-    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        var count = hints.PotentialTargets.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            var e = hints.PotentialTargets[i];
-            e.Priority = e.Actor.OID switch
-            {
-                (uint)OID.ExecratedWit => 2,
-                (uint)OID.ExecratedWill or (uint)OID.ExecratedThew => 1,
-                _ => e.Priority
-            };
-        }
-    }
 
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
         Arena.Actor(PrimaryActor, ArenaColor.Enemy);
         Arena.Actors(Enemies((uint)OID.BossP2), ArenaColor.Enemy);
-        Arena.Actors(_adds.SelectMany(Enemies), ArenaColor.Enemy);
     }
 }

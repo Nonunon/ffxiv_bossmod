@@ -105,25 +105,18 @@ class DaatSpread(BossModule module) : Components.GenericStackSpread(module)
 }
 
 // the wind circle lifts players up, standing in it dodges Pillar of Severity
-class Ascension(BossModule module) : Components.GenericAOEs(module, AID.Ascension, invertedText: "Stand in the Ascension circle!")
+class Ascension(BossModule module) : Components.SimpleGenericAOE(module, AID.Ascension, new AOEShapeCircle(5), invertedText: "Stand in the Ascension circle!")
 {
-    private AOEInstance? _aoe;
-    private static readonly AOEShapeCircle _shape = new(5); // lifts out to 6y, kept smaller so nobody waits on the edge
-
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Utils.ZeroOrOne(_aoe);
-
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         if (spell.Action == WatchedAction)
-            _aoe = new(_shape, caster.Position, default, Module.CastFinishAt(spell), ArenaColor.SafeFromAOE, Inverted: true);
-    }
-
-    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
-    {
-        if (spell.Action == WatchedAction)
-            _aoe = null;
+            Predicted = new(Shape, caster.Position, default, Module.CastFinishAt(spell), ArenaColor.SafeFromAOE, Inverted: true);
     }
 }
+
+class StormOfWords(BossModule module) : Components.Adds(module, (uint)OID.StormOfWords, 3);
+class Binah(BossModule module) : Components.Adds(module, (uint)OID.Binah, 2);
+class Cochma(BossModule module) : Components.Adds(module, (uint)OID.Cochma, 1);
 
 class T05SephirotStates : StateMachineBuilder
 {
@@ -147,11 +140,14 @@ class T05SephirotStates : StateMachineBuilder
             .ActivateOnEnter<DaatSpread>()
             .ActivateOnEnter<Revelation>()
             .ActivateOnEnter<EarthShaker>()
+            .ActivateOnEnter<StormOfWords>()
+            .ActivateOnEnter<Binah>()
+            .ActivateOnEnter<Cochma>()
             .Raw.Update = () => module.BossP3()?.IsDeadOrDestroyed ?? false;
     }
 }
 
-[ModuleInfo(Contributors = "LTS, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 134, NameID = 4776)]
+[ModuleInfo(Contributors = "LTS & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 134, NameID = 4776)]
 public class T05Sephirot(ModuleInit init) : BossModule(init, default, new ArenaBoundsCircle(20f))
 {
     private Actor? _bossP3;
@@ -162,27 +158,8 @@ public class T05Sephirot(ModuleInit init) : BossModule(init, default, new ArenaB
         _bossP3 ??= Enemies(OID.BossP3).FirstOrDefault();
     }
 
-    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        var count = hints.PotentialTargets.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            var e = hints.PotentialTargets[i];
-            e.Priority = e.Actor.OID switch
-            {
-                (uint)OID.StormOfWords => 3,
-                (uint)OID.Binah => 2,
-                (uint)OID.Cochma => 1,
-                _ => 0
-            };
-        }
-    }
-
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {
         Arena.Actor(PrimaryActor.IsDestroyed ? _bossP3 : PrimaryActor, ArenaColor.Enemy);
-        Arena.Actors(Enemies((uint)OID.StormOfWords), ArenaColor.Enemy);
-        Arena.Actors(Enemies((uint)OID.Binah), ArenaColor.Enemy);
-        Arena.Actors(Enemies((uint)OID.Cochma), ArenaColor.Enemy);
     }
 }
