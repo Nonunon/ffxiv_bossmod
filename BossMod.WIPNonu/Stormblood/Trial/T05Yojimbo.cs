@@ -254,7 +254,7 @@ class Enchain(BossModule module) : BossComponent(module)
 class IronChain(BossModule module) : Components.Adds(module, (uint)OID.IronChain, 1);
 class Embodiment(BossModule module) : Components.Adds(module, (uint)OID.Embodiment);
 class Masamune(BossModule module) : Components.ChargeAOEs(module, AID.Masamune, 4);
-class EpicStormsplitter(BossModule module) : Components.StandardAOEs(module, AID.EpicStormsplitter, new AOEShapeRect(42, 2));
+class EpicStormsplitter(BossModule module) : Components.StandardAOEs(module, AID.EpicStormsplitter, new AOEShapeRect(42, 2.5f));
 
 // covers everything but a 1.4y strip where the blue line was, so wait next to the line and step in once it's gone
 class Seasplitter(BossModule module) : Components.StandardAOEs(module, AID.Seasplitter1, new AOEShapeRect(21.5f, 20))
