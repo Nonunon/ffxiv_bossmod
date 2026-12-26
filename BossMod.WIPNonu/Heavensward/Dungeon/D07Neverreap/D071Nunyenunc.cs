@@ -25,31 +25,40 @@ class FeatherSquall1(BossModule module) : Components.StandardAOEs(module, AID.Fe
 
 class NunyenuncsShadowAdds(BossModule module) : Components.Adds(module, (uint)OID.NunyenuncsShadow, 1);
 
-// the shadow spawns hidden in the mist and stays untargetable until someone gets close, but its position is known from the start
-class HiddenShadow(BossModule module) : BossComponent(module)
+// the shadow hides in the mist and each player can only see and target it from within 8.3y, but its position is known all along
+class ShadowSight(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _shadows = module.Enemies(OID.NunyenuncsShadow);
+    private readonly IReadOnlyList<Actor> _feathers = module.Enemies(OID.NunyenuncsFeather);
+    private const float SightRadius = 8;
 
-    private IEnumerable<Actor> Hidden => _shadows.Where(s => !s.IsDead && !s.IsTargetable);
+    private IEnumerable<Actor> Shadows => _shadows.Where(s => !s.IsDeadOrDestroyed && s.HPMP.CurHP > 0);
 
-    public override void AddGlobalHints(GlobalHints hints)
+    public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (Hidden.Any())
-            hints.Add("Find the shadow in the mist!");
+        if (Shadows.Any(s => !actor.Position.InCircle(s.Position, SightRadius)))
+            hints.Add("Get close to the shadow to see it!", false);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        foreach (var s in Hidden)
-            hints.GoalZones.Add(AIHints.GoalSingleTarget(s.Position, 3, 5));
+        // feathers can be out of melee range from the circle, so it's only a preference while one is up
+        var weight = _feathers.Any(f => f.IsTargetable && !f.IsDead) ? 0.5f : 5;
+        foreach (var s in Shadows)
+            hints.GoalZones.Add(AIHints.GoalSingleTarget(s.Position, SightRadius - 1, weight));
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        foreach (var s in Hidden)
-            Arena.Actor(s, ArenaColor.Enemy);
+        foreach (var s in Shadows)
+        {
+            Arena.AddCircle(s.Position, SightRadius, ArenaColor.Safe, 2);
+            if (!s.IsTargetable)
+                Arena.Actor(s, ArenaColor.Enemy, true);
+        }
     }
 }
+
 class NunyenuncsFeatherAdds(BossModule module) : Components.Adds(module, (uint)OID.NunyenuncsFeather, 2);
 
 class D071NunyenuncStates : StateMachineBuilder
@@ -58,7 +67,7 @@ class D071NunyenuncStates : StateMachineBuilder
     {
         TrivialPhase()
             .ActivateOnEnter<NunyenuncsShadowAdds>()
-            .ActivateOnEnter<HiddenShadow>()
+            .ActivateOnEnter<ShadowSight>()
             .ActivateOnEnter<NunyenuncsFeatherAdds>()
             .ActivateOnEnter<FeatherSquall1>();
     }
