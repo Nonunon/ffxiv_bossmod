@@ -299,6 +299,9 @@ class ScalesOfWisdom(BossModule module) : Tilt(module, true)
 // each meteor lands on one pan; one extra on a side is a short slide, two or more is a long one
 class Quasar(BossModule module) : Tilt(module, false)
 {
+    // the floor gives out a bit past 19y, so land well short of it
+    public override PointTest DestinationOutOfBounds(int slot, Actor actor) => new(p => ~p.InRect(Arena.Center, new WDir(0, 1), 15, 15, 18));
+
     private int _left;
     private int _right;
 
