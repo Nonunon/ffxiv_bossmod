@@ -3,19 +3,18 @@ namespace BossMod.Stormblood.Trial.T08Suzaku;
 public enum OID : uint
 {
     Boss = 0x2459, // R2.800-6.930, x1
-    Helper = 0x233C, // R0.500, x8, 523 type
-
-    Actor1ea9ff = 0x1EA9FF, // R0.500, x0 (spawn during fight), EventObj type
+    Helper = 0x233C, // R0.500, x8, Helper type
+    ArenaFeatures = 0x1EA1A1, // R2.000, x11, EventObj type, eight of them are the arrow pads
     RapturousEcho = 0x245C, // R1.500, x0 (spawn during fight)
-    Towers = 0x1EA9FF, // R0.500, x0 (spawn during fight), EventObj type
+    Tower = 0x1EA9FF, // R0.500, x0 (spawn during fight), EventObj type
     ScarletLady = 0x245A, // R1.120, x4
     ScarletPlume = 0x245B, // R1.500, x0 (spawn during fight)
     SongOfDurance = 0x2463, // R1.500, x0 (spawn during fight)
     SongOfFire = 0x2460, // R1.500, x0 (spawn during fight)
     SongOfOblivion = 0x2462, // R1.500, x0 (spawn during fight)
     SongOfSorrow = 0x2461, // R1.500, x0 (spawn during fight)
-    Suzaku1 = 0x245F, // R2.100, x4
-    Suzaku2 = 0x2570, // R1.000, x0 (spawn during fight)
+    SuzakuDance = 0x245F, // R2.100, x4
+    OrbTarget = 0x2570, // R1.000, x0 (spawn during fight)
 }
 
 public enum AID : uint
@@ -24,38 +23,38 @@ public enum AID : uint
     ScarletLadyAuto = 14065, // ScarletLady->player, no cast, single-target
     AutoAttack2 = 12863, // Boss->player, no cast, single-target
 
-    ScreamsOfTheDamned = 12833, // Boss->self, 3.0s cast, range 40 circle // Raidwide
-    SouthronStar = 12852, // Boss->self, 4.0s cast, range 41 circle // Raidwide
-    AshesToAshes = 12831, // ScarletLady->self, 3.0s cast, range 40 circle // Raidwide
-    ScarletFever = 12844, // Helper->self, 7.0s cast, range 41 circle // Raidwide
+    ScreamsOfTheDamned = 12833, // Boss->self, 3.0s cast, range 40 circle
+    SouthronStar = 12852, // Boss->self, 4.0s cast, range 41 circle
+    AshesToAshes = 12831, // ScarletLady->self, 3.0s cast, range 40 circle
+    ScarletFever = 12844, // Helper->self, 7.0s cast, range 41 circle
 
-    RuthlessRefrain = 12848, // Boss->self, 4.0s cast, range 41 circle // Knockback
+    RuthlessRefrain = 12848, // Boss->self, 4.0s cast, range 41 circle, knockback 8
 
-    Cremate = 12832, // Boss->player, 3.0s cast, single-target // Tankbuster
+    Cremate = 12832, // Boss->player, 3.0s cast, single-target
 
     PhantomFlurryVisual = 12849, // Boss->self, 4.0s cast, single-target
-    PhantomFlurryTankbuster = 12850, // Helper->players, no cast, single-target // Tankbuster
+    PhantomFlurryTankbuster = 12850, // Helper->players, no cast, single-target
     PhantomFlurryAOE = 12851, // Helper->self, 6.0s cast, range 41 180-degree cone
 
-    IncandescentInterlude = 12860, // Boss->self, 4.0s cast, single-target // Towers
-    Rekindle = 12853, // Helper->player, no cast, range 6 circle // Spread
+    IncandescentInterlude = 12860, // Boss->self, 4.0s cast, single-target
+    Rekindle = 12853, // Helper->player, no cast, range 6 circle
 
-    EternalFlame = 12834, // Boss->self, 3.0s cast, range 80 circle // summons ScarletLady
+    EternalFlame = 12834, // Boss->self, 3.0s cast, range 80 circle, brings the ladies back
     PhoenixDown = 12836, // Boss->self, 3.0s cast, single-target
 
     Burn = 12861, // Helper->self, no cast, range 4 circle
-    Immolate = 12862,
+    Immolate = 12862, // Helper->self, no cast, range 41 circle, nobody in the tower
     FleetingSummer = 12835, // Boss->self, 3.0s cast, range 40 90-degree cone
-    Hotspot = 12856, // Helper->self, 0.9s cast, range 21 ?-degree cone
+    Hotspot = 12856, // Helper->self, 0.9s cast, range 21 90-degree cone
 
     ScarletHymn1 = 12840, // RapturousEcho->player, no cast, single-target
     ScarletHymn2 = 12855, // Boss->self, no cast, single-target
 
-    Swoop = 12859, // Suzaku1->self, 3.0s cast, range 55 width 6 rect
+    Swoop = 12859, // SuzakuDance->self, 3.0s cast, range 55 width 6 rect
     UnknownSpell = 12846, // Boss->location, no cast, single-target
 
     UnknownWeaponskill1 = 12838, // Boss->self, no cast, single-target
-    UnknownWeaponskill2 = 12841, // RapturousEcho->Suzaku2, no cast, single-target
+    ScarletHymnMissed = 12841, // RapturousEcho->OrbTarget, no cast, single-target, orb got through
     UnknownWeaponskill3 = 12857, // Boss->self, no cast, single-target
     UnknownWeaponskill4 = 12858, // Boss->self, no cast, single-target
     UnknownWeaponskill5 = 13445, // Boss->self, no cast, single-target
@@ -81,13 +80,216 @@ public enum SID : uint
 
 public enum IconID : uint
 {
-    Icon381 = 381, // player
-    Spreadmarker = 139, // player
+    Cremate = 381, // player
+    Rekindle = 139 // player
 }
 
 public enum TetherID : uint
 {
-    Tether79 = 79, // Suzaku1->Boss
+    Dance = 79 // SuzakuDance->Boss
+}
+
+class ScreamsOfTheDamned(BossModule module) : Components.RaidwideCast(module, AID.ScreamsOfTheDamned);
+class SouthronStar(BossModule module) : Components.RaidwideCast(module, AID.SouthronStar);
+class AshesToAshes(BossModule module) : Components.RaidwideCast(module, AID.AshesToAshes, "Kill the ladies! Raidwide each");
+class Cremate(BossModule module) : Components.SingleTargetCast(module, AID.Cremate);
+class FleetingSummer(BossModule module) : Components.StandardAOEs(module, AID.FleetingSummer, new AOEShapeCone(40, 45.Degrees()));
+class WingAndAPrayer(BossModule module) : Components.StandardAOEs(module, AID.WingAndAPrayer, 9);
+class ScarletLady(BossModule module) : Components.Adds(module, (uint)OID.ScarletLady, 1);
+
+// nine plumes cover the whole floor, killing the middle one opens it up
+class ScarletPlume(BossModule module) : Components.Adds(module, (uint)OID.ScarletPlume, 1)
+{
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        foreach (var plume in ActiveActors)
+            hints.SetPriority(plume, plume.Position.InCircle(Module.Center, 2) ? 2 : 0);
+    }
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (ActiveActors.Any(p => p.Position.InCircle(Module.Center, 2)))
+            hints.Add("Kill the middle plume!");
+    }
+}
+
+class ScarletFever(BossModule module) : Components.RaidwideCast(module, AID.ScarletFever)
+{
+    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
+    {
+        base.OnCastFinished(caster, spell);
+        if (spell.Action == WatchedAction)
+            Arena.Bounds = T08Suzaku.Phase2Bounds;
+    }
+}
+
+// one player per pad, facing along its arrow when the orb arrives. Around 90 degrees either way still counts
+class ScarletMelody(BossModule module) : Components.GenericTowers(module, AID.ScarletHymn1)
+{
+    private readonly Dictionary<ulong, (WPos Pad, Angle Facing)> _arrows = [];
+    private bool _done;
+
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        if (_done || (OID)actor.OID != OID.ArenaFeatures)
+            return;
+
+        Angle? facing = state switch
+        {
+            0x00080004 => 180.Degrees(),
+            0x02000100 => 90.Degrees(),
+            0x00400020 => default(Angle),
+            0x10000800 => -90.Degrees(),
+            _ => null
+        };
+        if (facing is { } f)
+        {
+            _arrows[actor.InstanceID] = (actor.Position, f);
+            if (!Towers.Any(t => t.Position.AlmostEqual(actor.Position, 1)))
+                Towers.Add(new(actor.Position, 1, activation: WorldState.FutureTime(11.5f)));
+        }
+        else if (state == 0x00010002)
+        {
+            _arrows.Remove(actor.InstanceID);
+        }
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.ScarletFever)
+        {
+            Towers.Clear();
+            _arrows.Clear();
+            _done = true;
+        }
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        base.AddHints(slot, actor, hints);
+        if (OwnArrow(actor) is { } facing)
+            hints.Add("Face along the arrow!", !actor.Rotation.AlmostEqual(facing, 1.5f));
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (OwnArrow(actor) is { } facing)
+            hints.ForbiddenDirections.Add((facing + 180.Degrees(), 135.Degrees(), WorldState.FutureTime(1)));
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        base.DrawArenaForeground(pcSlot, pc);
+        foreach (var (pad, facing) in _arrows.Values)
+            Arena.AddLine(pad, pad + 2 * facing.ToDirection(), ArenaColor.Object, 2);
+    }
+
+    private Angle? OwnArrow(Actor actor)
+    {
+        foreach (var (pad, facing) in _arrows.Values)
+            if (actor.Position.InCircle(pad, 1))
+                return facing;
+        return null;
+    }
+}
+
+class RuthlessRefrain(BossModule module) : Components.KnockbackFromCastTarget(module, AID.RuthlessRefrain, 8);
+class PhantomFlurryTankbuster(BossModule module) : Components.SingleTargetCastDelay(module, AID.PhantomFlurryVisual, AID.PhantomFlurryTankbuster, 0.1f);
+class PhantomFlurryAOE(BossModule module) : Components.StandardAOEs(module, AID.PhantomFlurryAOE, new AOEShapeCone(41, 90.Degrees()));
+class WellOfFlame(BossModule module) : Components.StandardAOEs(module, AID.WellOfFlame, new AOEShapeRect(41, 10));
+class Swoop(BossModule module) : Components.StandardAOEs(module, AID.Swoop, new AOEShapeRect(55, 3));
+
+// a phantom circles the arena, and every song it passes sets off that song's quarter
+class Hotspot(BossModule module) : Components.GenericAOEs(module, AID.Hotspot)
+{
+    private readonly List<(Angle Rotation, DateTime Activation)> _quarters = [];
+    private Actor? _dancer;
+    private Angle _start;
+    private DateTime _tethered;
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        // the second one is only drawn, there's plenty of time to cross
+        for (var i = Math.Min(_quarters.Count, 2) - 1; i >= 0; --i)
+            yield return new(new AOEShapeCone(21, 45.Degrees()), Module.Center, _quarters[i].Rotation, _quarters[i].Activation, i == 0 ? ArenaColor.Danger : ArenaColor.AOE, i == 0);
+    }
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        if ((OID)source.OID == OID.SuzakuDance && tether.ID == (uint)TetherID.Dance)
+        {
+            _dancer = source;
+            _start = Angle.FromDirection(source.Position - Module.Center);
+            _tethered = WorldState.CurrentTime;
+            _quarters.Clear();
+        }
+    }
+
+    public override void Update()
+    {
+        if (_dancer == null)
+            return;
+
+        var moved = (Angle.FromDirection(_dancer.Position - Module.Center) - _start).Normalized().Deg;
+        if (Math.Abs(moved) < 1)
+            return;
+
+        _dancer = null;
+        foreach (var song in Module.Enemies(OID.SongOfDurance).Concat(Module.Enemies(OID.SongOfFire)).Concat(Module.Enemies(OID.SongOfSorrow)).Concat(Module.Enemies(OID.SongOfOblivion)).Where(s => !s.IsDeadOrDestroyed))
+        {
+            var delta = Math.Sign(moved) * (Angle.FromDirection(song.Position - Module.Center) - _start).Normalized().Deg;
+            if (delta < 0)
+                delta += 360;
+            var rotation = (OID)song.OID switch
+            {
+                OID.SongOfDurance => -135.Degrees(),
+                OID.SongOfFire => 135.Degrees(),
+                OID.SongOfSorrow => 45.Degrees(),
+                _ => -45.Degrees()
+            };
+            _quarters.Add((rotation, _tethered.AddSeconds(5.6f + delta / 5.66f)));
+        }
+        _quarters.SortBy(q => q.Activation);
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action == WatchedAction && !_quarters.Any(q => q.Rotation.AlmostEqual(spell.Rotation, 0.1f)))
+            _quarters.Insert(0, (spell.Rotation, Module.CastFinishAt(spell)));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            var index = _quarters.FindIndex(q => q.Rotation.AlmostEqual(spell.Rotation, 0.1f));
+            if (index >= 0)
+                _quarters.RemoveAt(index);
+        }
+    }
+}
+
+class Rekindle(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Rekindle, AID.Rekindle, 6, 5.1f);
+
+// go off 3s after Rekindle, at least one player in each
+class IncandescentInterlude(BossModule module) : Components.GenericTowers(module, AID.Burn)
+{
+    public override void OnActorCreated(Actor actor)
+    {
+        if ((OID)actor.OID == OID.Tower)
+            Towers.Add(new(actor.Position, 4, 1, 2, activation: WorldState.FutureTime(10)));
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID is AID.Burn or AID.Immolate)
+        {
+            ++NumCasts;
+            Towers.Clear();
+        }
+    }
 }
 
 class T08SuzakuStates : StateMachineBuilder
@@ -98,71 +300,26 @@ class T08SuzakuStates : StateMachineBuilder
             .ActivateOnEnter<ScreamsOfTheDamned>()
             .ActivateOnEnter<SouthronStar>()
             .ActivateOnEnter<AshesToAshes>()
-            .ActivateOnEnter<ScarletFeverAOE>()
-            .ActivateOnEnter<RuthlessRefrain>()
             .ActivateOnEnter<Cremate>()
-            .ActivateOnEnter<PhantomFlurryTankbuster>()
-            .ActivateOnEnter<PhantomFlurryAOE>()
             .ActivateOnEnter<FleetingSummer>()
-            .ActivateOnEnter<Hotspot>()
-            .ActivateOnEnter<Swoop>()
-            .ActivateOnEnter<WellOfFlame>()
-            .ActivateOnEnter<ScarletFever>()
-            .ActivateOnEnter<Rekindle>()
             .ActivateOnEnter<WingAndAPrayer>()
             .ActivateOnEnter<ScarletLady>()
             .ActivateOnEnter<ScarletPlume>()
+            .ActivateOnEnter<ScarletFever>()
+            .ActivateOnEnter<ScarletMelody>()
+            .ActivateOnEnter<RuthlessRefrain>()
+            .ActivateOnEnter<PhantomFlurryTankbuster>()
+            .ActivateOnEnter<PhantomFlurryAOE>()
+            .ActivateOnEnter<WellOfFlame>()
+            .ActivateOnEnter<Swoop>()
+            .ActivateOnEnter<Hotspot>()
+            .ActivateOnEnter<Rekindle>()
             .ActivateOnEnter<IncandescentInterlude>();
     }
 }
 
-class ScarletFever(BossModule module) : BossComponent(module)
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS, Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 596, NameID = 7702, Incomplete = true)]
+public class T08Suzaku(ModuleInit init) : BossModule(init, new(100, 100), new ArenaBoundsCircle(20))
 {
-    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
-    {
-        if (spell.Action.ID == (uint)AID.ScarletFever)
-            Arena.Bounds = T08Suzaku.Phase2Arena;
-    }
-}
-
-class ScreamsOfTheDamned(BossModule module) : Components.RaidwideCast(module, AID.ScreamsOfTheDamned);
-class SouthronStar(BossModule module) : Components.RaidwideCast(module, AID.SouthronStar);
-class AshesToAshes(BossModule module) : Components.RaidwideCast(module, AID.AshesToAshes);
-class ScarletFeverAOE(BossModule module) : Components.RaidwideCast(module, AID.ScarletFever);
-
-class RuthlessRefrain(BossModule module) : Components.KnockbackFromCastTarget(module, AID.RuthlessRefrain, 8);
-class Cremate(BossModule module) : Components.SingleTargetCast(module, AID.Cremate);
-class PhantomFlurryTankbuster(BossModule module) : Components.SingleTargetCastDelay(module, AID.PhantomFlurryVisual, AID.PhantomFlurryTankbuster, 0f);
-class PhantomFlurryAOE(BossModule module) : Components.StandardAOEs(module, AID.PhantomFlurryAOE, new AOEShapeCone(41, 90.Degrees()));
-class FleetingSummer(BossModule module) : Components.StandardAOEs(module, AID.FleetingSummer, new AOEShapeCone(40, 45.Degrees()));
-class Hotspot(BossModule module) : Components.StandardAOEs(module, AID.Hotspot, new AOEShapeCone(21, 60.Degrees()));
-class Swoop(BossModule module) : Components.StandardAOEs(module, AID.Swoop, new AOEShapeRect(55, 3));
-class Rekindle(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Spreadmarker, AID.Rekindle, 6f, 5f);
-class WingAndAPrayer(BossModule module) : Components.StandardAOEs(module, AID.WingAndAPrayer, 9f);
-class ScarletLady(BossModule module) : Components.Adds(module, (uint)OID.ScarletLady, 1);
-class ScarletPlume(BossModule module) : Components.Adds(module, (uint)OID.ScarletPlume, 1);
-
-// Incandescent Interlude: 1-2 soakers per tower, all go off together (Burn when soaked, Immolate when not)
-class IncandescentInterlude(BossModule module) : Components.GenericTowers(module)
-{
-    public override void OnActorCreated(Actor actor)
-    {
-        if (actor.OID == (uint)OID.Towers)
-            Towers.Add(new(actor.Position, 4f, 1, 2, activation: WorldState.FutureTime(9.8f)));
-    }
-
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
-    {
-        if (spell.Action.ID is (uint)AID.Burn or (uint)AID.Immolate)
-            Towers.Clear();
-    }
-}
-
-class WellOfFlame(BossModule module) : Components.StandardAOEs(module, AID.WellOfFlame, new AOEShapeRect(41, 10));
-
-[ModuleInfo(Contributors = "The Combat Reborn Team, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 596, NameID = 6221, Incomplete = true)]
-public class T08Suzaku(ModuleInit init) : BossModule(init, ArenaCenter, new ArenaBoundsCircle(20))
-{
-    private static readonly WPos ArenaCenter = new(100, 100);
-    public static readonly ArenaBoundsCustom Phase2Arena = new(20, new PolygonClipper().UnionAll(new PolygonClipper.Operand(CurveApprox.Donut(4, 20, 1 / 90f))));
+    public static readonly ArenaBoundsCustom Phase2Bounds = new(20, new(CurveApprox.Donut(4, 20, 0.05f)));
 }

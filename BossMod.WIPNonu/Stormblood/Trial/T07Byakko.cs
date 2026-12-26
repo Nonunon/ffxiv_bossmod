@@ -238,7 +238,7 @@ class T07ByakkoStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS, Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 290, NameID = 6221, Incomplete = true)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS, Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 290, NameID = 7092, Incomplete = true)]
 public class T07Byakko(ModuleInit init) : BossModule(init, default, NormalBounds)
 {
     public static readonly ArenaBoundsCircle NormalBounds = new(20);
