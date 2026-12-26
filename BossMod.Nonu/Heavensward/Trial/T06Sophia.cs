@@ -366,5 +366,5 @@ class T06SophiaStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "LTS, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 183, NameID = 5199, Incomplete = true)]
+[ModuleInfo(Contributors = "LTS, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 183, NameID = 5199)]
 public class T06Sophia(ModuleInit init) : BossModule(init, default, new ArenaBoundsRect(20f, 15f));
