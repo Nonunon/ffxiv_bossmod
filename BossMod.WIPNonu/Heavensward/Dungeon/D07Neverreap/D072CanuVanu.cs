@@ -113,7 +113,7 @@ class TotemChant(BossModule module) : BossComponent(module)
     {
         if (Carrying(actor))
         {
-            if (!Active || !actor.Position.InCircle(_center, Radius + 2.5f))
+            if (!Inside(actor.Position))
                 hints.ActionsToExecute.Push(ActionDefinitions.IDGeneralSetDown, actor, ActionQueue.Priority.High);
             else
                 hints.GoalZones.Add(AIHints.GoalSingleTarget(DropSpot(actor), 1.5f, 10));
