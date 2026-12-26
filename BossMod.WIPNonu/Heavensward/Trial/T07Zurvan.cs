@@ -246,8 +246,8 @@ class Platforms(BossModule module) : Components.GenericAOEs(module)
                 break;
             case 0x00100020u:
                 _aoes.RemoveAll(a => a.Rotation.AlmostEqual(d, 0.1f));
-                var floor = Arena.Bounds is ArenaBoundsCustom custom ? custom.Poly : new(CurveApprox.Circle(20, 0.05f));
-                Arena.Bounds = new ArenaBoundsCustom(20, Arena.Bounds.Clipper.Difference(new(floor), new(CurveApprox.CircleSector(21, d - 45f.Degrees(), d + 45f.Degrees(), 0.05f))));
+                if (Arena.Bounds is ArenaBoundsCustom floor)
+                    Arena.Bounds = new ArenaBoundsCustom(20, floor.Clipper.Difference(new(floor.Poly), new(CurveApprox.CircleSector(21, d - 45f.Degrees(), d + 45f.Degrees(), 0.05f))));
                 break;
         }
     }
@@ -344,9 +344,11 @@ class T07ZurvanStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "LTS, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 223, NameID = 5567, Incomplete = true)]
-public class T07Zurvan(ModuleInit init) : BossModule(init, default, FullFloor)
+public class T07Zurvan(ModuleInit init) : BossModule(init, default, P1Floor)
 {
-    public static readonly ArenaBoundsCircle FullFloor = new(20f);
+    // phase 1 Zurvan fills the middle, nobody can stand closer than 5.4y; the hole is gone in phase 2
+    private static readonly ArenaBoundsCustom P1Floor = new(20, new(CurveApprox.Donut(5.4f, 20, 0.05f)));
+    public static readonly ArenaBoundsCircle FullFloor = new(20);
     private static readonly uint[] _adds = [(uint)OID.ExecratedWit, (uint)OID.ExecratedWill, (uint)OID.ExecratedThew];
 
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
