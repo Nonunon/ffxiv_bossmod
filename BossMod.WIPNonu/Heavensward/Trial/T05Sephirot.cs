@@ -108,7 +108,7 @@ class DaatSpread(BossModule module) : Components.GenericStackSpread(module)
 class Ascension(BossModule module) : Components.GenericAOEs(module, AID.Ascension, invertedText: "Stand in the Ascension circle!")
 {
     private AOEInstance? _aoe;
-    private static readonly AOEShapeCircle _shape = new(6);
+    private static readonly AOEShapeCircle _shape = new(5); // lifts out to 6y, kept smaller so nobody waits on the edge
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Utils.ZeroOrOne(_aoe);
 
