@@ -172,59 +172,61 @@ class Demiurges(BossModule module) : Components.DirectionalParry(module, (uint)O
     }
 }
 
-// two colours of marker, each player has to stand next to someone of the other colour and away from their own
+// two players get a black ring and two a white one, each has to touch someone of the other colour or both rings hurt and leave a dot
 class Pairs(BossModule module) : BossComponent(module)
 {
-    private const float Radius = 4;
-    private BitMask _players1;
-    private BitMask _players2;
+    private const float Radius = 1.7f;
+    private BitMask _black;
+    private BitMask _white;
+    private DateTime _activation;
 
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
     {
-        if (!Raid.TryFindSlot(actor.InstanceID, out var slot))
+        if ((IconID)iconID is not (IconID.Pairs1 or IconID.Pairs2) || !Raid.TryFindSlot(actor.InstanceID, out var slot))
             return;
         if (iconID == (uint)IconID.Pairs1)
-            _players1.Set(slot);
-        else if (iconID == (uint)IconID.Pairs2)
-            _players2.Set(slot);
+            _black.Set(slot);
+        else
+            _white.Set(slot);
+        _activation = WorldState.FutureTime(5.1f);
     }
 
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    // nothing is cast when everyone is paired, so the markers expire by time
+    public override void Update()
     {
-        if ((AID)spell.Action.ID is AID.DischordantDamnation1 or AID.DischordantCleansing1 or AID.DischordantDamnation2 or AID.DischordantCleansing2)
+        if (_activation != default && WorldState.CurrentTime > _activation.AddSeconds(0.5f))
         {
-            _players1.Reset();
-            _players2.Reset();
+            _black.Reset();
+            _white.Reset();
+            _activation = default;
         }
     }
 
-    private bool AtRisk(int slot, Actor actor)
-    {
-        var same = _players1[slot] ? _players1 : _players2;
-        var opposite = _players1[slot] ? _players2 : _players1;
-        var paired = false;
-        foreach (var (s, p) in Raid.WithSlot().Exclude(slot).InRadius(actor.Position, Radius))
-        {
-            if (same[s])
-                return true;
-            paired |= opposite[s];
-        }
-        return !paired;
-    }
+    private BitMask Partners(int slot) => _black[slot] ? _white : _white[slot] ? _black : default;
+    private bool Paired(int slot, Actor actor) => Raid.WithSlot().Exclude(slot).IncludedInMask(Partners(slot)).InRadius(actor.Position, Radius).Any();
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if ((_players1 | _players2)[slot] && AtRisk(slot, actor))
-            hints.Add("Stack with opposite color!");
+        if (Partners(slot).Any())
+            hints.Add("Stack with opposite color!", !Paired(slot, actor));
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var partners = Raid.WithSlot().IncludedInMask(Partners(slot)).ToList();
+        if (partners.Count == 0)
+            return;
+        // someone nobody else has reached yet comes first, if there's time to get there
+        var reach = 6 * Math.Max(0, (float)(_activation - WorldState.CurrentTime).TotalSeconds) + Radius;
+        var own = (_black[slot] ? _black : _white) & ~BitMask.Build(slot);
+        var open = partners.Where(p => p.Item2.Position.InCircle(actor.Position, reach) && !Raid.WithSlot().IncludedInMask(own).InRadius(p.Item2.Position, Radius).Any()).ToList();
+        hints.AddForbiddenZone(ShapeDistance.Union([.. (open.Count > 0 ? open : partners).Select(p => ShapeDistance.Circle(p.Item2.Position, Radius - 0.7f))]).Inverted(), _activation);
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        var all = _players1 | _players2;
-        if (!all[pcSlot])
-            return;
-        foreach (var (s, p) in Raid.WithSlot().Exclude(pcSlot).IncludedInMask(all))
-            Arena.AddCircle(p.Position, Radius, _players1[s] == _players1[pcSlot] ? ArenaColor.Danger : ArenaColor.Safe);
+        foreach (var (_, p) in Raid.WithSlot().IncludedInMask(Partners(pcSlot)))
+            Arena.AddCircle(p.Position, Radius, ArenaColor.Safe);
     }
 }
 
