@@ -22,29 +22,32 @@ public enum AID : uint
     BiteAndRun2 = 8070 // NaishiNoJo->player, 15.0s cast, width 5 rect charge
 }
 
-class BlackTide(BossModule module) : Components.GenericAOEs(module)
+// under the fog he swims around splashing, then comes up where the last splash was: 21.5s after the first one, 31.6s from the third fog on
+class BlackTide(BossModule module) : Components.GenericAOEs(module, AID.BlackTide)
 {
-    private static readonly AOEShapeCircle circle = new(13f);
-    private Actor? helper;
-    private DateTime activation;
+    private Actor? _splash;
+    private DateTime _activation;
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
-        if (NumCasts >= 10 && helper != null) // I have seen logs with upto 18 water splashes, not sure how the amount is decided, need more logs to hopefully see a pattern
-            return [new(circle, helper.Position, default, activation)];
-        return [];
+        if (_splash != null && WorldState.CurrentTime > _activation.AddSeconds(-8.5f))
+            yield return new(new AOEShapeCircle(13), _splash.Position, default, _activation);
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        if (spell.Action.ID == (uint)AID.WaterSplashVisual)
+        switch ((AID)spell.Action.ID)
         {
-            ++NumCasts;
-            helper = caster;
-            activation = WorldState.FutureTime(4f); // seen activation times from 4-6s
+            case AID.WaterSplashVisual:
+                if (_splash == null)
+                    _activation = WorldState.FutureTime(NumCasts < 2 ? 21.5f : 31.6f);
+                _splash = caster;
+                break;
+            case AID.BlackTide:
+                ++NumCasts;
+                _splash = null;
+                break;
         }
-        else if (spell.Action.ID == (uint)AID.BlackTide)
-            NumCasts = 0;
     }
 }
 
