@@ -74,8 +74,72 @@ public enum IconID : uint
     DemonicDive = 62
 }
 
-class MetalCutterP1(BossModule module) : Components.Cleave(module, AID.MetalCutterP1, new AOEShapeCone(37.4f, 45f.Degrees()));
-class MetalCutterP2(BossModule module) : Components.Cleave(module, AID.MetalCutterP2, new AOEShapeCone(35.3f, 45f.Degrees()), (uint)OID.BossP2);
+// cleaves are only shown from 2.5s before they're due
+abstract class MetalCutter(BossModule module, AID aid, AOEShape shape, uint enemyOID = 0) : Components.Cleave(module, aid, shape, enemyOID)
+{
+    private bool Imminent => NextExpected != default && WorldState.CurrentTime >= NextExpected.AddSeconds(-2.5f);
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Imminent)
+            base.AddHints(slot, actor, hints);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Imminent)
+            base.AddAIHints(slot, actor, assignment, hints);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Imminent)
+            base.DrawArenaForeground(pcSlot, pc);
+    }
+}
+
+class MetalCutterP1 : MetalCutter
+{
+    // the first one comes right at the pull
+    public MetalCutterP1(BossModule module) : base(module, AID.MetalCutterP1, new AOEShapeCone(37.4f, 45f.Degrees()))
+    {
+        NextExpected = WorldState.FutureTime(2);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        NextExpected = (AID)spell.Action.ID switch
+        {
+            AID.MetalCutterP1 => WorldState.FutureTime(4.1f),
+            AID.FlareStarVisual => WorldState.FutureTime(5.1f),
+            AID.ThePurge => default,
+            _ => NextExpected
+        };
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.FlareStarVisual)
+            NextExpected = default;
+    }
+}
+
+// one cleave 6.1s after each Demonic Dive, Sarva and Ice and Fire, sometimes 8.2s after the dive
+class MetalCutterP2(BossModule module) : MetalCutter(module, AID.MetalCutterP2, new AOEShapeCone(35.3f, 45f.Degrees()), (uint)OID.BossP2)
+{
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        NextExpected = (AID)spell.Action.ID switch
+        {
+            AID.DemonicDive or AID.Sarva1 or AID.IceAndFire => WorldState.FutureTime(6.1f),
+            AID.MetalCutterP2 => default,
+            _ => NextExpected
+        };
+    }
+}
+
 class FlareStar(BossModule module) : Components.StandardAOEs(module, AID.FlareStar, 6f);
 class TwinSpiritFirst(BossModule module) : Components.ChargeAOEs(module, AID.TwinSpiritFirst, 5);
 class TwinSpiritSecond(BossModule module) : Components.ChargeAOEs(module, AID.TwinSpiritSecond, 5);
