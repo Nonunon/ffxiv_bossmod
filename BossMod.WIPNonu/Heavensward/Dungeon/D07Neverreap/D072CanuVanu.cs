@@ -51,7 +51,9 @@ class TotemChant(BossModule module) : BossComponent(module)
     private IEnumerable<Actor> Lying => WorldState.Actors.Where(a => IsTotem(a) && a.IsTargetable);
     private bool Active => _end != default;
     private float Left => (float)(_end - WorldState.CurrentTime).TotalSeconds;
+    // carried a bit further out than a lying totem has to be, so one that was just set down is left alone
     private bool Inside(WPos p) => Active && p.InCircle(_center, Radius + 1.5f);
+    private bool Caught(Actor totem) => Active && totem.Position.InCircle(_center, Radius + 0.5f);
     private static bool Carrying(Actor p) => p.FindStatus(SID.Carrying) != null;
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
@@ -69,15 +71,22 @@ class TotemChant(BossModule module) : BossComponent(module)
             _end = default;
     }
 
-    // each totem in the circle goes to the nearest free player; with little time left, every free player goes for the nearest one
+    // picking up is a 2s cast on the totem
+    private static bool PickingUp(Actor player, Actor totem) => player.CastInfo?.TargetID == totem.InstanceID;
+
+    // totems someone else is already picking up are theirs; each other totem in the circle goes to the nearest free player; with little time left, every free player goes for the nearest one
     private Actor? MyTotem(Actor actor)
     {
         if (Carrying(actor))
             return null;
-        var todo = Lying.Where(t => Inside(t.Position)).ToList();
+        var todo = Lying.Where(Caught).ToList();
+        if (todo.FirstOrDefault(t => PickingUp(actor, t)) is Actor mine)
+            return mine;
+        var busy = Raid.WithoutSlot().Where(p => p != actor && todo.Any(t => PickingUp(p, t))).ToList();
+        todo.RemoveAll(t => busy.Any(p => PickingUp(p, t)));
         if (Left < 5)
             return todo.MinBy(t => (t.Position - actor.Position).LengthSq());
-        var free = Raid.WithoutSlot().Where(p => !Carrying(p)).ToList();
+        var free = Raid.WithoutSlot().Where(p => !Carrying(p) && !busy.Contains(p)).ToList();
         foreach (var (t, p) in todo.SelectMany(t => free.Select(p => (t, p))).OrderBy(e => (e.t.Position - e.p.Position).LengthSq()).ToList())
         {
             if (!todo.Contains(t) || !free.Contains(p))
@@ -129,7 +138,7 @@ class TotemChant(BossModule module) : BossComponent(module)
             return;
         Arena.AddCircle(_center, Radius, ArenaColor.Danger);
         foreach (var t in Lying)
-            Arena.AddCircle(t.Position, 1, Inside(t.Position) ? ArenaColor.Danger : ArenaColor.Object);
+            Arena.AddCircle(t.Position, 1, Caught(t) ? ArenaColor.Danger : ArenaColor.Object);
         if (Carrying(pc) && Inside(pc.Position))
             Arena.AddCircle(DropSpot(pc), 1.5f, ArenaColor.Safe);
     }
