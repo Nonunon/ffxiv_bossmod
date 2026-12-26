@@ -23,9 +23,9 @@ public enum OID : uint
 
     Towers = 0x1EA9FF, // R0.5
 
-    Helper3 = 0x2570, // R1.0
-    Helper2 = 0x246B, // R2.1
-    Helper1 = 0x233C
+    OrbTarget = 0x2570, // R1.0
+    Phantom = 0x246B, // R2.1
+    Helper = 0x233C
 }
 
 public enum AID : uint
@@ -39,12 +39,12 @@ public enum AID : uint
     AshesToAshes = 13008, // ScarletLady->self, 3s cast, range 40 circle raidwide
 
     ScreamsOfTheDamned = 13010, // Boss->self, 3s cast, range 40 circle raidwide
-    ScarletFever = 13017, // Helper1->self, 7s cast, range 41 circle raidwide, arena change
+    ScarletFever = 13017, // Helper->self, 7s cast, range 41 circle raidwide, arena change
     SouthronStar = 13023, // Boss->self, 4s cast, range 41 circle raidwide
 
     Rout = 13040, // Boss->self, 3s cast, range 55 width 6 rect
 
-    Rekindle = 13024, // Helper1->players, no cast, range 6 circle, spread
+    Rekindle = 13024, // Helper->players, no cast, range 6 circle, spread
 
     FleetingSummer = 13011, // Boss->self, 3s cast, range 40 90-degree cone
 
@@ -65,7 +65,7 @@ public enum AID : uint
 
     WellOfFlame = 13025, // Boss->self, 4s cast, range 41 width 20 rect
 
-    ScathingNet = 12867, // Helper1->player, no cast, range 6 circle, stack
+    ScathingNet = 12867, // Helper->player, no cast, range 6 circle, stack
 
     PhantomFlurryVisual = 13020, // Boss->self, 4s cast, single-target, tank swap tankbuster
     PhantomFlurryTB = 13021, // Helper->players, no cast, single-target
@@ -103,5 +103,5 @@ public enum IconID : uint
 public enum TetherID : uint
 {
     Birds = 14, // ScarletLady->ScarletLady
-    PayThePiper = 79 // Helper2/WesternPyre/EasternPyre/SouthernPyre/NorthernPyre->Boss/player
+    PayThePiper = 79 // Phantom/WesternPyre/EasternPyre/SouthernPyre/NorthernPyre->Boss/player
 }
