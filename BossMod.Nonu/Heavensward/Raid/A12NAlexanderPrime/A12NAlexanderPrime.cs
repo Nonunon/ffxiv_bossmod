@@ -138,27 +138,15 @@ class DivineSpear : Components.Cleave
     }
 }
 class PunishingHeat(BossModule module) : Components.BaitAwayCast(module, AID.PunishingHeat, new AOEShapeCircle(5f), true);
-class Sacrament(BossModule module) : Components.GenericAOEs(module, AID.Sacrament)
+class Sacrament(BossModule module) : Components.SimpleGenericAOE(module, AID.Sacrament, new AOEShapeCross(60.5f, 8f))
 {
-    private static readonly AOEShapeCross _shape = new(60.5f, 8f);
-    private AOEInstance[] _aoe = [];
-
     // the cross reaches the edge of a Timegate platform, but nothing he does lands there
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Timegate.OnPlatform(actor.Position) ? [] : _aoe;
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Timegate.OnPlatform(actor.Position) ? [] : base.ActiveAOEs(slot, actor);
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
-        if (spell.Action.ID == (uint)AID.SacramentVisual)
-            _aoe = [new(_shape, spell.LocXZ, spell.Rotation, Module.CastFinishAt(spell, 0.6f))];
-    }
-
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
-    {
-        if (spell.Action.ID == (uint)AID.Sacrament)
-        {
-            ++NumCasts;
-            _aoe = [];
-        }
+        if ((AID)spell.Action.ID == AID.SacramentVisual)
+            Predict(spell.LocXZ, spell.Rotation, Module.CastFinishAt(spell, 0.6f));
     }
 }
 
@@ -517,7 +505,7 @@ class A12NAlexanderPrimeStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 189, NameID = 5193)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 189, NameID = 5193)]
 public class A12NAlexanderPrime(ModuleInit init) : BossModule(init, default, ArenaBounds)
 {
     public const float ArenaRadius = 26f;
@@ -529,10 +517,8 @@ public class A12NAlexanderPrime(ModuleInit init) : BossModule(init, default, Are
     {
         // a Timegate Lanner is only reachable from its own platform, everyone else stays on the boss
         var platform = Timegate.PlatformAt(actor.Position);
-        var count = hints.PotentialTargets.Count;
-        for (var i = 0; i < count; ++i)
+        foreach (var e in hints.PotentialTargets)
         {
-            var e = hints.PotentialTargets[i];
             e.Priority = e.Actor.OID switch
             {
                 (uint)OID.TheGeneralsWing => 3,

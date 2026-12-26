@@ -180,21 +180,11 @@ class A1NOppressorStates : StateMachineBuilder
             .ActivateOnEnter<HpRace>()
             .ActivateOnEnter<Prey>()
             .ActivateOnEnter<DamageUp>(), "Single phase")
-            .Raw.Update = () =>
-            {
-                if (!module.PrimaryActor.IsDeadOrDestroyed)
-                    return false;
-                var second = module.Enemies((uint)OID.OppressorZeroFive);
-                var count = second.Count;
-                for (var i = 0; i < count; ++i)
-                    if (!second[i].IsDeadOrDestroyed)
-                        return false;
-                return true;
-            };
+            .Raw.Update = () => module.PrimaryActor.IsDeadOrDestroyed && module.Enemies(OID.OppressorZeroFive).All(a => a.IsDeadOrDestroyed);
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 112, NameID = 3747)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 112, NameID = 3747)]
 public class A1NOppressor(ModuleInit init) : BossModule(init, new(0f, -160.75f), new ArenaBoundsRect(19f, 22.5f))
 {
     protected override void DrawEnemies(int pcSlot, Actor pc)

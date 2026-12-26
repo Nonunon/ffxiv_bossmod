@@ -73,20 +73,15 @@ class Explosion(BossModule module) : Components.GenericAOEs(module, AID.Explosio
 {
     private static readonly AOEShapeCircle _shape = new(24f);
     private readonly List<(Actor Bomb, DateTime Spawn, DateTime Fuse)> _bombs = [];
-    private readonly List<AOEInstance> _aoes = [];
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
-        _aoes.Clear();
-        var count = _bombs.Count;
-        for (var i = 0; i < count; ++i)
+        foreach (var b in _bombs)
         {
-            var b = _bombs[i];
             var lit = b.Fuse != default || WorldState.CurrentTime >= b.Spawn.AddSeconds(9d);
             var activation = b.Fuse != default ? b.Fuse.AddSeconds(4d) : b.Spawn.AddSeconds(14d);
-            _aoes.Add(new(_shape, b.Bomb.Position, default, activation, lit ? ArenaColor.Danger : ArenaColor.AOE, lit));
+            yield return new(_shape, b.Bomb.Position, default, activation, lit ? ArenaColor.Danger : ArenaColor.AOE, lit);
         }
-        return _aoes;
     }
 
     public override void OnActorCreated(Actor actor)
@@ -117,12 +112,7 @@ class Explosion(BossModule module) : Components.GenericAOEs(module, AID.Explosio
 
     public override void OnActorDestroyed(Actor actor) => Remove(actor);
 
-    private void Remove(Actor actor)
-    {
-        for (var i = _bombs.Count - 1; i >= 0; --i)
-            if (_bombs[i].Bomb == actor)
-                _bombs.RemoveAt(i);
-    }
+    private void Remove(Actor actor) => _bombs.RemoveAll(b => b.Bomb == actor);
 }
 
 // Bangyzoom gives Charge to soldiers within 20y of a Gobwidow; a Charged soldier blasts the whole party when it dies
@@ -254,7 +244,7 @@ class A2NGobwidowStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 113, NameID = 3758)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 113, NameID = 3758)]
 public class A2NGobwidow(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
     // 59x41 room with 45 degree cut corners (Nonu's AST loop, 2026-12-07): walls at x +-29.5 and z -95.5/-54.5, |x| + |z + 75| <= 44.3
@@ -267,10 +257,8 @@ public class A2NGobwidow(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        var count = hints.PotentialTargets.Count;
-        for (var i = 0; i < count; ++i)
+        foreach (var e in hints.PotentialTargets)
         {
-            var e = hints.PotentialTargets[i];
             e.Priority = e.Actor.OID switch
             {
                 // wiki kill order: Breakblock buffers, Boomtype Gobwalker, Jagd Dolls, small goblins, Gobwidow last

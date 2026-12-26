@@ -77,28 +77,14 @@ class Plummet(BossModule module) : Components.StandardAOEs(module, AID.Plummet, 
 class PerfectLanding(BossModule module) : Components.StandardAOEs(module, AID.PerfectLanding, 15f);
 class HawkBlaster(BossModule module) : Components.StandardAOEs(module, AID.HawkBlaster, 10f);
 // always on the centre, cast 3.1s after Optical Sight (centre) starts; only the 2.5y ring at the edge is safe
-class HawkBlasterCenter(BossModule module) : Components.GenericAOEs(module, AID.HawkBlasterCenter)
+class HawkBlasterCenter(BossModule module) : Components.SimpleGenericAOE(module, AID.HawkBlasterCenter, new AOEShapeCircle(18f))
 {
-    private static readonly AOEShapeCircle _shape = new(18f);
-    private AOEInstance[] _aoe = [];
-
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoe;
-
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
-        if (spell.Action.ID == (uint)AID.OpticalSightCenter)
-            _aoe = [new(_shape, Arena.Center, default, WorldState.FutureTime(7.1f))];
+        if ((AID)spell.Action.ID == AID.OpticalSightCenter)
+            Predict(Arena.Center, default, WorldState.FutureTime(7.1f));
         else if (spell.Action == WatchedAction)
-            _aoe = [new(_shape, spell.LocXZ, default, Module.CastFinishAt(spell))];
-    }
-
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
-    {
-        if (spell.Action == WatchedAction)
-        {
-            ++NumCasts;
-            _aoe = [];
-        }
+            Predict(spell.LocXZ, default, Module.CastFinishAt(spell));
     }
 }
 class SuperHawkBlaster(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.SuperHawkBlaster, AID.SuperHawkBlaster, 10f, 5.2f);
@@ -259,16 +245,14 @@ class A11NCruiseChaserStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 188, NameID = 5186)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 188, NameID = 5186)]
 public class A11NCruiseChaser(ModuleInit init) : BossModule(init, new(0f, 52f), new ArenaBoundsCircle(20.5f))
 {
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         // the orbs have to die before Eternal Darkness, the shield before the charge
-        var count = hints.PotentialTargets.Count;
-        for (var i = 0; i < count; ++i)
+        foreach (var e in hints.PotentialTargets)
         {
-            var e = hints.PotentialTargets[i];
             e.Priority = e.Actor.OID switch
             {
                 (uint)OID.LapisLazuli => 3,

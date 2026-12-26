@@ -129,35 +129,24 @@ class JKick(BossModule module) : Components.RaidwideInstant(module, AID.JKick, 5
 
 // split: Onslaughter lands in the middle (Drop does no damage itself) and 100-megatonze Shock follows 1.1s later, then one Mega Beam.
 // The Shock is proximity damage: 5658 at 9.3y and 1672 at 17.0y counting shields, flat (~900-1300, tanks ~500-650) from 19.3y out.
-class HundredMegatonzeShock(BossModule module) : Components.GenericAOEs(module, AID.HundredMegatonzeShock)
+class HundredMegatonzeShock(BossModule module) : Components.SimpleGenericAOE(module, AID.HundredMegatonzeShock, new AOEShapeCircle(18f))
 {
-    private AOEInstance? _aoe;
-
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Utils.ZeroOrOne(_aoe);
-
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
-        if (spell.Action.ID == (uint)AID.Drop)
-            _aoe = new(new AOEShapeCircle(18f), caster.Position, default, Module.CastFinishAt(spell, 1.1f));
-    }
-
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
-    {
-        base.OnEventCast(caster, spell);
-        if (spell.Action.ID == (uint)AID.HundredMegatonzeShock)
-            _aoe = null;
+        if ((AID)spell.Action.ID == AID.Drop)
+            Predict(caster.Position, default, Module.CastFinishAt(spell, 1.1f));
     }
 
     public override void AddGlobalHints(GlobalHints hints)
     {
-        if (_aoe != null)
+        if (Predicted != null)
             hints.Add("Onslaughter lands in the middle: run to a wall");
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         base.AddAIHints(slot, actor, assignment, hints);
-        if (_aoe is { } aoe) // everyone takes at least the flat part
+        if (Predicted is { } aoe)
             hints.AddPredictedDamage(Raid.WithSlot().Mask(), aoe.Activation);
     }
 }

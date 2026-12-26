@@ -368,7 +368,7 @@ class A7NQuickthinxStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 138, NameID = 3376)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 138, NameID = 3376)]
 public class A7NQuickthinx(ModuleInit init) : BossModule(init, default, new ArenaBoundsSquare(29.5f))
 {
     private static readonly uint[] _adds = [(uint)OID.TrueHeart, (uint)OID.Padlock, (uint)OID.SturmDoll, (uint)OID.PanzerDoll, (uint)OID.Vangob, (uint)OID.Alarum];
@@ -379,10 +379,8 @@ public class A7NQuickthinx(ModuleInit init) : BossModule(init, default, new Aren
         var caged = FindComponent<Cage>()?.IsCaged(slot) == true;
         var pyretic = FindComponent<Pyretic>();
         var throttled = FindComponent<Throttle>()?.IsThrottled(slot) == true;
-        var count = hints.PotentialTargets.Count;
-        for (var i = 0; i < count; ++i)
+        foreach (var e in hints.PotentialTargets)
         {
-            var e = hints.PotentialTargets[i];
             e.Priority = (OID)e.Actor.OID switch
             {
                 OID.Alarum => throttled ? 10 : AIHints.Enemy.PriorityPointless, // only the caged player can reach it, the rest stay on the boss
