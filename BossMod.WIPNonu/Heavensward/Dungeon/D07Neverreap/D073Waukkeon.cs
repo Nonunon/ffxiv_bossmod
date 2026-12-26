@@ -32,7 +32,36 @@ class Water(BossModule module) : Components.SingleTargetCast(module, AID.Water);
 class Turbine(BossModule module) : Components.RaidwideCast(module, AID.Turbine);
 class Aero(BossModule module) : Components.SingleTargetCast(module, AID.Aero);
 
-class Ability74Degrees(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeRect(25, 3), (uint)IconID.Icon1, AID.Ability74Degrees, 4.4f);
+// only ever hits the marked player, no line; the Divine Mist add appears where they stand
+class Ability74Degrees(BossModule module) : BossComponent(module)
+{
+    private Actor? _target;
+
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (iconID == (uint)IconID.Icon1)
+            _target = actor;
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == AID.Ability74Degrees)
+            _target = null;
+    }
+
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (actor == _target)
+            hints.Add("Divine Mist appears on you!", false);
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (_target != null)
+            Arena.AddCircle(_target.Position, 1.5f, ArenaColor.Object);
+    }
+}
+
 // movement direction from the last ~0.5s of positions
 class Mover
 {
