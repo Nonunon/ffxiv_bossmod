@@ -141,7 +141,7 @@ class D123KuribuStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 140, NameID = 4747)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 140, NameID = 4747)]
 public class D123Kuribu(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
     private static readonly WPos[] vertices = [new(232f, 428.8f), new(236.9f, 428.3f), new(240f, 427.3f), new(243f, 425.7f), new(247f, 422.6f), new(250.9f, 416.9f), new(252.1f, 413.5f),

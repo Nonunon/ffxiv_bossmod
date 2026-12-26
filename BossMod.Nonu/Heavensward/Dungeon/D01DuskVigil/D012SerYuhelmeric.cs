@@ -76,16 +76,14 @@ class BuffCircles(BossModule module) : BossComponent(module)
     }
 }
 
-class FrozenKnightAdds(BossModule module) : Components.Adds(module, (uint)OID.FrozenKnight, 1);
-class FrozenChirurgeonAdds(BossModule module) : Components.Adds(module, (uint)OID.FrozenChirurgeon, 1);
+class FrozenAdds(BossModule module) : Components.AddsMulti(module, [OID.FrozenKnight, OID.FrozenChirurgeon], 1);
 
 class D012SerYuhelmericStates : StateMachineBuilder
 {
     public D012SerYuhelmericStates(BossModule module) : base(module)
     {
         TrivialPhase()
-            .ActivateOnEnter<FrozenKnightAdds>()
-            .ActivateOnEnter<FrozenChirurgeonAdds>()
+            .ActivateOnEnter<FrozenAdds>()
             .ActivateOnEnter<BuffCircles>()
             .ActivateOnEnter<Skullsplinter>()
             .ActivateOnEnter<Tumulus>()

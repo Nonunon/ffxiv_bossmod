@@ -122,7 +122,7 @@ class D182GowrowStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 221, NameID = 5530)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 221, NameID = 5530)]
 public class D182Gowrow(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
     private static readonly WPos[] vertices = [new(290f, 144.7f), new(294.7f, 144.4f), new(308f, 136f), new(310.6f, 129.9f), new(310.8f, 125.6f), new(310.6f, 121.6f), new(309.2f, 116.3f),

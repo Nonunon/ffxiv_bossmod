@@ -222,7 +222,7 @@ class TreasureChests(BossModule module) : BossComponent(module)
 
 class D143SlafyrsynStates : StateMachineBuilder
 {
-    public D143SlafyrsynStates(D143Slafyrsyn module) : base(module)
+    public D143SlafyrsynStates(BossModule module) : base(module)
     {
         TrivialPhase()
             .ActivateOnEnter<GaladionRam>()
@@ -234,28 +234,13 @@ class D143SlafyrsynStates : StateMachineBuilder
             .ActivateOnEnter<FiresandKegs>()
             .ActivateOnEnter<GrenadoShotBait>()
             .ActivateOnEnter<TreasureChests>()
-            .Raw.Update = module.Finished;
+            .Raw.Update = () => module.Enemies(OID.Mistbeard).Any(m => m.IsDeadOrDestroyed || m.HPMP.CurHP <= 1);
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4913)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4913)]
 public class D143Slafyrsyn(ModuleInit init) : BossModule(init, new(-353.55f, 56.55f), new ArenaBoundsCircle(20))
 {
-    public bool Finished()
-    {
-        var mistbeard = Enemies((uint)OID.Mistbeard);
-        var count = mistbeard.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            var m = mistbeard[i];
-            if (m.IsDeadOrDestroyed || m.HPMP.CurHP <= 1u)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
     // kegs blow up when they die, never worth attacking
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {

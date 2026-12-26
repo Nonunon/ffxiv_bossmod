@@ -132,7 +132,7 @@ class D122WingedLionStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 140, NameID = 4745)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 140, NameID = 4745)]
 public class D122WingedLion(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
     private static readonly WPos[] vertices = [new(-272f, -204.1f), new(-268.2f, -204.5f), new(-264.6f, -205.6f), new(-261.2f, -207.3f), new(-258.2f, -209.6f), new(-255.8f, -212.4f),

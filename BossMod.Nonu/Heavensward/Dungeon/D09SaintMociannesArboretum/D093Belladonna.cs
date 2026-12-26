@@ -82,6 +82,8 @@ class Mildew(BossModule module) : Components.GenericAOEs(module, AID.Mildew)
     public override void OnActorDestroyed(Actor actor) => _bulbs.RemoveAll(b => b.bulb == actor);
 }
 
+class LilyOfTheSaint(BossModule module) : Components.Adds(module, (uint)OID.LilyOfTheSaint, 1);
+
 class D093BelladonnaStates : StateMachineBuilder
 {
     public D093BelladonnaStates(BossModule module) : base(module)
@@ -92,30 +94,10 @@ class D093BelladonnaStates : StateMachineBuilder
             .ActivateOnEnter<FrondFatale>()
             .ActivateOnEnter<Petal>()
             .ActivateOnEnter<Deracinator>()
-            .ActivateOnEnter<Mildew>();
+            .ActivateOnEnter<Mildew>()
+            .ActivateOnEnter<LilyOfTheSaint>();
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 41, NameID = 4658)]
-public class D093Belladonna(ModuleInit init) : BossModule(init, default, new ArenaBoundsCircle(19.5f))
-{
-    protected override void DrawEnemies(int pcSlot, Actor pc)
-    {
-        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
-        Arena.Actors(Enemies((uint)OID.LilyOfTheSaint), ArenaColor.Enemy);
-    }
-
-    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        var count = hints.PotentialTargets.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            var e = hints.PotentialTargets[i];
-            e.Priority = e.Actor.OID switch
-            {
-                (uint)OID.LilyOfTheSaint => 1,
-                _ => 0
-            };
-        }
-    }
-}
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 41, NameID = 4658)]
+public class D093Belladonna(ModuleInit init) : BossModule(init, default, new ArenaBoundsCircle(19.5f));

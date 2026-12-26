@@ -62,5 +62,5 @@ class D081PhantomRayStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 35, NameID = 3428)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 35, NameID = 3428)]
 public class D081PhantomRay(ModuleInit init) : BossModule(init, new(121.858f, 45.368f), new ArenaBoundsCircle(19.5f));

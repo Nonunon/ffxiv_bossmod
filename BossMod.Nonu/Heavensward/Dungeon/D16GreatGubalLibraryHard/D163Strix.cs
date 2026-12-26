@@ -135,8 +135,6 @@ class WaterCircles(BossModule module) : BossComponent(module)
     }
 }
 
-// TODO: TornadosSpread (BMR GenericStackSpread) not ported
-
 // two rocks drop while the Behemoth casts for 24s, anyone without a rock between them and the middle gets hit by the meteor
 class BehemothWard(BossModule module) : BossComponent(module)
 {
@@ -225,7 +223,7 @@ class D163StrixStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 196, NameID = 5219)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 196, NameID = 5219)]
 public class D163Strix(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
     private static readonly WPos ArenaCenter = new(364, -154);

@@ -146,16 +146,8 @@ class Educator(BossModule module) : Components.GenericAOEs(module)
     {
         if (spell.Action.ID == (uint)AID.TheEducatorBootSequence)
         {
-            var count = _aoes.Count;
-            var loc = spell.LocXZ;
-            for (var i = 0; i < count; ++i)
-            {
-                if (_aoes[i].Origin == CellCenter(CellIndex(loc)))
-                {
-                    _aoes.RemoveAt(i);
-                    return;
-                }
-            }
+            var center = CellCenter(CellIndex(spell.LocXZ));
+            _aoes.RemoveAll(a => a.Origin == center);
         }
     }
 
@@ -182,46 +174,30 @@ class Educator(BossModule module) : Components.GenericAOEs(module)
 
 class AetherochemicalMine(BossModule module) : Components.GenericAOEs(module)
 {
-    private readonly AOEShapeCircle circle = new(5f);
+    private static readonly AOEShapeCircle _shape = new(5f);
     private readonly List<AOEInstance> _aoes = [];
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoes;
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        if (spell.Action.ID is var id && id == (uint)AID.AetherochemicalMine)
+        switch ((AID)spell.Action.ID)
         {
-            _aoes.Add(new(circle, caster.Position));
-        }
-        else if (id == (uint)AID.AetherochemicalExplosionMine)
-        {
-            RemoveAOE(caster.Position);
+            case AID.AetherochemicalMine:
+                _aoes.Add(new(_shape, caster.Position));
+                break;
+            case AID.AetherochemicalExplosionMine:
+                _aoes.RemoveAll(a => a.Origin == caster.Position);
+                break;
         }
     }
 
     public override void OnActorDestroyed(Actor actor)
     {
-        if (actor.OID == (uint)OID.AetherochemicalMine)
-        {
-            RemoveAOE(actor.Position);
-        }
-    }
-
-    private void RemoveAOE(WPos pos)
-    {
-        var count = _aoes.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            if (_aoes[i].Origin == pos)
-            {
-                _aoes.RemoveAt(i);
-                break;
-            }
-        }
+        if ((OID)actor.OID == OID.AetherochemicalMine)
+            _aoes.RemoveAll(a => a.Origin == actor.Position);
     }
 }
-
-// TODO: AetherochemicalBombStatus was a BMR CleansableDebuff; vbm has no such component
 
 class AetherochemicalBomb(BossModule module) : Components.GenericStackSpread(module)
 {
@@ -242,6 +218,9 @@ class AetherochemicalBomb(BossModule module) : Components.GenericStackSpread(mod
     }
 }
 
+class AetherochemicalBombCleanse(BossModule module) : Components.CleanseHint(module, (uint)SID.AetherochemicalBomb);
+class ClockworkAlarum(BossModule module) : Components.Adds(module, (uint)OID.ClockworkAlarum, 1);
+
 class D083TheCuratorStates : StateMachineBuilder
 {
     public D083TheCuratorStates(BossModule module) : base(module)
@@ -251,30 +230,11 @@ class D083TheCuratorStates : StateMachineBuilder
             .ActivateOnEnter<Educator>()
             .ActivateOnEnter<Sanctification>()
             .ActivateOnEnter<AetherochemicalMine>()
-            .ActivateOnEnter<AetherochemicalBomb>();
+            .ActivateOnEnter<AetherochemicalBomb>()
+            .ActivateOnEnter<AetherochemicalBombCleanse>()
+            .ActivateOnEnter<ClockworkAlarum>();
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 35, NameID = 3434)]
-public class D083TheCurator(ModuleInit init) : BossModule(init, new(0f, -350f), new ArenaBoundsSquare(19.5f))
-{
-    protected override void DrawEnemies(int pcSlot, Actor pc)
-    {
-        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
-        Arena.Actors(Enemies((uint)OID.ClockworkAlarum), ArenaColor.Enemy);
-    }
-
-    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        var count = hints.PotentialTargets.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            var e = hints.PotentialTargets[i];
-            e.Priority = e.Actor.OID switch
-            {
-                (uint)OID.ClockworkAlarum => 1,
-                _ => 0
-            };
-        }
-    }
-}
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 35, NameID = 3434)]
+public class D083TheCurator(ModuleInit init) : BossModule(init, new(0f, -350f), new ArenaBoundsSquare(19.5f));

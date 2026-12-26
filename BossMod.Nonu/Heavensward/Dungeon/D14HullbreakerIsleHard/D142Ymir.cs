@@ -47,7 +47,6 @@ public enum TetherID : uint
     LightningChain = 50
 }
 
-// TODO: HeadSnatch (BMR Cleave) not ported
 class BlanketThunder(BossModule module) : Components.RaidwideCast(module, AID.BlanketThunder);
 class FlashFreeze(BossModule module) : Components.RaidwideCast(module, AID.FlashFreeze);
 // the tether breaks once the pair is about 14-15y apart
@@ -302,25 +301,11 @@ class D142YmirStates : StateMachineBuilder
             .ActivateOnEnter<Shardstorm>()
             .ActivateOnEnter<Megavolt>()
             .ActivateOnEnter<ThinIce>()
-            .Raw.Update = () => AnyDead(module, (uint)OID.Boss) || AnyDead(module, (uint)OID.YmirIce);
-    }
-
-    private static bool AnyDead(BossModule module, uint oid)
-    {
-        var enemies = module.Enemies(oid);
-        var count = enemies.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            if (enemies[i].IsDead)
-            {
-                return true;
-            }
-        }
-        return false;
+            .Raw.Update = () => module.Enemies(OID.Boss).Concat(module.Enemies(OID.YmirIce)).Any(e => e.IsDead);
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4911)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4911)]
 public class D142Ymir(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
     // navmesh floor (inflated 0.5), door stubs cut at the east and west walls

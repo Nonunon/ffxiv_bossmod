@@ -32,26 +32,13 @@ class PrehistoricTrumpet(BossModule module) : Components.RaidwideCast(module, AI
 
 class RockOfAges(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.RockOfAges, AID.RockOfAges, 5, 3.1f);
 
-class TuskButt(BossModule module) : Components.GenericAOEs(module, AID.TuskButt)
+class TuskButt(BossModule module) : Components.SimpleGenericAOE(module, AID.TuskButt, new AOEShapeCone(14, 30.Degrees()))
 {
-    private AOEInstance? _aoe;
-
-    private static readonly AOEShapeCone _shape = new(14, 30.Degrees());
-
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Utils.ZeroOrOne(_aoe);
-
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        switch ((AID)spell.Action.ID)
-        {
-            case AID.WoolyInspiration:
-                _aoe = new(_shape, caster.Position, spell.Rotation, WorldState.FutureTime(2.7f));
-                break;
-            case AID.TuskButt:
-                ++NumCasts;
-                _aoe = null;
-                break;
-        }
+        base.OnEventCast(caster, spell);
+        if ((AID)spell.Action.ID == AID.WoolyInspiration)
+            Predict(caster.Position, spell.Rotation, WorldState.FutureTime(2.7f));
     }
 }
 

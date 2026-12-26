@@ -33,96 +33,37 @@ class OneOneTonzeSwipe(BossModule module) : Components.StandardAOEs(module, AID.
 class OneOneOneTonzeSwing(BossModule module) : Components.StandardAOEs(module, AID.OneOneOneTonzeSwing, 12f);
 class TenTonzeSlash(BossModule module) : Components.StandardAOEs(module, AID.TenTonzeSlash, new AOEShapeCone(44f, 30f.Degrees()));
 
-class OneOneOneOneTonzeSwing(BossModule module) : BossComponent(module)
+class OneOneOneOneTonzeSwing(BossModule module) : Components.CastHint(module, AID.OneOneOneOneTonzeSwing, "Use an incubator to stun the boss!")
 {
-    private bool casting;
     private readonly List<Actor> _incubators = [.. module.Enemies(OID.BiomassIncubator1), .. module.Enemies(OID.BiomassIncubator2), .. module.Enemies(OID.BiomassIncubator3), .. module.Enemies(OID.BiomassIncubator4)];
+    private IEnumerable<Actor> Usable => Active ? _incubators.Where(i => i.IsTargetable) : [];
 
-    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    public override void AddGlobalHints(GlobalHints hints)
     {
-        if (spell.Action.ID == (uint)AID.OneOneOneOneTonzeSwing)
-        {
-            casting = true;
-        }
-    }
-
-    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
-    {
-        if (spell.Action.ID == (uint)AID.OneOneOneOneTonzeSwing)
-        {
-            casting = false;
-        }
+        if (Usable.Any())
+            base.AddGlobalHints(hints);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (!casting)
-        {
-            return;
-        }
-        Actor? closest = null;
-        var minDistSq = float.MaxValue;
-
-        var count = _incubators.Count;
-        var pos = actor.Position;
-        for (var i = 0; i < count; ++i)
-        {
-            var incubator = _incubators[i];
-            if (incubator.IsTargetable)
-            {
-                var distSq = (pos - incubator.Position).LengthSq();
-                if (distSq < minDistSq)
-                {
-                    minDistSq = distSq;
-                    closest = incubator;
-                }
-            }
-        }
-        hints.InteractWithTarget = closest;
         // the incubators stand outside of the arena, but can be used from about 7y away
-        if (closest != null)
+        if (Usable.MinBy(i => (i.Position - actor.Position).LengthSq()) is { } closest)
+        {
+            hints.InteractWithTarget = closest;
             hints.GoalZones.Add(AIHints.GoalSingleTarget(closest.Position, 6.5f, 100));
-    }
-
-    public override void AddGlobalHints(GlobalHints hints)
-    {
-        if (!casting)
-        {
-            return;
-        }
-
-        var count = _incubators.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            if (_incubators[i].IsTargetable)
-            {
-                hints.Add("Use an incubator to stun the boss!");
-                return;
-            }
         }
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        if (!casting)
-        {
-            return;
-        }
-
-        var count = _incubators.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            var incubator = _incubators[i];
-            if (incubator.IsTargetable)
-            {
-                Arena.AddCircle(incubator.Position, 3f, ArenaColor.Safe, 2f);
-            }
-        }
+        foreach (var i in Usable)
+            Arena.AddCircle(i.Position, 3f, ArenaColor.Safe, 2f);
     }
 }
 
 class Feast(BossModule module) : Components.CastHint(module, AID.Feast, "Kill the add before it gets eaten!");
-class FeastAdds(BossModule module) : Components.AddsMulti(module, [OID.FlawedShabti, OID.ContinuumConservator, OID.FlawedNaga, OID.Urstrix], 1);
+class FeastAdds(BossModule module) : Components.AddsMulti(module, [OID.FlawedShabti, OID.ContinuumConservator, OID.Urstrix], 1);
+class FlawedNaga(BossModule module) : Components.Adds(module, (uint)OID.FlawedNaga);
 class DisorientingGroan(BossModule module) : Components.KnockbackFromCastTarget(module, AID.DisorientingGroan, 20f, stopAtWall: true);
 
 class D082MinotaurStates : StateMachineBuilder
@@ -136,25 +77,10 @@ class D082MinotaurStates : StateMachineBuilder
             .ActivateOnEnter<DisorientingGroan>()
             .ActivateOnEnter<TenTonzeSlash>()
             .ActivateOnEnter<Feast>()
-            .ActivateOnEnter<FeastAdds>();
+            .ActivateOnEnter<FeastAdds>()
+            .ActivateOnEnter<FlawedNaga>();
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 35, NameID = 3429)]
-public class D082Minotaur(ModuleInit init) : BossModule(init, new(-160.632f, 91.323f), new ArenaBoundsCircle(19.5f))
-{
-    protected override void DrawEnemies(int pcSlot, Actor pc)
-    {
-        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
-        Arena.Actors(Enemies(OID.FlawedShabti), ArenaColor.Enemy);
-        Arena.Actors(Enemies(OID.ContinuumConservator), ArenaColor.Enemy);
-        Arena.Actors(Enemies(OID.Urstrix), ArenaColor.Enemy);
-        Arena.Actors(Enemies(OID.FlawedNaga), ArenaColor.Enemy);
-    }
-
-    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        foreach (var e in hints.PotentialTargets)
-            e.Priority = (OID)e.Actor.OID is OID.FlawedShabti or OID.ContinuumConservator or OID.Urstrix ? 1 : 0;
-    }
-}
+[ModuleInfo(Contributors = "The Combat Reborn Team (Malediktus) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 35, NameID = 3429)]
+public class D082Minotaur(ModuleInit init) : BossModule(init, new(-160.632f, 91.323f), new ArenaBoundsCircle(19.5f));

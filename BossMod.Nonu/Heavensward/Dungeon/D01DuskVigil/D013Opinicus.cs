@@ -52,37 +52,25 @@ class WindsOfWinter(BossModule module) : Components.CastLineOfSightAOE(module, A
     public override IEnumerable<Actor> BlockerActors() => ((D013Opinicus)Module).Rubble;
 }
 
-class WhirlingGaol(BossModule module) : Components.GenericAOEs(module)
+class WhirlingGaol(BossModule module) : Components.SimpleGenericAOE(module, AID.Whirligig, new AOEShapeCircle(8))
 {
-    private AOEInstance? _aoe;
-
-    private static readonly AOEShapeCircle _shape = new(8);
-
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Utils.ZeroOrOne(_aoe);
-
     public override void OnActorCreated(Actor actor)
     {
         if ((OID)actor.OID == OID.WhirlingGaol)
-            _aoe = new(_shape, actor.Position, default, WorldState.FutureTime(5.7f));
+            Predict(actor.Position, default, WorldState.FutureTime(5.7f));
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        switch ((AID)spell.Action.ID)
-        {
-            case AID.WhirlingGaol:
-                _aoe = new(_shape, caster.Position, default, WorldState.FutureTime(13.7f));
-                break;
-            case AID.Whirligig:
-                _aoe = null;
-                break;
-        }
+        base.OnEventCast(caster, spell);
+        if ((AID)spell.Action.ID == AID.WhirlingGaol)
+            Predict(caster.Position, default, WorldState.FutureTime(13.7f));
     }
 
     public override void OnActorDestroyed(Actor actor)
     {
         if ((OID)actor.OID == OID.WhirlingGaol)
-            _aoe = null;
+            Predicted = null;
     }
 }
 

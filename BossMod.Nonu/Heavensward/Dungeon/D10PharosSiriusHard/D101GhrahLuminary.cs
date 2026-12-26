@@ -115,5 +115,5 @@ class D101GhrahLuminaryStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 40, NameID = 4567)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 40, NameID = 4567)]
 public class D101GhrahLuminary(ModuleInit init) : BossModule(init, default, new ArenaBoundsCircle(19.7f));

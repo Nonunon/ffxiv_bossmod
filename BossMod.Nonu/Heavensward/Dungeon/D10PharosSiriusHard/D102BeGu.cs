@@ -92,27 +92,12 @@ class Frack(BossModule module) : Components.Cleave(module, AID.Frack, new AOESha
     }
 }
 class Batter(BossModule module) : Components.StandardAOEs(module, AID.Batter, 7.5f);
-class LooseScrew(BossModule module) : Components.GenericAOEs(module, AID.LooseScrew)
+class LooseScrew(BossModule module) : Components.SimpleGenericAOE(module, AID.LooseScrew, new AOEShapeRect(50.5f, 3f))
 {
-    private AOEInstance[] _aoe = [];
-    private static readonly AOEShapeRect rect = new(50.5f, 3f);
-
-    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _aoe;
-
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
-        if (spell.Action.ID == (uint)AID.LooseScrewVisual)
-        {
-            _aoe = [new(rect, caster.Position, spell.Rotation, Module.CastFinishAt(spell, 0.1f))];
-        }
-    }
-
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
-    {
-        if (spell.Action == WatchedAction)
-        {
-            _aoe = [];
-        }
+        if ((AID)spell.Action.ID == AID.LooseScrewVisual)
+            Predict(caster.Position, spell.Rotation, Module.CastFinishAt(spell, 0.1f));
     }
 }
 class TitansAnger(BossModule module) : Components.StandardAOEs(module, AID.TitansAnger, 3f);
@@ -248,5 +233,5 @@ class D102BeGuStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 40, NameID = 4571)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 40, NameID = 4571)]
 public class D102BeGu(ModuleInit init) : BossModule(init, new(42.05f, -56.05f), new ArenaBoundsCircle(19.5f));

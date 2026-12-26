@@ -166,30 +166,15 @@ class Slosh(BossModule module) : Components.BaitAwayChargeCast(module, AID.Slosh
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         base.AddHints(slot, actor, hints);
-        var count = CurrentBaits.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            var b = CurrentBaits[i];
-            if (b.Target == actor && actor.Position.InCircle(b.Source.Position, 18f))
-            {
-                hints.Add("Stretch the tether, run from the boss!");
-                return;
-            }
-        }
+        if (ActiveBaitsOn(actor).Any(b => actor.Position.InCircle(b.Source.Position, 18f)))
+            hints.Add("Stretch the tether, run from the boss!");
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         base.AddAIHints(slot, actor, assignment, hints);
-        var count = CurrentBaits.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            var b = CurrentBaits[i];
-            if (b.Target == actor)
-            {
-                hints.AddForbiddenZone(ShapeDistance.Circle(b.Source.Position, 18f), b.Activation);
-            }
-        }
+        foreach (var b in ActiveBaitsOn(actor))
+            hints.AddForbiddenZone(ShapeDistance.Circle(b.Source.Position, 18f), b.Activation);
     }
 }
 
@@ -396,25 +381,17 @@ class SealOfNightAndDay(BossModule module) : Components.CastCounter(module, AID.
         var bad = BadSpots(pc);
         if (good.Length > 0)
         {
-            for (var i = 0; i < good.Length; ++i)
-            {
-                Arena.AddCircle(good[i], SpotRadius, ArenaColor.Safe, 2f);
-            }
-            for (var i = 0; i < bad.Length; ++i)
-            {
-                Arena.AddCircle(bad[i], SpotRadius, ArenaColor.Danger, 2f);
-            }
+            foreach (var p in good)
+                Arena.AddCircle(p, SpotRadius, ArenaColor.Safe, 2f);
+            foreach (var p in bad)
+                Arena.AddCircle(p, SpotRadius, ArenaColor.Danger, 2f);
         }
         else
         {
-            for (var i = 0; i < _suns.Length; ++i)
-            {
-                Arena.AddCircle(_suns[i], SpotRadius, ArenaColor.Object, 2f);
-            }
-            for (var i = 0; i < _moons.Length; ++i)
-            {
-                Arena.AddCircle(_moons[i], SpotRadius, ArenaColor.Object, 2f);
-            }
+            foreach (var p in _suns)
+                Arena.AddCircle(p, SpotRadius, ArenaColor.Object, 2f);
+            foreach (var p in _moons)
+                Arena.AddCircle(p, SpotRadius, ArenaColor.Object, 2f);
         }
     }
 }
@@ -435,7 +412,7 @@ class D162LiquidFlameStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 196, NameID = 5218)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 196, NameID = 5218)]
 public class D162LiquidFlame(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
     private static readonly WPos ArenaCenter = new(177.79f, 27.12f);

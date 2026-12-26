@@ -149,23 +149,11 @@ class D103ProgenitrixStates : StateMachineBuilder
             .ActivateOnEnter<LavaBomb>()
             .ActivateOnEnter<RemedyBomb>()
             .ActivateOnEnter<GreyBombs>()
-            .Raw.Update = () =>
-            {
-                var progenitor = module.Enemies((uint)OID.Progenitor);
-                var count = progenitor.Count;
-                for (var i = 0; i < count; ++i)
-                {
-                    if (progenitor[i].IsDead)
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            };
+            .Raw.Update = () => module.Enemies(OID.Progenitor).Any(p => p.IsDead);
     }
 }
 
-[ModuleInfo(Contributors = "The Combat Reborn Team (LTS), Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 40, NameID = 4575)]
+[ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 40, NameID = 4575)]
 public class D103Progenitrix(ModuleInit init) : BossModule(init, new(-95.4f, -291.75f), new ArenaBoundsCircle(19.5f))
 {
     protected override void DrawEnemies(int pcSlot, Actor pc)
