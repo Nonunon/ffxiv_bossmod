@@ -151,7 +151,7 @@ class T05SephirotStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "LTS, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 134, NameID = 4776, Incomplete = true)]
+[ModuleInfo(Contributors = "LTS, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 134, NameID = 4776)]
 public class T05Sephirot(ModuleInit init) : BossModule(init, default, new ArenaBoundsCircle(20f))
 {
     private Actor? _bossP3;
