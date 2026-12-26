@@ -189,58 +189,58 @@ class Platforms(BossModule module) : Components.GenericAOEs(module)
     }
 }
 
-// Infinite Fire players soak fire towers, Infinite Ice players soak ice towers
+// Infinite Fire players soak fire towers, Infinite Ice players soak ice towers; each tower needs at least one player of its color
+// towers exist for 6s before they become visible, and go off 8.5s after that
 class BrokenSeal(BossModule module) : BossComponent(module)
 {
-    private readonly IReadOnlyList<Actor> _fireTowers = module.Enemies(OID.FireTower);
-    private readonly IReadOnlyList<Actor> _iceTowers = module.Enemies(OID.IceTower);
+    private readonly List<Actor> _towers = [];
     private const float Radius = 2;
     private DateTime _activation;
 
-    private IReadOnlyList<Actor>? Towers(Actor actor) => actor.FindStatus(SID.InfiniteFire) != null ? _fireTowers : actor.FindStatus(SID.InfiniteIce) != null ? _iceTowers : null;
+    private static bool Matches(Actor tower, Actor player) => player.FindStatus((OID)tower.OID == OID.FireTower ? SID.InfiniteFire : SID.InfiniteIce) != null;
+    private bool Covered(Actor tower, Actor except) => Raid.WithoutSlot().Exclude(except).Any(p => Matches(tower, p) && p.Position.InCircle(tower.Position, Radius));
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        var active = Towers(actor)?.Where(t => t.EventState != 7).ToList();
-        if (active is { Count: > 0 } && !active.Any(t => actor.Position.InCircle(t.Position, Radius)))
-            hints.Add("Soak the tower!");
+        var own = _towers.Where(t => Matches(t, actor)).ToList();
+        if (own.Count > 0)
+            hints.Add("Soak a tower of your color!", !own.Any(t => actor.Position.InCircle(t.Position, Radius)));
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        var own = Towers(actor);
-        var activation = _activation == default ? WorldState.FutureTime(15) : _activation;
-        foreach (var t in _fireTowers.Concat(_iceTowers).Where(t => t.EventState != 7))
-            if (own == null || !own.Contains(t))
-                hints.AddForbiddenZone(ShapeDistance.Circle(t.Position, Radius + 1), activation);
-        var mine = own?.Where(t => t.EventState != 7).ToList();
-        if (mine is { Count: > 0 })
-            hints.AddForbiddenZone(ShapeDistance.Union([.. mine.Select(t => ShapeDistance.Circle(t.Position, Radius - 0.5f))]).Inverted(), activation);
+        foreach (var t in _towers.Where(t => !Matches(t, actor)))
+            hints.AddForbiddenZone(ShapeDistance.Circle(t.Position, Radius + 1), _activation);
+
+        var own = _towers.Where(t => Matches(t, actor)).ToList();
+        if (own.Count == 0)
+            return;
+        // towers nobody else has come first, as long as there's time to get there
+        var open = own.Where(t => !Covered(t, actor) && WorldState.FutureTime((t.Position - actor.Position).Length() / 6 + 0.3f) < _activation).ToList();
+        hints.AddForbiddenZone(ShapeDistance.Union([.. (open.Count > 0 ? open : own).Select(t => ShapeDistance.Circle(t.Position, Radius - 0.5f))]).Inverted(), _activation);
     }
 
-    public override void OnActorCreated(Actor actor)
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
-        if ((OID)actor.OID is OID.FireTower or OID.IceTower)
-            _activation = WorldState.FutureTime(15.4f);
+        if ((OID)actor.OID is OID.FireTower or OID.IceTower && state == 0x00040008u)
+        {
+            _towers.Add(actor);
+            _activation = WorldState.FutureTime(8.5f);
+        }
     }
+
+    public override void OnActorDestroyed(Actor actor) => _towers.Remove(actor);
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        if ((AID)spell.Action.ID is AID.TheSouthStar or AID.TheNorthStar)
-            _activation = default;
+        if ((AID)spell.Action.ID is AID.TheSouthStar or AID.TheNorthStar or AID.TheSouthStarFail or AID.TheNorthStarFail)
+            _towers.Clear();
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        var own = Towers(pc);
-        DrawTowers(_fireTowers, own == _fireTowers);
-        DrawTowers(_iceTowers, own == _iceTowers);
-    }
-
-    private void DrawTowers(IReadOnlyList<Actor> towers, bool safe)
-    {
-        foreach (var t in towers.Where(t => t.EventState != 7))
-            Arena.AddCircle(t.Position, Radius, safe ? ArenaColor.Safe : ArenaColor.Danger, 2);
+        foreach (var t in _towers)
+            Arena.AddCircle(t.Position, Radius, Matches(t, pc) ? ArenaColor.Safe : ArenaColor.Danger, 2);
     }
 }
 
