@@ -1,20 +1,32 @@
 namespace BossMod.Stormblood.Extreme.Ex6Byakko;
 
-class StateOfShock(BossModule module) : Components.CastCounter(module, AID.StateOfShockSecond)
+// two throws in a row, whoever caught the first one stays out of the second
+class HighestStakes(BossModule module) : Components.GenericTowers(module, AID.HighestStakesAOE)
 {
-    public int NumStuns;
+    private BitMask _forbidden;
 
-    public override void OnStatusGain(Actor actor, in ActorStatus status)
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
-        if (status.ID == (uint)SID.Stun)
-            ++NumStuns;
+        if ((AID)spell.Action.ID == AID.StateOfShock)
+            _forbidden.Reset();
     }
 
-    public override void OnStatusLose(Actor actor, in ActorStatus status)
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
     {
-        if (status.ID == (uint)SID.Stun)
-            --NumStuns;
+        if (iconID == (uint)IconID.HighestStakes)
+        {
+            Towers.Add(new(actor.Position, 6, 3, 3, _forbidden, WorldState.FutureTime(6.1f)));
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            Towers.Clear();
+            foreach (var t in spell.Targets)
+                _forbidden.Set(Raid.FindSlot(t.ID));
+        }
     }
 }
-
-// TODO: HighestStakes (BMR GenericTowers) not ported

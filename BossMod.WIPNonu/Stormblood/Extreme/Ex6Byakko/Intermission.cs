@@ -1,10 +1,29 @@
 namespace BossMod.Stormblood.Extreme.Ex6Byakko;
 
-// TODO: VoiceOfThunder (BMR BossComponent) not ported
+class VoiceOfThunder : Components.InvertibleVoidzone
+{
+    public VoiceOfThunder(BossModule module) : base(module, 2, m => m.Enemies(OID.AramitamaSoul).Where(x => !x.IsDead))
+    {
+        InvertResolveAt = WorldState.CurrentTime;
+    }
 
-// TODO: Intermission (BMR BossComponent) not ported
+    public override void AddHints(int slot, Actor actor, TextHints hints)
+    {
+        if (Sources(Module).Any(x => !Shape.Check(actor.Position, x)))
+            hints.Add("Touch the balls!");
+    }
+}
 
-class IntermissionOrbAratama(BossModule module) : Components.GenericAOEs(module, AID.IntermissionOrbAratama)
+class Intermission(BossModule module) : BossComponent(module)
+{
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        if ((OID)actor.OID == OID.ArenaFeatures && state is 0x00040008 or 0x00100020)
+            Arena.Bounds = state == 0x00040008 ? Ex6Byakko.IntermissionBounds : Ex6Byakko.NormalBounds;
+    }
+}
+
+class IntermissionOrbAratama(BossModule module) : Components.GenericAOEs(module, AID.IntermissionOrbAratama, "GTFO from puddle!")
 {
     public readonly List<AOEInstance> AOEs = [];
 
@@ -14,28 +33,26 @@ class IntermissionOrbAratama(BossModule module) : Components.GenericAOEs(module,
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
-        switch (spell.Action.ID)
+        switch ((AID)spell.Action.ID)
         {
-            case (uint)AID.IntermissionOrbSpawn:
-                AOEs.Add(new(_shape, spell.TargetXZ, default, WorldState.FutureTime(5.1f)));
+            case AID.IntermissionOrbSpawn:
+                AOEs.Add(new(_shape, spell.TargetXZ, default, WorldState.FutureTime(6)));
                 break;
-            case (uint)AID.IntermissionOrbAratama:
+            case AID.IntermissionOrbAratama:
                 ++NumCasts;
-                var count = AOEs.Count;
-                var pos = spell.TargetXZ;
-                for (var i = 0; i < count; ++i)
-                {
-                    if (AOEs[i].Origin.AlmostEqual(pos, 1f))
-                    {
-                        AOEs.RemoveAt(i);
-                        return;
-                    }
-                }
+                AOEs.RemoveAll(aoe => aoe.Origin.AlmostEqual(spell.TargetXZ, 1));
                 break;
         }
     }
 }
 
-class IntermissionSweepTheLeg(BossModule module) : Components.StandardAOEs(module, AID.IntermissionSweepTheLeg, new AOEShapeDonut(5f, 25f));
+class IntermissionSweepTheLeg(BossModule module) : Components.StandardAOEs(module, AID.IntermissionSweepTheLeg, new AOEShapeDonut(5, 25));
 class ImperialGuard(BossModule module) : Components.StandardAOEs(module, AID.ImperialGuard, new AOEShapeRect(44.75f, 2.5f));
-class FellSwoop(BossModule module) : Components.CastCounter(module, AID.FellSwoop);
+class FellSwoop(BossModule module) : Components.RaidwideInstant(module, AID.FellSwoop, 15.5f)
+{
+    public override void OnActorTimelineStateChange(Actor actor, uint state)
+    {
+        if ((OID)actor.OID == OID.IntermissionHelper && state == 0x00020000 && NumCasts == 0)
+            Activation = WorldState.FutureTime(Delay);
+    }
+}
