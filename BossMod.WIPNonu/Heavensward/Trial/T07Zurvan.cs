@@ -10,6 +10,7 @@ public enum OID : uint
     ExecratedThew = 0x199C,
     Helper = 0x199D,
     ExecratedWitHelper = 0x19A,
+    ArenaFloor = 0x1EA289,
     PlatformE = 0x1EA28A,
     PlatformN = 0x1EA28B,
     PlatformW = 0x1EA28C,
@@ -147,6 +148,7 @@ class FlamingHalberdVoidzone(BossModule module) : Components.Voidzone(module, 8,
 class IcyVoidzone(BossModule module) : Components.Voidzone(module, 5, OID.IcyVoidzone, a => a.EventState == 7);
 class SouthernCrossVoidzone(BossModule module) : Components.Voidzone(module, 6, OID.SouthernCrossVoidzone, a => a.EventState == 7);
 
+// a quarter of the floor starts to glow, falls 5s later and is gone until 10s after The Purge
 class Platforms(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly AOEShapeCone _shape = new(20f, 45f.Degrees());
@@ -156,23 +158,34 @@ class Platforms(BossModule module) : Components.GenericAOEs(module)
 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
-        if (state != 0x00040008u)
-            return;
-        Angle? dir = actor.OID switch
+        if ((OID)actor.OID == OID.ArenaFloor && state == 0x00100000u)
         {
-            (uint)OID.PlatformE => 90f.Degrees(),
-            (uint)OID.PlatformN => 180f.Degrees(),
-            (uint)OID.PlatformW => -90f.Degrees(),
+            _aoes.Clear();
+            Arena.Bounds = T07Zurvan.FullFloor;
+            return;
+        }
+
+        Angle? dir = (OID)actor.OID switch
+        {
+            OID.PlatformE => 90f.Degrees(),
+            OID.PlatformN => 180f.Degrees(),
+            OID.PlatformW => -90f.Degrees(),
             _ => null
         };
-        if (dir is Angle d)
-            _aoes.Add(new(_shape, Arena.Center, d, WorldState.FutureTime(5f)));
-    }
+        if (dir is not Angle d)
+            return;
 
-    public override void OnEventCast(Actor caster, ActorCastEvent spell)
-    {
-        if (spell.Action.ID == (uint)AID.ThePurge)
-            _aoes.Clear();
+        switch (state)
+        {
+            case 0x00040008u:
+                _aoes.Add(new(_shape, Arena.Center, d, WorldState.FutureTime(5f)));
+                break;
+            case 0x00100020u:
+                _aoes.RemoveAll(a => a.Rotation.AlmostEqual(d, 0.1f));
+                var floor = Arena.Bounds is ArenaBoundsCustom custom ? custom.Poly : new(CurveApprox.Circle(20, 0.05f));
+                Arena.Bounds = new ArenaBoundsCustom(20, Arena.Bounds.Clipper.Difference(new(floor), new(CurveApprox.CircleSector(21, d - 45f.Degrees(), d + 45f.Degrees(), 0.05f))));
+                break;
+        }
     }
 }
 
@@ -267,8 +280,9 @@ class T07ZurvanStates : StateMachineBuilder
 }
 
 [ModuleInfo(Contributors = "LTS, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 223, NameID = 5567, Incomplete = true)]
-public class T07Zurvan(ModuleInit init) : BossModule(init, default, new ArenaBoundsCircle(20f))
+public class T07Zurvan(ModuleInit init) : BossModule(init, default, FullFloor)
 {
+    public static readonly ArenaBoundsCircle FullFloor = new(20f);
     private static readonly uint[] _adds = [(uint)OID.ExecratedWit, (uint)OID.ExecratedWill, (uint)OID.ExecratedThew];
 
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
