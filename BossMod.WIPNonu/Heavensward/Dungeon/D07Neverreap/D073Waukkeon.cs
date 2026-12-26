@@ -104,12 +104,13 @@ class VacuumWave(BossModule module) : Components.GenericAOEs(module, AID.VacuumW
     }
 }
 
-// tornadoes drift at ~3y/s and launch anyone within ~5.5y; the path ahead for the next 2s is out too
+// tornadoes drift at ~3y/s and launch anyone within ~5.5y; the path ahead for the next 3s is out too
 class DivineWind(BossModule module) : Components.GenericAOEs(module, AID.StrongWind)
 {
     private readonly IReadOnlyList<Actor> _winds = module.Enemies(OID.DivineWind);
     private readonly Mover _mover = new();
     private static readonly AOEShapeCircle _shape = new(6);
+    private const float Lookahead = 3;
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
@@ -118,7 +119,7 @@ class DivineWind(BossModule module) : Components.GenericAOEs(module, AID.StrongW
             yield return new(_shape, w.Position);
             var v = _mover.Velocity(WorldState.CurrentTime, w);
             if (v != default)
-                yield return new(new AOEShapeRect(v.Length() * 2, _shape.Radius), w.Position, Angle.FromDirection(v), WorldState.FutureTime(1));
+                yield return new(new AOEShapeRect(v.Length() * Lookahead, _shape.Radius), w.Position, Angle.FromDirection(v), WorldState.FutureTime(1));
         }
     }
 
