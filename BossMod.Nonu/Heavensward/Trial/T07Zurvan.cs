@@ -343,7 +343,7 @@ class T07ZurvanStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "LTS, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 223, NameID = 5567, Incomplete = true)]
+[ModuleInfo(Contributors = "LTS, Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 223, NameID = 5567)]
 public class T07Zurvan(ModuleInit init) : BossModule(init, default, P1Floor)
 {
     // phase 1 Zurvan fills the middle, nobody can stand closer than 5.4y; the hole is gone in phase 2
