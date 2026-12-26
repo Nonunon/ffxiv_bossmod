@@ -73,8 +73,6 @@ public enum TetherID : uint
     Communion = 54, // Helper->player
 }
 
-// No cast and no tell. It's his next move 4.1 or 5.2s after one of his casts ends (unless he starts another cast instead), 10.2s after
-// Summon Alexander, 10.3s after a Mega Holy that followed a spear, and 19.6s after Timegate (5 logs).
 class DivineSpear : Components.Cleave
 {
     private const float Lead = 2.5f;
@@ -123,14 +121,14 @@ class DivineSpear : Components.Cleave
             case AID.PunishingHeat or AID.SacramentVisual or AID.BlazingScourgeVisual:
                 Expect(4.1f, 5.2f);
                 break;
-            case AID.MegaHoly: // after a spear he usually casts something else first, which resets this
+            case AID.MegaHoly:
             case AID.SummonAlexander:
                 Expect(10.2f, 10.3f);
                 break;
             case AID.Timegate:
                 Expect(19.6f, 19.6f);
                 break;
-            default: // the spear itself, and casts that are always followed by another one
+            default:
                 _to = default;
                 break;
         }
@@ -140,7 +138,6 @@ class DivineSpear : Components.Cleave
 class PunishingHeat(BossModule module) : Components.BaitAwayCast(module, AID.PunishingHeat, new AOEShapeCircle(5f), true);
 class Sacrament(BossModule module) : Components.SimpleGenericAOE(module, AID.Sacrament, new AOEShapeCross(60.5f, 8f))
 {
-    // the cross reaches the edge of a Timegate platform, but nothing he does lands there
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => Timegate.OnPlatform(actor.Position) ? [] : base.ActiveAOEs(slot, actor);
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
@@ -153,7 +150,6 @@ class Sacrament(BossModule module) : Components.SimpleGenericAOE(module, AID.Sac
 class MegaHoly(BossModule module) : Components.RaidwideCast(module, AID.MegaHoly);
 class BlazingScourge(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.BlazingScourge, AID.BlazingScourge, 4f, 5.1f)
 {
-    // it never goes off on somebody who died in the meantime
     public override void Update()
     {
         Spreads.RemoveAll(s => s.Target.IsDeadOrDestroyed || s.Activation.AddSeconds(2) < WorldState.CurrentTime);
@@ -164,7 +160,6 @@ class IncineratingHeat(BossModule module) : Components.StackWithCastTargets(modu
 class GravitationalAnomaly(BossModule module) : Components.StandardAOEs(module, AID.GravitationalAnomaly, 8f);
 class AlmostHoly(BossModule module) : Components.CastHint(module, AID.AlmostHoly, "Raidwide unless the wings are killed");
 
-// Four players at once, four hits 1.6s apart, each leaving a puddle for 7s
 class Communion : Components.BaitAwayTethers
 {
     private const int Hits = 4;
@@ -172,7 +167,7 @@ class Communion : Components.BaitAwayTethers
 
     public Communion(BossModule module) : base(module, new AOEShapeCircle(4f), (uint)TetherID.Communion, AID.Communion, true)
     {
-        DrawTethers = false; // they come from a helper far outside the arena
+        DrawTethers = false;
         DamageType = default;
     }
 
@@ -212,9 +207,6 @@ class Communion : Components.BaitAwayTethers
 }
 class CommunionVoidzone(BossModule module) : Components.Voidzone(module, 4f, OID.CommunionVoidzone);
 
-// Alexander fires 29.8s after the last add dies, 9.7s after he starts to glow, for about three times everyone's HP. A level 3 tank limit
-// break is the only way to live through it. Everyone has it 1.2-2.3s after the press and keeps
-// it until at least 9.2s after, so it goes out 7s before the hit.
 class DivineJudgment(BossModule module) : Components.CastCounter(module, AID.DivineJudgment)
 {
     private enum State { Adds, Charging, Now, Covered, Done }
@@ -267,7 +259,6 @@ class DivineJudgment(BossModule module) : Components.CastCounter(module, AID.Div
         if (_state == State.Charging && _activation < WorldState.FutureTime(PressBefore))
             _state = State.Now;
 
-        // modules don't get to see players' actions, but the gauge empties when it's used
         var gauge = WorldState.Party.LimitBreakCur;
         if (_state is State.Charging or State.Now && gauge < _gauge)
             _state = State.Covered;
@@ -276,7 +267,6 @@ class DivineJudgment(BossModule module) : Components.CastCounter(module, AID.Div
 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
-        // the same object shows up again for Summon Alexander later
         if (_state == State.Adds && (OID)actor.OID == OID.Floor && actor.Position.Z < -150 && (state & 0xFFFF) == 0x0008)
             Start(29.8f);
     }
@@ -306,13 +296,10 @@ class DivineJudgment(BossModule module) : Components.CastCounter(module, AID.Div
     }
 }
 
-// One player gets the stack marker, four get the green one, and 6.1s later everyone freezes where they stand. The stack hits 3s into the
-// freeze and leaves magic vulnerability, then each green marker hits its own player, so a marked player caught in the stack dies.
 class TemporalStasis(BossModule module) : Components.UniformStackSpread(module, 4f, 4f, 3)
 {
     private const float Freeze = 6.1f;
 
-    // the stack hits 3s into the freeze, the green markers go off 4.6-8s into it, and not at all on the dead
     public override void Update()
     {
         Stacks.RemoveAll(s => s.Activation.AddSeconds(5) < WorldState.CurrentTime);
@@ -334,7 +321,6 @@ class TemporalStasis(BossModule module) : Components.UniformStackSpread(module, 
                 return;
         }
 
-        // markers come in any order
         var marked = Raid.WithSlot().WhereActor(IsSpreadTarget).Mask();
         foreach (ref var s in Stacks.AsSpan())
             s.ForbiddenPlayers = marked;
@@ -342,7 +328,6 @@ class TemporalStasis(BossModule module) : Components.UniformStackSpread(module, 
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
-        // same marker, shows up 0.2s before this cast, which has its own component
         if ((AID)spell.Action.ID == AID.IncineratingHeat)
             Stacks.Clear();
     }
@@ -361,26 +346,23 @@ class TemporalStasis(BossModule module) : Components.UniformStackSpread(module, 
     }
 }
 
-// Timegate: four portals open on the diagonals and each takes one player to a small platform with a Lanner on it. Once that Lanner is dead,
-// two gates open on the platform and lead to the two next to it. All four have to die in time, everyone comes back 12s after the last.
 class Timegate(BossModule module) : BossComponent(module)
 {
     private const float PortalRadius = 1.5f;
     private const float GateRadius = 1f;
-    private const float GateOffset = 9f; // from the middle of the platform
+    private const float GateOffset = 9f;
     private static readonly ArenaBoundsCircle _platformBounds = new(9f);
     private static readonly ArenaBoundsCircle _platformGateBounds = new(9.5f);
     private static readonly WPos[] _platforms = [new(39, 13), new(39, 91), new(-39, 13), new(-39, 91)];
-    private static readonly WPos _middle = new(0, 52); // of the four platforms
+    private static readonly WPos _middle = new(0, 52);
     private readonly List<WPos> _portals = [];
-    private DateTime _portalsActive; // when they start taking players
-    private WPos? _platform; // the one the player is on
+    private DateTime _portalsActive;
+    private WPos? _platform;
 
     public static WPos? PlatformAt(WPos position) => _platforms.FirstOrNull(p => position.InCircle(p, 12));
     public static bool OnPlatform(WPos position) => PlatformAt(position) != null;
     private bool HasLanner(WPos platform) => Module.Enemies(OID.ArrhidaeussLanner2).Any(l => !l.IsDeadOrDestroyed && l.Position.InCircle(platform, 12));
 
-    // where to go from a cleared platform: next to it if there's something left to kill, otherwise the long way round
     private WPos? NextGate(Actor actor)
     {
         if (PlatformAt(actor.Position) is not { } platform || HasLanner(platform) || !_platforms.Any(HasLanner))
@@ -395,7 +377,6 @@ class Timegate(BossModule module) : BossComponent(module)
 
     public override void Update()
     {
-        // in case a portal closes without telling us
         if (_portalsActive != default && _portalsActive.AddSeconds(12) < WorldState.CurrentTime)
         {
             _portals.Clear();
@@ -428,7 +409,6 @@ class Timegate(BossModule module) : BossComponent(module)
             hints.Add("One player into each portal!", false);
     }
 
-    // any four players will do, so dps go first, a tank the boss isn't on fills in 2s later, then one healer 4s later
     private bool ShouldTakePortal(Actor actor) => _portals.Count > 0 && PlatformAt(actor.Position) == null && (actor.Class.IsDD() || actor.Role switch
     {
         Role.Tank => Module.PrimaryActor.TargetID != actor.InstanceID && PortalsOpenFor(2),
@@ -442,13 +422,11 @@ class Timegate(BossModule module) : BossComponent(module)
     {
         if (NextGate(actor) is { } gate)
         {
-            // the gate is right on the rim, which the pathfinder wouldn't consider walkable otherwise
             hints.PathfindMapBounds = _platformGateBounds;
             hints.GoalZones.Add(AIHints.GoalSingleTarget(gate, GateRadius * 0.8f, 10));
         }
         else if (ShouldTakePortal(actor))
         {
-            // leave the ones somebody is already waiting on
             var free = _portals.Where(p => !Raid.WithoutSlot().Exclude(actor).InRadius(p, 3).Any()).ToList();
             if (free.Count > 0)
                 hints.GoalZones.Add(AIHints.GoalSingleTarget(free.MinBy(actor.DistanceToPoint), PortalRadius * 0.5f, 10));
@@ -476,8 +454,8 @@ class Timegate(BossModule module) : BossComponent(module)
             case 0x0020:
                 _portalsActive = WorldState.CurrentTime;
                 break;
-            case 0x0002: // somebody took it
-            case 0x0000: // nobody did, it closes about 7s after opening
+            case 0x0002:
+            case 0x0000:
                 _portals.RemoveAll(p => p.AlmostEqual(actor.Position, 1));
                 break;
         }
@@ -515,7 +493,6 @@ public class A12NAlexanderPrime(ModuleInit init) : BossModule(init, default, Are
 
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        // a Timegate Lanner is only reachable from its own platform, everyone else stays on the boss
         var platform = Timegate.PlatformAt(actor.Position);
         foreach (var e in hints.PotentialTargets)
         {

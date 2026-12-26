@@ -46,7 +46,6 @@ class OneOneOneOneTonzeSwing(BossModule module) : Components.CastHint(module, AI
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        // the incubators stand outside of the arena, but can be used from about 7y away
         if (Usable.MinBy(i => (i.Position - actor.Position).LengthSq()) is { } closest)
         {
             hints.InteractWithTarget = closest;

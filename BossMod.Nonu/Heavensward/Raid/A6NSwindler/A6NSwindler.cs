@@ -40,9 +40,6 @@ public enum IconID : uint
 }
 
 class BioArithmeticks(BossModule module) : Components.RaidwideCast(module, AID.BioArithmeticks);
-// Enumeration: the icon's orbs are how many players must stand in the 5y circle (64 = 2, 65 = 3, 66 = 4, per cactbot; 64 and 66
-// both seen in logs), resolving 5.1s later. Not everyone runs the AI, so it's a live count: while the circle is short (not counting
-// me), go in; once it's full without me, stay out.
 class Enumeration(BossModule module) : Components.GenericStackSpread(module)
 {
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
@@ -69,7 +66,7 @@ class Enumeration(BossModule module) : Components.GenericStackSpread(module)
                 continue;
             if (OthersInside(s, actor) < s.MinSize)
                 hints.AddForbiddenZone(ShapeDistance.InvertedCircle(s.Target.Position, s.Radius - 1.5f), s.Activation);
-            else // full without me (or one too many with me), so stay out
+            else
                 hints.AddForbiddenZone(ShapeDistance.Circle(s.Target.Position, s.Radius + 1f), s.Activation);
         }
     }
@@ -93,15 +90,11 @@ class Enumeration(BossModule module) : Components.GenericStackSpread(module)
     }
 }
 
-// The floor is a 4x4 grid of 9.5y panels; the controller's timeline state raises one checkerboard colour
-// (0x0010: row+column even, 0x0004: odd, 0x0001: flat; row from the north, column from the west), settling ~2s after the change.
-// Height (5s cast) gives Low Arithmeticks (stand high) or High Arithmeticks (stand low); wrong height at the cast end gets hit.
-// Standing on a raised panel shows as Magnetic Levitation, but that lags, so the tile is worked out from position.
 class Height(BossModule module) : Components.CastCounter(module, AID.Height)
 {
     private const float Tile = 9.5f;
-    private const float Pad = 1f; // the game judged a player 0.13y inside the right tile as wrong height, so keep a margin from the edges
-    private int _raised = -1; // parity of raised tiles, -1 = flat
+    private const float Pad = 1f;
+    private int _raised = -1;
     private DateTime _resolve;
 
     private bool? NeedHigh(Actor actor) => actor.FindStatus((uint)SID.LowArithmeticks) != null ? true : actor.FindStatus((uint)SID.HighArithmeticks) != null ? false : null;
@@ -116,7 +109,6 @@ class Height(BossModule module) : Components.CastCounter(module, AID.Height)
         return _raised >= 0 && (r + c) % 2 == _raised;
     }
 
-    // the radar shows whole tiles; only the AI and this text keep the margin
     private static bool InsidePadded(WPos p)
     {
         var off = p - new WPos(0f, -248f);

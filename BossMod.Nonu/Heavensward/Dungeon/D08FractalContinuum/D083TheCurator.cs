@@ -30,7 +30,6 @@ public enum SID : uint
 }
 
 class SeedOfTheRivers(BossModule module) : Components.StandardAOEs(module, AID.SeedOfTheRivers, 5f);
-// no cast, but it keeps a rhythm: 5.1s into the pull, 2.1s or 9.1s after Unholy, 7.3s after the Educator; only shown then
 class Sanctification(BossModule module) : Components.Cleave(module, AID.Sanctification, new AOEShapeCone(16.5f, 60f.Degrees()), activeWhileCasting: false)
 {
     private readonly List<(DateTime from, DateTime to)> _windows = [(module.WorldState.CurrentTime, module.WorldState.FutureTime(5.6f))];
@@ -85,7 +84,7 @@ class Sanctification(BossModule module) : Components.Cleave(module, AID.Sanctifi
 class Educator(BossModule module) : Components.GenericAOEs(module)
 {
     private readonly WPos center = new(0f, -350f);
-    private readonly AOEShapeRect square = new(5.5f, 5.5f, 5.5f); // 10y tiles, standing on the line still hurts
+    private readonly AOEShapeRect square = new(5.5f, 5.5f, 5.5f);
     private BitMask activeCells;
     private readonly List<AOEInstance> _aoes = [];
 
@@ -110,7 +109,6 @@ class Educator(BossModule module) : Components.GenericAOEs(module)
         return center + new WDir(x, z);
     }
 
-    // broken tiles hurt (Broken Glass) until the director resets the floor
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
         foreach (var a in _aoes)
@@ -205,7 +203,7 @@ class AetherochemicalBomb(BossModule module) : Components.GenericStackSpread(mod
     {
         if (status.ID == (uint)SID.AetherochemicalBomb)
         {
-            Spreads.Add(new(actor, 8f, WorldState.FutureTime(6f))); // status effect hits every 6 seconds unless cleansed/times out, radius is either 7 or 8
+            Spreads.Add(new(actor, 8f, WorldState.FutureTime(6f)));
         }
     }
 

@@ -76,7 +76,6 @@ class EternalDarkness(BossModule module) : Components.RaidwideCast(module, AID.E
 class Plummet(BossModule module) : Components.StandardAOEs(module, AID.Plummet, 5f);
 class PerfectLanding(BossModule module) : Components.StandardAOEs(module, AID.PerfectLanding, 15f);
 class HawkBlaster(BossModule module) : Components.StandardAOEs(module, AID.HawkBlaster, 10f);
-// always on the centre, cast 3.1s after Optical Sight (centre) starts; only the 2.5y ring at the edge is safe
 class HawkBlasterCenter(BossModule module) : Components.SimpleGenericAOE(module, AID.HawkBlasterCenter, new AOEShapeCircle(18f))
 {
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
@@ -89,7 +88,6 @@ class HawkBlasterCenter(BossModule module) : Components.SimpleGenericAOE(module,
 }
 class SuperHawkBlaster(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.SuperHawkBlaster, AID.SuperHawkBlaster, 10f, 5.2f);
 
-// later Optical Sights mark one player instead (icon 30): three Super Hawk Blasters 10y on wherever they stand at +5.1, +6.1, +7.1s (6 logs)
 class SuperHawkBlasterChase(BossModule module) : Components.GenericBaitAway(module, AID.SuperHawkBlaster, centerAtTarget: true)
 {
     private static readonly AOEShapeCircle _shape = new(10f);
@@ -123,7 +121,6 @@ class SuperHawkBlasterChase(BossModule module) : Components.GenericBaitAway(modu
             base.AddHints(slot, actor, hints);
     }
 }
-// proximity damage from the marked player: ~8k at 13y, ~5k at 14.5y, ~2k at 20y, ~1k past 24y (2 logs); it killed a marked DPS
 class GA100(BossModule module) : Components.BaitAwayCast(module, AID.GA100, new AOEShapeCircle(20f), true);
 class AssaultCannon(BossModule module) : Components.StandardAOEs(module, AID.AssaultCannon, new AOEShapeRect(45.6f, 1f));
 class LaserSword(BossModule module) : Components.GroupedAOEs(module, [AID.RightLaserSword, AID.LeftLaserSword], new AOEShapeCone(10f, 105f.Degrees()));
@@ -133,8 +130,6 @@ class SelfDetonate(BossModule module) : Components.RaidwideCast(module, AID.Self
 class EDDSelfDetonate(BossModule module) : Components.RaidwideCast(module, AID.EDDSelfDetonate, "E.D.D. exploding, raidwide!");
 class CruiseChaserAdds(BossModule module) : Components.AddsMulti(module, [(uint)OID.EDD, (uint)OID.PlasmaShield, (uint)OID.LapisLazuli], 1);
 
-// Blastoff (~47% hp, no cast) opens four ducts for 5s; clicking one boards you on his back (Passenger) for the flight, and anyone
-// left on the floor eats Blassty Blaster (16.5k). Everyone lands ~15y out on the diagonals, just outside Perfect Landing.
 class Ducts(BossModule module) : BossComponent(module)
 {
     private IEnumerable<Actor> Open => Module.Enemies(OID.OpenDuct).Where(d => d.IsTargetable);
@@ -162,10 +157,9 @@ class Ducts(BossModule module) : BossComponent(module)
     }
 }
 
-// the coils are solid until they explode: no player got closer than 4.1-4.3y to a live one (9 logs), then they walk through the leftover body
 class CoilObstacles(BossModule module) : BossComponent(module)
 {
-    private const float Radius = 4.5f; // 4.2 measured plus a little margin; more would eat the Propeller Wind lane behind rim-side coils
+    private const float Radius = 4.5f;
     private IEnumerable<Actor> Coils => Module.Enemies(OID.ElectromagneticCoil).Where(c => !c.IsDead);
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
@@ -187,7 +181,6 @@ class CoilObstacles(BossModule module) : BossComponent(module)
     }
 }
 
-// the shield only takes damage straight from the front: hits land up to ~45 degrees off its facing and do 0 past ~50 (5 logs, ~600 hits)
 class PlasmaShield(BossModule module) : BossComponent(module)
 {
     private static readonly Angle _window = 40f.Degrees();
@@ -212,7 +205,6 @@ class PlasmaShield(BossModule module) : BossComponent(module)
     }
 }
 
-// the coils have a 4y hitbox but only a ~1.5y strip right behind them is cover (4 logs: safe at 0.9-1.4y off the line, hit at 2.4-3.6y)
 class PropellerWind(BossModule module) : Components.CastLineOfSightAOE(module, AID.PropellerWind, 50f, false, blockerRadius: 1.5f)
 {
     public override IEnumerable<Actor> BlockerActors() => Module.Enemies((uint)OID.ElectromagneticCoil);
@@ -250,7 +242,6 @@ public class A11NCruiseChaser(ModuleInit init) : BossModule(init, new(0f, 52f), 
 {
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        // the orbs have to die before Eternal Darkness, the shield before the charge
         foreach (var e in hints.PotentialTargets)
         {
             e.Priority = e.Actor.OID switch

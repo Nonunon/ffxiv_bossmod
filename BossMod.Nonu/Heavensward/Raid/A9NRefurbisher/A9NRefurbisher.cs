@@ -69,7 +69,7 @@ class Scrapline(BossModule module) : Components.StandardAOEs(module, AID.Scrapli
 class DoubleScrapline(BossModule module) : Components.RaidwideCast(module, AID.DoubleScrapline);
 class PanzerVor(BossModule module) : Components.ProximityAOEs(module, AID.PanzerVor, 15f);
 class Stockpile(BossModule module) : Components.CastHint(module, AID.Stockpile, "Eats every dead robot still on the floor");
-class ScrapBomb(BossModule module) : Components.StackWithIcon(module, (uint)IconID.ScrapBomb, AID.ScrapBomb1, 6f, 5.2f); // delay not measured, no log has one
+class ScrapBomb(BossModule module) : Components.StackWithIcon(module, (uint)IconID.ScrapBomb, AID.ScrapBomb1, 6f, 5.2f);
 
 class A9NRefurbisherStates : StateMachineBuilder
 {
@@ -108,7 +108,6 @@ public class A9NRefurbisher(ModuleInit init) : BossModule(init, ArenaCenter, are
             e.Priority = e.Actor.OID switch
             {
                 (uint)OID.FullMetalFaust => 2,
-                // one killed outside the marked corner gets eaten by Stockpile, so wait until it has been brought there
                 (uint)OID.PanzerDollScrap or (uint)OID.GobtankScrap or (uint)OID.VangobScrap => burnIn is not { } corner || Lava.At(e.Actor.Position) == corner ? 1 : AIHints.Enemy.PriorityPointless,
                 _ => e.Priority
             };

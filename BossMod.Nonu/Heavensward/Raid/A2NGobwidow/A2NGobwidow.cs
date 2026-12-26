@@ -45,7 +45,6 @@ public enum AID : uint
     Heavydoom = 4907, // Gobwalker->player, 2.0s cast, single-target
     Gobbieboom = 4905, // GordianSoldier->self, no cast, range 30+R circle, a Charged soldier's death blast, hits the whole party
 
-    // Magitek Gobwalker G-VII pilot actions (mount 61)
     PilotHeavydoom = 4913, // player->enemy, Heavy
     Cracklyplume = 4914, // player->self, range 10 cone, damage only in Normal (no stun seen)
     PilotMeltyspume = 4915, // player->enemy
@@ -68,7 +67,6 @@ class Kaltstrahl(BossModule module) : Components.Cleave(module, AID.Kaltstrahl, 
 class Blitzstrahl(BossModule module) : Components.StandardAOEs(module, AID.Blitzstrahl, 4f);
 class Bangyzoom(BossModule module) : Components.CastHint(module, AID.Bangyzoom, "Buffs nearby soldiers");
 
-// bombs light their fuse (model state 1) 9.7-12.9s after spawning and explode 4s later; pale until 9s after spawn or the fuse, whichever is first
 class Explosion(BossModule module) : Components.GenericAOEs(module, AID.Explosion)
 {
     private static readonly AOEShapeCircle _shape = new(24f);
@@ -115,7 +113,6 @@ class Explosion(BossModule module) : Components.GenericAOEs(module, AID.Explosio
     private void Remove(Actor actor) => _bombs.RemoveAll(b => b.Bomb == actor);
 }
 
-// Bangyzoom gives Charge to soldiers within 20y of a Gobwidow; a Charged soldier blasts the whole party when it dies
 class Gobbieboom(BossModule module) : BossComponent(module)
 {
     private IEnumerable<Actor> Charged() => Module.Enemies(OID.GordianSoldier).Where(a => !a.IsDead && a.FindStatus(SID.Charge) != null);
@@ -136,22 +133,13 @@ class Gobbieboom(BossModule module) : BossComponent(module)
     public override void DrawArenaForeground(int pcSlot, Actor pc) => Arena.Actors(Charged(), ArenaColor.Danger);
 }
 
-// a player riding a Magitek Gobwalker G-VII (mount 61): drag bombs into the corner farthest from the party with Stickyloom
-// (it pulls the bomb into melee range), otherwise Cracklyplume groups of goblins and Meltyspume the target.
-// EP is the pilot's MP while mounted (10000, no regen): Heavydoom 1000, Cracklyplume 1500, Meltyspume 100, Stickyloom and
-// Recharge free. Recharge (2s cast, 3y) gave +1500 EP once in four logs: on a Boomtype Gobwalker that had Severe Damage (713),
-// which it gains at ~15% HP, 0.4-3.9s before dying. Recharges on anything else (goblins, dolls, the Gobwidow) did nothing.
 class GobwalkerPilot(BossModule module) : BossComponent(module)
 {
-    private const float StickyRange = 14.5f; // Stickyloom range 15
-    private const float WalkWhileCloser = 12.5f; // walk the bomb toward the corner while it is this close, hold still out to StickyRange
+    private const float StickyRange = 14.5f;
+    private const float WalkWhileCloser = 12.5f;
     public const uint Mount = 61;
-    // deepest spot of each cut corner: the cut |x| + |z + 75| = 44.3 runs from (29.5, 14.8) to (23.8, 20.5) off the centre,
-    // its midpoint moved 1.5y inward
     private static readonly WPos[] Corners = [new(-25.6f, -91.6f), new(25.6f, -91.6f), new(-25.6f, -58.4f), new(25.6f, -58.4f)];
-    private const float DoneRadius = 5f; // a bomb this close to its corner is done; Stickyloom leaves it in the pilot's melee range
-    // each bomb keeps the corner it was given when first dragged, even as the party moves ("do my best, everyone adjusts");
-    // re-picking every frame dragged bombs back out of a corner into the party (12-08: 7 hit)
+    private const float DoneRadius = 5f;
     private readonly Dictionary<ulong, WPos> _bombCorner = [];
     private static readonly uint[] Goblins = [(uint)OID.GordianSoldier, (uint)OID.GordianSniper, (uint)OID.GordianHardhelm, (uint)OID.GordianHardmind];
 
@@ -178,7 +166,7 @@ class GobwalkerPilot(BossModule module) : BossComponent(module)
             _bombCorner.Remove(id);
         foreach (var b in Module.Enemies(OID.Bomb).Where(b => !b.IsDead && !_bombCorner.ContainsKey(b.InstanceID)))
             if (Corners.FirstOrDefault(c => b.Position.InCircle(c, DoneRadius)) is var home && home != default)
-                _bombCorner[b.InstanceID] = home; // already in a corner (another pilot's work): leave it there
+                _bombCorner[b.InstanceID] = home;
         var bomb = Module.Enemies(OID.Bomb).Where(b => !b.IsDead && !(_bombCorner.TryGetValue(b.InstanceID, out var c) && b.Position.InCircle(c, DoneRadius))).MinBy(b => (b.Position - actor.Position).LengthSq());
         if (bomb != null)
         {
@@ -187,8 +175,6 @@ class GobwalkerPilot(BossModule module) : BossComponent(module)
             var dist = (bomb.Position - actor.Position).Length();
             if (dist is <= StickyRange and > 4f)
                 Press(hints, AID.Stickyloom, bomb, actor);
-            // three bands so the goal never flips at one distance (that made the walker flicker in place, 12-08):
-            // close = walk toward the corner, middle = hold still until Stickyloom is back, far = close in again
             if (dist <= WalkWhileCloser)
                 hints.GoalZones.Add(AIHints.GoalSingleTarget(corner, 2f, 2f));
             else if (dist <= StickyRange)
@@ -201,7 +187,6 @@ class GobwalkerPilot(BossModule module) : BossComponent(module)
         var ep = actor.HPMP.CurMP;
         if (ep < 1500 && Module.Enemies(OID.Gobwalker).Where(g => !g.IsDead && g.IsTargetable && (g.HPRatio <= 0.25f || g.FindStatus(SID.SevereDamage) != null)).MinBy(g => (g.Position - actor.Position).LengthSq()) is { } drained)
         {
-            // stand in Recharge range of a dying Boomtype and start the 2s cast so it lands after Severe Damage (~15% HP)
             hints.GoalZones.Add(AIHints.GoalSingleTarget(drained.Position, 2.5f + drained.HitboxRadius, 3f));
             if (drained.Position.InCircle(actor.Position, 3f + drained.HitboxRadius) && (drained.HPRatio <= 0.2f || drained.FindStatus(SID.SevereDamage) != null))
                 Press(hints, AID.Recharge, drained, actor);
@@ -231,7 +216,6 @@ class A2NGobwidowStates : StateMachineBuilder
 {
     public A2NGobwidowStates(BossModule module) : base(module)
     {
-        // the module hangs on a centre marker (the parked Gobwalkers vanish when boarded), so the fight ends when the exit lights up
         SimplePhase(0, id => SimpleState(id, 10000f, "Enrage"), "Fight")
             .ActivateOnEnter<Heavydoom>()
             .ActivateOnEnter<Kaltstrahl>()
@@ -247,7 +231,6 @@ class A2NGobwidowStates : StateMachineBuilder
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 113, NameID = 3758)]
 public class A2NGobwidow(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
-    // 59x41 room with 45 degree cut corners (Nonu's AST loop, 2026-12-07): walls at x +-29.5 and z -95.5/-54.5, |x| + |z + 75| <= 44.3
     private static readonly WPos ArenaCenter = new(0f, -75f);
     private static readonly WDir[] vertices = [new(-23.8f, -20.5f), new(23.8f, -20.5f), new(29.5f, -14.8f), new(29.5f, 14.8f), new(23.8f, 20.5f), new(-23.8f, 20.5f), new(-29.5f, 14.8f), new(-29.5f, -14.8f)];
     private static readonly ArenaBoundsCustom arena = new(33f, new RelSimplifiedComplexPolygon([.. vertices]));
@@ -261,9 +244,8 @@ public class A2NGobwidow(ModuleInit init) : BossModule(init, ArenaCenter, arena)
         {
             e.Priority = e.Actor.OID switch
             {
-                // wiki kill order: Breakblock buffers, Boomtype Gobwalker, Jagd Dolls, small goblins, Gobwidow last
                 (uint)OID.GordianHardhelm or (uint)OID.GordianHardmind => 5,
-                (uint)OID.Gobwalker => e.Actor.FindStatus(SID.SevereDamage) != null ? 1 : 4, // Severe Damage: stunned and bleeding out on its own
+                (uint)OID.Gobwalker => e.Actor.FindStatus(SID.SevereDamage) != null ? 1 : 4,
                 (uint)OID.JagdDoll => 3,
                 (uint)OID.GordianSniper or (uint)OID.GordianSoldier => 2,
                 (uint)OID.Gobwidow => 1,

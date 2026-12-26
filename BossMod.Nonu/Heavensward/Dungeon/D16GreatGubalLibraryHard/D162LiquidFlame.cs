@@ -43,7 +43,6 @@ public enum TetherID : uint
     Slosh = 57
 }
 
-// no cast, but always at the same moments, so the cone only shows then
 abstract class SearingWind(BossModule module, AID aid, float range) : Components.Cleave(module, aid, new AOEShapeCone(range, 30f.Degrees()))
 {
     private DateTime _from;
@@ -79,8 +78,6 @@ abstract class SearingWind(BossModule module, AID aid, float range) : Components
     }
 }
 
-// human form: once right after the pull, then 4.1-4.6s after every Slosh
-// after Slosh the boss stands next to whoever it charged and the cone swings around as the tank runs in, so that player stays out of reach until the tank is there
 class SearingWind1(BossModule module) : SearingWind(module, AID.SearingWind1, 12)
 {
     private const float SafeDistance = 13;
@@ -133,7 +130,6 @@ class SearingWind1(BossModule module) : SearingWind(module, AID.SearingWind1, 12
     }
 }
 
-// hand form: twice after Seal of Night and Day, 4.1s apart
 class SearingWind2(BossModule module) : SearingWind(module, AID.SearingWind2, 13)
 {
     private bool _again;
@@ -160,7 +156,6 @@ class SearingWind2(BossModule module) : SearingWind(module, AID.SearingWind2, 13
 class Bibliocide(BossModule module) : Components.RaidwideCast(module, AID.Bibliocide);
 class SeaOfFlames(BossModule module) : Components.StandardAOEs(module, AID.SeaOfFlames, 6f);
 
-// tethers someone and charges them, the further they are the less it hurts (about 5k up close, 2.5k past 18y)
 class Slosh(BossModule module) : Components.BaitAwayChargeCast(module, AID.Slosh, 2f)
 {
     public override void AddHints(int slot, Actor actor, TextHints hints)
@@ -178,7 +173,6 @@ class Slosh(BossModule module) : Components.BaitAwayChargeCast(module, AID.Slosh
     }
 }
 
-// fire in the middle and around the edge while they're up
 class VortexFire(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly AOEShapeCircle _center = new(4);
@@ -195,7 +189,6 @@ class VortexFire(BossModule module) : Components.GenericAOEs(module)
     }
 }
 
-// same charge as the boss pushes you 10y away (stand close), opposite pulls you 10y in (stand far)
 class Ferrofluid(BossModule module) : Components.Knockback(module, stopAtWall: true)
 {
     private DateTime _activation;

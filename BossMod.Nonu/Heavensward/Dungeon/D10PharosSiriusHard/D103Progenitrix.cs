@@ -82,8 +82,6 @@ class BlueFlame(BossModule module) : Components.RaidwideCast(module, AID.BlueFla
 class BigBurstLongVisual(BossModule module) : Components.RaidwideCast(module, AID.BigBurstLongVisual, "Kill the grey bombs!");
 class LavaBomb(BossModule module) : Components.Adds(module, (uint)OID.LavaBomb, 1);
 
-// crawls to the nearest grey bomb, hits shove it back; it tethers once it's close and 5.1s later blows up the whole room
-// once every grey bomb is dead it pops on its own for nothing
 class RemedyBomb(BossModule module) : Components.Adds(module, (uint)OID.RemedyBomb, 2)
 {
     private readonly IReadOnlyList<Actor> _greys = module.Enemies(OID.GreyBomb2);

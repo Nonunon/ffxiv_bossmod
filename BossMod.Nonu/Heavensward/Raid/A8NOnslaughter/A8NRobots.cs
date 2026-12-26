@@ -1,19 +1,14 @@
 namespace BossMod.Heavensward.Raid.A8NOnslaughter;
 
-// The four A6N robots come back: Brawler + Vortexer at (+-12,0) once Onslaughter leaves, then Blaster (0,-12) + Swindler (0,12),
-// and once more each (untargetable, one move apiece) in Brute Justice's split. Dead robots stay in the arena until Brute Justice
-// forms, so everything here stops as soon as its robot is dead or gone.
 static class Robots
 {
     public static readonly uint[] All = [(uint)OID.Blaster, (uint)OID.Vortexer, (uint)OID.Swindler, (uint)OID.Brawler];
 
-    // 48x48 room around (0,0), players stop at 23.5 in all three logs
     public static readonly ArenaBoundsSquare Bounds = new(23.5f);
 
     public static bool AnyAlive(BossModule module, params uint[] oids) => oids.SelectMany(module.Enemies).Any(a => !a.IsDeadOrDestroyed);
 }
 
-// a bait on the boss's target that only shows while one is due: everyone else keeps out, the tank holds still
 abstract class TimedTankBait(BossModule module, Enum aid, AOEShape shape, bool centerAtTarget) : Components.GenericBaitAway(module, aid, centerAtTarget: centerAtTarget, damageType: AIHints.PredictedDamageType.Tankbuster)
 {
     private const float ShowFor = 4f;
@@ -31,7 +26,7 @@ abstract class TimedTankBait(BossModule module, Enum aid, AOEShape shape, bool c
     public override void Update()
     {
         CurrentBaits.Clear();
-        Due.RemoveAll(t => t < WorldState.FutureTime(-1.5f)); // never came
+        Due.RemoveAll(t => t < WorldState.FutureTime(-1.5f));
         if (Due.Count == 0 || Due[0] > WorldState.FutureTime(ShowFor) || Source is not { } src || src.IsDeadOrDestroyed)
             return;
         if (WorldState.Actors.Find(src.TargetID) is { } tank && !tank.IsDead)
@@ -60,12 +55,6 @@ abstract class TimedTankBait(BossModule module, Enum aid, AOEShape shape, bool c
     }
 }
 
-// Brawler: Attachment (no cast), then 6.2s later Single Buster (8y line on the tank) or Double Buster (16y, shared by everyone in it).
-// The arms tell them apart ~0.8s after Attachment (mode attribute flags, as in A6N): F8 = one arm, F4+FC = both arms.
-// A Double hit 5 players in the 12-09 GNB run and killed the WHM (one of two) in the split, so only the tanks take it:
-// non-tanks leave the line, the off tank stacks behind the main tank.
-// He turns to whoever he's targeting right before the hit, so the line follows his current target, not the one at Attachment (as in A6N).
-// Nothing shows until the arms do; without them after 1.5s (older logs) it's treated like a Double.
 class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.SingleBuster, AID.DoubleBuster])
 {
     private enum Arms { Unknown, Single, Double }
@@ -78,7 +67,6 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
     private DateTime _activation;
     private Arms _arms;
 
-    // who the laser would hit, null while there's nothing to show
     private Actor? Target => _active && _brawler is { IsDeadOrDestroyed: false } brawler && (_arms != Arms.Unknown || _activation < WorldState.FutureTime(4.7f))
         ? WorldState.Actors.Find(brawler.TargetID) : null;
 
@@ -182,17 +170,12 @@ class Attachment(BossModule module) : Components.CastCounterMulti(module, [AID.S
     }
 }
 
-// Vortexer: Ballistic Missile -> 2 Earth Missiles (5y at players, leave sludge: Sludge + Leaden) and Ice Missile on 2 players
-// (6y, 5.2s after the icon, leaves an ice patch: Frostbite). Puddles live ~21s, then go inactive (event state 7) and vanish 3s later.
-// Nonu's GNB took Sludge 3.9y and Frostbite 4.9y from puddle centres, so both are 6y (as in A6N).
 class EarthMissile(BossModule module) : Components.StandardAOEs(module, AID.EarthMissile, 6f);
 class Sludge(BossModule module) : Components.Voidzone(module, 6f, OID.SludgeVoidzone, a => a.EventState == 7);
 class IcePatch(BossModule module) : Components.Voidzone(module, 6f, OID.IceVoidzone, a => a.EventState == 7);
 class SuperCyclone(BossModule module) : Components.RaidwideCast(module, AID.SuperCyclone);
 class SuperCycloneKnockback(BossModule module) : Components.KnockbackFromCastTarget(module, AID.SuperCyclone, 20f, stopAtWall: true);
 
-// a Vortexer that dies after marking cancels the missiles (12-09 GNB: icons 0.6s before its death, no hit), so the spreads go with it;
-// a marked tank holding a robot stays put and only keeps out of the other marker, everyone else steps away from them
 class IceMissile(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.IceMissile, AID.IceMissile, 6f, 5.2f)
 {
     public override void Update()
@@ -214,7 +197,6 @@ class IceMissile(BossModule module) : Components.SpreadFromIcon(module, (uint)Ic
     }
 }
 
-// Blaster: Mind Blast (no cast) 26.9-27.1s after it spawns, then 23.3s apart
 class MindBlast(BossModule module) : Components.CastCounter(module, AID.MindBlast)
 {
     private Actor? _blaster;
@@ -224,7 +206,6 @@ class MindBlast(BossModule module) : Components.CastCounter(module, AID.MindBlas
 
     public override void OnActorCreated(Actor actor)
     {
-        // the split-phase Blaster only drops Steam Bombs and leaves after ~11s, so it never gets this far
         if (actor.OID == (uint)OID.Blaster)
         {
             _blaster = actor;
@@ -254,7 +235,6 @@ class MindBlast(BossModule module) : Components.CastCounter(module, AID.MindBlas
     }
 }
 
-// Mirage: 4 marked players get a Blaster Mirage dropped on them 5.1s later (5y), each then charges a 5y wide line (Supercharge)
 class Mirage(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Mirage, AID.Mirage, 5f, 5.1f)
 {
     public override void Update()
@@ -272,15 +252,11 @@ class Mirage(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID
 
 class Supercharge(BossModule module) : Components.StandardAOEs(module, AID.Supercharge, new AOEShapeRect(72.25f, 2.5f));
 
-// Swindler: the floor is a 4x4 grid of 12y panels around (0,0) (A6N's are 9.5y); the controller's timeline state raises one
-// checkerboard colour (0x0010: row+column even, 0x0004: odd, 0x0001 flat again; row from the north, column from the west), ~3s
-// before Height. Height (5s cast) gives Low Arithmeticks (stand high) or High Arithmeticks (stand low) for 8s, judged at the cast end.
-// Matched against all 32 Height checks in the two kills. Magnetic Levitation is no use here, it lingers on players long after.
 class Height(BossModule module) : Components.CastCounter(module, AID.Height)
 {
     private const float Tile = 12f;
-    private const float AIPad = 0.5f; // the whole tile counts (a player 0.4y from the edge passed), the AI just keeps a little in
-    private int _raised = -1; // parity of raised tiles, -1 = flat
+    private const float AIPad = 0.5f;
+    private int _raised = -1;
     private DateTime _resolve;
 
     private bool Active => _raised >= 0 && Robots.AnyAlive(Module, (uint)OID.Swindler);
@@ -340,8 +316,6 @@ class Height(BossModule module) : Components.CastCounter(module, AID.Height)
     }
 }
 
-// Enumeration (not seen in A8N logs yet, ported from A6N): the icon's orbs are how many players must stand in the 5y circle
-// (64 = 2, 65 = 3, 66 = 4), resolving 5.1s later; live count: go in while it's short without me, stay out once it's full
 class Enumeration(BossModule module) : Components.GenericStackSpread(module)
 {
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
@@ -398,7 +372,5 @@ class Enumeration(BossModule module) : Components.GenericStackSpread(module)
     }
 }
 
-// split phase: Blaster drops 3 Steam Bombs on panel centres ~3s after it shows up, Minefield (5y) marks their spots; they stay ~26s
-// and blow 12y (Mine) if set off, so they're drawn as 5y puddles their whole life (as in A6N)
 class Minefield(BossModule module) : Components.StandardAOEs(module, AID.Minefield, 5f);
 class SteamBomb(BossModule module) : Components.Voidzone(module, 5f, OID.SteamBomb, a => a.IsDead);

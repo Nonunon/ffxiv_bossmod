@@ -69,8 +69,6 @@ class SeedOfTheSky(BossModule module) : Components.StandardAOEs(module, AID.Seed
 class MortalRevolutionQuarantine(BossModule module) : Components.StandardAOEs(module, AID.MortalRevolutionQuarantine, 10f);
 class EmergencyQuarantine(BossModule module) : Components.CastHint(module, AID.EmergencyQuarantine, "Two players get quarantined");
 
-// Emergency Quarantine launches two players into a round room ~100y from the arena, and they only come back once its Panzer Doll is dead.
-// The walls are 8y from the centre (players stop at 7.45), so whoever is in there gets that room as their arena.
 class QuarantineRoom(BossModule module) : BossComponent(module)
 {
     public override void Update()
@@ -87,14 +85,11 @@ class QuarantineRoom(BossModule module) : BossComponent(module)
     }
 }
 
-// Carnage: three Steam Bits tether one player, and each tether bursts for 4y on its holder 5.3-5.7s later. A tether belongs to whoever got it
-// first: someone else holds it only while they stand in the line between the bit and that player (within ~1y), and it snaps back once they leave it.
-// AI: free players take the line nearest to them, takers stay in their line, and the first holder stays put once someone has taken one.
 class Carnage(BossModule module) : Components.BaitAwayTethers(module, new AOEShapeCircle(4f), (uint)TetherID.Carnage, centerAtTarget: true)
 {
-    private const float KeepOff = 5f; // take a line at least this far from the first holder, clear of their blast
+    private const float KeepOff = 5f;
     private const float LineHalfWidth = 0.6f;
-    private readonly Dictionary<ulong, Actor> _first = []; // bit -> the player it tethered first
+    private readonly Dictionary<ulong, Actor> _first = [];
     private DateTime _activation;
 
     public override void OnTethered(Actor source, in ActorTetherInfo tether)
@@ -105,14 +100,13 @@ class Carnage(BossModule module) : Components.BaitAwayTethers(module, new AOESha
         foreach (ref var b in CurrentBaits.AsSpan())
         {
             b.Activation = _activation;
-            if (!_first.TryGetValue(b.Source.InstanceID, out var first) || first.IsDeadOrDestroyed) // all three move on if the first holder dies
+            if (!_first.TryGetValue(b.Source.InstanceID, out var first) || first.IsDeadOrDestroyed)
                 _first[b.Source.InstanceID] = b.Target;
         }
     }
 
     private Actor First(Bait b) => _first.GetValueOrDefault(b.Source.InstanceID, b.Target);
 
-    // lines of players holding more than one; one of them stays with its holder, whichever nobody is close to
     private List<(Bait line, Actor taker)> Assignments()
     {
         List<(Bait, Actor)> res = [];
@@ -138,7 +132,6 @@ class Carnage(BossModule module) : Components.BaitAwayTethers(module, new AOESha
         var mine = Assignments().FirstOrDefault(a => a.taker == actor);
         if (mine.taker != null)
             return InterceptPoint(mine.line, actor.Position);
-        // not picked, but still free: help out on the nearest spare line, whoever gets there first takes it
         var spare = ActiveBaits.GroupBy(b => b.Target).Where(g => g.Count() > 1).SelectMany(g => g).Select(b => InterceptPoint(b, actor.Position)).ToList();
         return spare.Count > 0 ? spare.MinBy(p => (p - actor.Position).LengthSq()) : null;
     }
@@ -168,7 +161,6 @@ class Carnage(BossModule module) : Components.BaitAwayTethers(module, new AOESha
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        // moving would swing the lines off the players who took them
         if (ActiveBaits.Any(b => b.Target != actor && First(b) == actor))
         {
             hints.AddPredictedDamage(new BitMask().WithBit(slot), _activation, DamageType);
@@ -180,7 +172,6 @@ class Carnage(BossModule module) : Components.BaitAwayTethers(module, new AOESha
         {
             foreach (var b in ActiveBaitsOn(actor).Where(b => First(b) != actor))
                 hints.AddForbiddenZone(ShapeDistance.InvertedRect(b.Source.Position, First(b).Position, LineHalfWidth), WorldState.CurrentTime);
-            // a holder crossing another line would take a second tether
             foreach (var b in ActiveBaitsNotOn(actor))
                 hints.AddForbiddenZone(ShapeDistance.Rect(b.Source.Position, b.Target.Position, 1f));
         }
@@ -201,7 +192,6 @@ class Carnage(BossModule module) : Components.BaitAwayTethers(module, new AOESha
     }
 }
 
-// Carnage Zero: Steam Bits pass the laser around and blast random players for 4y, so spread until it resolves.
 class CarnageZero(BossModule module) : Components.CastHint(module, AID.CarnageZero, "Lasers on random players: spread")
 {
     private DateTime _until;
@@ -222,8 +212,6 @@ class CarnageZero(BossModule module) : Components.CastHint(module, AID.CarnageZe
     }
 }
 
-// Discoid: a player gets the orb icon, then Steam Gaskets drift in from the edge toward them in pairs and burst on whoever touches them.
-// The party soaks them so the marked player isn't hit six times: tanks take as many as they meet, others while they stay above half HP (DPS at most two).
 class SteamGasket(BossModule module) : BossComponent(module)
 {
     private Actor? _target;
@@ -240,7 +228,7 @@ class SteamGasket(BossModule module) : BossComponent(module)
         }
     }
 
-    private int _hit = 3700; // what an orb did to the last non-tank it hit; ~3400-3650 on a synced AST, tanks take ~160
+    private int _hit = 3700;
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
@@ -258,8 +246,6 @@ class SteamGasket(BossModule module) : BossComponent(module)
         }
     }
 
-    // tanks barely feel them; anyone else goes for one more only while the hit leaves them at half HP or better,
-    // so a healer who keeps topping up keeps catching and someone low sits it out (DPS still stop at two)
     private bool CanTake(int slot, Actor a) => a.Role == Role.Tank
         || (a.HPMP.CurHP - _hit) >= a.HPMP.MaxHP / 2 && (a.Role == Role.Healer || _taken[slot] < 2);
 
@@ -297,7 +283,7 @@ class SteamGasket(BossModule module) : BossComponent(module)
         if (mine != null)
             hints.GoalZones.Add(AIHints.GoalSingleTarget(mine.Position, 1.5f, 10f));
         else if (actor != _target)
-            foreach (var g in Gaskets) // orbs chasing the marked player went through Nonu after her two, so the rest keep clear of them and their 4y burst
+            foreach (var g in Gaskets)
                 hints.AddForbiddenZone(ShapeDistance.Circle(g.Position, 4f));
     }
 
@@ -309,8 +295,6 @@ class SteamGasket(BossModule module) : BossComponent(module)
     }
 }
 
-// Judgment Nisi: two players get Decree Nisi A/B (5 stacks ticking down). Standing within ~4y of someone spreads it to them,
-// and A meeting B kills both, so holders stay apart from everyone.
 class JudgmentNisi(BossModule module) : BossComponent(module)
 {
     private const float Radius = 5f;
@@ -347,9 +331,6 @@ class JudgmentNisi(BossModule module) : BossComponent(module)
     }
 }
 
-// Jagd Dolls stack Luminous Aetheroplasm with their Exhaust (four stacks kill), so they come first.
-// Panzer Dolls sit in the quarantine room: only the quarantined pair should go for them.
-// Legs: everyone sticks to one foreleg, the one most of the party is already on; the boss itself only opens up after a leg dies.
 class Targets(BossModule module) : BossComponent(module)
 {
     private Actor? _leg;
@@ -365,7 +346,6 @@ class Targets(BossModule module) : BossComponent(module)
             var party = Raid.WithoutSlot();
             _leg = Legs.OrderByDescending(l => party.Count(p => p.TargetID == l.InstanceID)).ThenBy(l => l.HPMP.CurHP).FirstOrDefault();
         }
-        // whoever opened decides nothing: once the party's damage shows the other leg going down faster, follow it
         else if (Legs.FirstOrDefault(l => l != _leg && Pct(l) <= Pct(_leg) - 0.03f) is { } lower)
         {
             _leg = lower;
@@ -407,7 +387,6 @@ class Exhaust(BossModule module) : BossComponent(module)
 {
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        // three stacks is one hit from death, so stop eating Exhausts
         if (actor.FindStatus((uint)SID.LuminousAetheroplasm) is { } s && s.Extra >= 2)
             foreach (var d in Module.Enemies((uint)OID.JagdDoll).Where(d => !d.IsDead))
                 hints.AddForbiddenZone(ShapeDistance.Circle(d.Position, 8.8f));

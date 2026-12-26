@@ -42,7 +42,6 @@ public enum IconID : uint
     Target = 1
 }
 
-// cleaves are only shown from 2.5s before they're due
 abstract class TimedCleave(BossModule module, AID aid, AOEShape shape, uint enemyOID = 0) : Components.Cleave(module, aid, shape, enemyOID)
 {
     private bool Imminent => NextExpected != default && WorldState.CurrentTime >= NextExpected.AddSeconds(-2.5f);
@@ -103,7 +102,6 @@ class BulletHell(BossModule module) : Components.RaidwideCast(module, AID.Bullet
 class GrenadoShot(BossModule module) : Components.StandardAOEs(module, AID.GrenadoShot, 5f);
 class Heavy(BossModule module) : Components.CleanseHint(module, (uint)SID.Heavy);
 
-// crosshair on a player (kegs get the same icon), Grenado Shot lands on them 11s later
 class GrenadoShotBait(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeCircle(5), (uint)IconID.Target, AID.GrenadoShot, 11, true)
 {
     public override Actor? BaitSource(Actor target) => target.Type == ActorType.Player ? Module.Enemies(OID.Mistbeard).FirstOrDefault() : null;
@@ -149,7 +147,6 @@ class FiresandKegs(BossModule module) : Components.GenericAOEs(module, AID.Explo
     public override void OnActorDestroyed(Actor actor) => _marked.Remove(actor.InstanceID);
 }
 
-// Poison Mist: potion chests each cure one player, bomb chests explode; chests can only be opened 8s after they appear
 class TreasureChests(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _potions = module.Enemies(OID.PotionChest);
@@ -161,7 +158,6 @@ class TreasureChests(BossModule module) : BossComponent(module)
 
     private IEnumerable<Actor> Active(IReadOnlyList<Actor> chests) => chests.Where(c => !_used.Contains(c.InstanceID) && c.EventState != 7);
 
-    // each poisoned player takes the nearest potion nobody before them took
     private Actor? AssignedPotion(int slot)
     {
         var potions = Active(_potions).ToList();
@@ -202,7 +198,6 @@ class TreasureChests(BossModule module) : BossComponent(module)
     {
         foreach (var b in Active(_bombs))
             hints.AddForbiddenZone(ShapeDistance.Circle(b.Position, BombRadius));
-        // arrive as it opens instead of waiting on top of it
         if (actor.FindStatus(SID.DirtyVenom) != null && AssignedPotion(slot) is Actor potion && WorldState.FutureTime((potion.Position - actor.Position).Length() / 6 + 0.5f) >= _openable)
             hints.GoalZones.Add(AIHints.GoalSingleTarget(potion.Position, 1, 10));
     }
@@ -241,7 +236,6 @@ class D143SlafyrsynStates : StateMachineBuilder
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4913)]
 public class D143Slafyrsyn(ModuleInit init) : BossModule(init, new(-353.55f, 56.55f), new ArenaBoundsCircle(20))
 {
-    // kegs blow up when they die, never worth attacking
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         foreach (var e in hints.PotentialTargets)

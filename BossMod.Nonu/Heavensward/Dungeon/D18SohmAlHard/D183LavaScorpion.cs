@@ -49,7 +49,6 @@ class ScorpionsTail(BossModule module) : Components.Adds(module, (uint)OID.Scorp
 
 class ScorpionsClaw(BossModule module) : Components.Adds(module, (uint)OID.ScorpionsClaw, 2);
 
-// the outer ring turns to lava, leaving the core and nine tiles
 class ArenaChange(BossModule module) : BossComponent(module)
 {
     public override void OnActorTimelineStateChange(Actor actor, uint state)

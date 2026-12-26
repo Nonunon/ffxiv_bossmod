@@ -74,14 +74,12 @@ public enum TetherID : uint
     Ferrofluid = 38, // player->player
 }
 
-// The man's Fluid Swings run on a fixed rhythm; show each one only shortly before it is due.
 class TimedCleaves(BossModule module) : Components.GenericAOEs(module)
 {
     private const float ShowAhead = 2.5f;
     private static readonly AOEShapeCone _swing = new(11.5f, 45f.Degrees());
     private readonly Dictionary<ulong, (AID Aid, int Count, DateTime Last)> _last = [];
 
-    // gaps between casts of each aid, after the first; past the end the last gap repeats
     private static float[] Gaps(AID aid) => aid switch
     {
         AID.FluidSwing => [16.2f, 9.4f, 14.2f],
@@ -124,8 +122,6 @@ class TimedCleaves(BossModule module) : Components.GenericAOEs(module)
     }
 }
 
-// The hand and its Liquid Limb strike their target every few seconds (the first one isn't predictable), so those are
-// always-on tank cleaves, drawn as outlines.
 class HandStrike(BossModule module) : Components.Cleave(module, AID.FluidStrike, new AOEShapeCone(11.6f, 45f.Degrees()))
 {
     private bool Active => Module.PrimaryActor.FindStatus(SID.Chiromorph) != null;
@@ -151,8 +147,6 @@ class HandStrike(BossModule module) : Components.Cleave(module, AID.FluidStrike,
 
 class LimbStrike(BossModule module) : Components.Cleave(module, AID.FluidStrikeHands, new AOEShapeCone(11.6f, 45f.Degrees()), (uint)OID.LiquidLimb);
 
-// three no-cast raidwides in a row, 4.1s after the man's 1st and 2nd Fluid Swing and 6.1s after his 4th, then 2.1s after
-// the 3rd Fluid Swing of the final man
 class Splash(BossModule module) : Components.CastCounter(module, AID.Splash)
 {
     private DateTime _next;
@@ -203,7 +197,6 @@ class Cascade(BossModule module) : Components.RaidwideCast(module, AID.Cascade);
 class CascadeEnrage(BossModule module) : Components.CastHint(module, AID.CascadeEnrage, "Enrage!", true);
 class Pools(BossModule module) : Components.Voidzone(module, 8f, OID.Pool);
 
-// every player flies ~20y in a direction of their own, and the platform is 22.5y: only the middle is safe
 class WashAway(BossModule module) : Components.CastCounter(module, AID.WashAway)
 {
     private DateTime _activation;
@@ -244,8 +237,6 @@ class WashAway(BossModule module) : Components.CastCounter(module, AID.WashAway)
     }
 }
 
-// Tornado: the tether sits on someone and jumps to whoever steps between them and the boss; ~8s after it first appears,
-// Drainage hits a 6y circle on the holder. A tank should take it and stay away from everyone.
 class Drainage(BossModule module) : Components.GenericBaitAway(module, AID.Drainage, centerAtTarget: true, damageType: AIHints.PredictedDamageType.Tankbuster)
 {
     private static readonly AOEShapeCircle _circle = new(6f);
@@ -302,9 +293,6 @@ class Drainage(BossModule module) : Components.GenericBaitAway(module, AID.Drain
     }
 }
 
-// Ferrofluid: same charges Repel ~10-12y apart along the line between them, opposite charges get pulled ~12-14y each
-// (start 30y+ apart). Each pair gets one axis through the middle whose landing spots (and, for a pull, the whole path)
-// stay clear of the 8y pools; partners take the end of it on their own side.
 class Ferrofluid(BossModule module) : BossComponent(module)
 {
     private const float PoolRadius = 8f;
@@ -326,7 +314,6 @@ class Ferrofluid(BossModule module) : BossComponent(module)
         return null;
     }
 
-    // the axis (as a direction, either end) that keeps the sampled radii farthest from any pool; ties go to the current pair line
     private WDir BestAxis(Actor a, Actor b)
     {
         var current = (a.Position - b.Position).Normalized();
@@ -377,8 +364,6 @@ class Ferrofluid(BossModule module) : BossComponent(module)
         }
     }
 
-    // green line = the pair is set up right: opposite charges 30y+ apart, same charges together with both push landings
-    // (~11y out along the partner line) on the platform and out of the pools
     private bool PairSafe(Actor a, Actor b)
     {
         var sep = (a.Position - b.Position).Length();
@@ -453,8 +438,6 @@ class A3NLivingLiquidStates : StateMachineBuilder
     }
 }
 
-// The platform is a 22.5y circle; the floor beyond is an electric field (stun, paralysis, damage), so it's left out of the
-// bounds and the AI walks back in if it gets pushed there.
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 114, NameID = 3765)]
 public class A3NLivingLiquid(ModuleInit init) : BossModule(init, new(58f, -63f), new ArenaBoundsCircle(22.5f))
 {

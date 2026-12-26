@@ -49,7 +49,6 @@ public enum TetherID : uint
 
 class BlanketThunder(BossModule module) : Components.RaidwideCast(module, AID.BlanketThunder);
 class FlashFreeze(BossModule module) : Components.RaidwideCast(module, AID.FlashFreeze);
-// the tether breaks once the pair is about 14-15y apart
 class LightningChain(BossModule module) : Components.Chains(module, (uint)TetherID.LightningChain, AID.LightningChain)
 {
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
@@ -61,8 +60,6 @@ class LightningChain(BossModule module) : Components.Chains(module, (uint)Tether
 class Excretion(BossModule module) : Components.StandardAOEs(module, AID.Excretion, 3f);
 class Iceberg(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Iceberg, AID.Iceberg, 6f, 5.4f);
 
-// after Flash Freeze every step slides you 10y (walls stop you)
-// the AI stands still unless its spot is unsafe, a Megavolt target needs a slime, or a melee can slide back into range; the player's own keys are never held
 class ThinIce(BossModule module) : Components.Knockback(module, ignoreImmunes: true, stopAtWall: true)
 {
     private readonly Megavolt? _megavolt = module.FindComponent<Megavolt>();
@@ -91,7 +88,6 @@ class ThinIce(BossModule module) : Components.Knockback(module, ignoreImmunes: t
         if (!OnIce(actor))
             return;
 
-        // a slide can't be steered, so let it finish
         if (actor.LastFrameMovement == default)
             _stepStart = actor.Position;
         else if (!actor.Position.InCircle(_stepStart, 1))
@@ -135,7 +131,6 @@ class ThinIce(BossModule module) : Components.Knockback(module, ignoreImmunes: t
 
     private Actor? Target() => Module.Enemies(OID.YmirIce).Concat(Module.Enemies(OID.Boss)).FirstOrDefault(e => e.IsTargetable && !e.IsDead);
 
-    // Fetters stops the slide in the slime, so a slime within reach only has to be on the way
     private List<(Angle, Angle)> StepsToSlime(Actor actor, WPos slime, PointTest isUnsafe)
     {
         var distance = (slime - actor.Position).Length();
@@ -164,7 +159,6 @@ class ThinIce(BossModule module) : Components.Knockback(module, ignoreImmunes: t
     }
 }
 
-// marked players stand in a slime puddle: the Fetters it gives makes them immune to the hit 9.2s after the icon
 class Megavolt(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _slimes = module.Enemies(OID.Slime);
@@ -178,7 +172,6 @@ class Megavolt(BossModule module) : BossComponent(module)
 
     public bool CrossesSlime(WPos from, WDir dir, float length) => ActiveSlimes.Any(s => s.Position.InRect(from, dir, length, 0, SlimeRadius + 0.5f));
 
-    // each marked player without Fetters takes the nearest slime nobody before them took
     public Actor? AssignedSlime(int slot)
     {
         var slimes = ActiveSlimes.ToList();
@@ -308,7 +301,6 @@ class D142YmirStates : StateMachineBuilder
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 172, NameID = 4911)]
 public class D142Ymir(ModuleInit init) : BossModule(init, ArenaCenter, arena)
 {
-    // navmesh floor (inflated 0.5), door stubs cut at the east and west walls
     private static readonly WPos ArenaCenter = new(-80.55f, -123.65f);
     private static readonly ArenaBoundsCustom arena = new(21, new([new RelPolygonWithHoles([new(6.96f, -18.82f), new(11.09f, -17.53f), new(12.28f, -16.10f), new(12.73f, -16.10f), new(14.22f, -14.90f), new(15.98f, -9.86f), new(17.49f, -8.10f), new(17.71f, -7.41f), new(19.05f, -6.43f), new(19.05f, 3.11f), new(18.11f, 3.83f), new(18.84f, 6.48f), new(17.43f, 8.73f), new(14.51f, 11.16f), new(14.01f, 14.44f), new(10.93f, 16.49f), new(10.14f, 18.08f), new(9.00f, 18.36f), new(7.92f, 19.18f), new(6.78f, 18.95f), new(6.34f, 19.62f), new(3.79f, 19.90f), new(0.03f, 19.40f), new(-1.53f, 19.67f), new(-3.57f, 18.65f), new(-6.53f, 18.65f), new(-8.94f, 17.85f), new(-11.62f, 15.71f), new(-12.12f, 14.42f), new(-13.15f, 13.40f), new(-13.89f, 13.40f), new(-18.70f, 9.12f), new(-18.70f, 4.56f), new(-19.05f, 4.50f), new(-19.05f, -5.12f), new(-18.63f, -5.24f), new(-18.17f, -8.09f), new(-16.45f, -9.80f), new(-16.45f, -10.31f), new(-15.11f, -11.63f), new(-14.51f, -12.54f), new(-13.80f, -12.71f), new(-13.99f, -13.45f), new(-12.55f, -15.47f), new(-9.42f, -17.55f), new(-7.03f, -18.35f), new(-4.45f, -18.35f), new(-1.09f, -18.83f), new(2.48f, -19.85f), new(4.66f, -19.85f)])]));
 

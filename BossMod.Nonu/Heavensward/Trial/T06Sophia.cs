@@ -122,12 +122,10 @@ class GnosticSpear(BossModule module) : Components.StandardAOEs(module, AID.Gnos
 class RingOfPainCast(BossModule module) : Components.StandardAOEs(module, AID.RingOfPain, 5);
 class RingOfPain(BossModule module) : Components.VoidzoneAtCastTarget(module, 5, AID.RingOfPain, OID.RingOfPain, 1.7f, a => a.EventState == 7);
 
-// wiki kill order: Second (heals, gaze) first, Third (ice puddles) next, First (parry) last
 class SecondDemiurge(BossModule module) : Components.Adds(module, (uint)OID.TheSecondDemiurge, 3);
 class ThirdDemiurge(BossModule module) : Components.Adds(module, (uint)OID.TheThirdDemiurge, 2);
 class Demiurges(BossModule module) : Components.DirectionalParry(module, (uint)OID.TheFirstDemiurge, normalPriority: 1)
 {
-    // he turns to face his target, so whoever tanks him can't get out of the front and has to stop hitting him
     private bool FacingWithFrontBlocked(Actor actor) => ActiveActors.Any(a => a.TargetID == actor.InstanceID && _actorStates.TryGetValue(a.InstanceID, out var s) && ((Side)(s | s >> 4) & Side.Front) != Side.None);
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
@@ -152,7 +150,6 @@ class Demiurges(BossModule module) : Components.DirectionalParry(module, (uint)O
             PredictParrySide(caster.InstanceID, sides);
     }
 
-    // the status comes 1s after the cast, anything used in between can still land on it
     public override void OnCastFinished(Actor caster, ActorCastInfo spell)
     {
         var sides = KenomaSides(spell);
@@ -161,7 +158,6 @@ class Demiurges(BossModule module) : Components.DirectionalParry(module, (uint)O
     }
 }
 
-// two players get a black ring and two a white one, each has to touch someone of the other colour or both rings hurt and leave a dot
 class Pairs(BossModule module) : BossComponent(module)
 {
     private const float Radius = 1.7f;
@@ -180,7 +176,6 @@ class Pairs(BossModule module) : BossComponent(module)
         _activation = WorldState.FutureTime(5.1f);
     }
 
-    // nothing is cast when everyone is paired, so the markers expire by time
     public override void Update()
     {
         if (_activation != default && WorldState.CurrentTime > _activation.AddSeconds(0.5f))
@@ -205,7 +200,6 @@ class Pairs(BossModule module) : BossComponent(module)
         var partners = Raid.WithSlot().IncludedInMask(Partners(slot)).ToList();
         if (partners.Count == 0)
             return;
-        // someone nobody else has reached yet comes first, if there's time to get there
         var reach = 6 * Math.Max(0, (float)(_activation - WorldState.CurrentTime).TotalSeconds) + Radius;
         var own = (_black[slot] ? _black : _white) & ~BitMask.Build(slot);
         var open = partners.Where(p => p.Item2.Position.InCircle(actor.Position, reach) && !Raid.WithSlot().IncludedInMask(own).InRadius(p.Item2.Position, Radius).Any()).ToList();
@@ -219,7 +213,6 @@ class Pairs(BossModule module) : BossComponent(module)
     }
 }
 
-// the scales tilt the whole arena towards the heavier side and everyone slides that way
 abstract class Tilt(BossModule module, bool walls) : Components.Knockback(module, AID.QuasarTilt, stopAtWall: walls)
 {
     protected const float DistanceShort = 19;
@@ -274,10 +267,8 @@ class ScalesOfWisdom(BossModule module) : Tilt(module, true)
     }
 }
 
-// each meteor lands on one pan; one extra on a side is a short slide, two or more is a long one
 class Quasar(BossModule module) : Tilt(module, false)
 {
-    // the floor gives out a bit past 19y, so land well short of it
     public override PointTest DestinationOutOfBounds(int slot, Actor actor) => new(p => ~p.InRect(Arena.Center, new WDir(0, 1), 15, 15, 18));
 
     private int _left;

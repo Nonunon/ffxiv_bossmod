@@ -31,7 +31,6 @@ class DiscontinueMiddle(BossModule module) : Components.StandardAOEs(module, AID
 class IssueUnbound(BossModule module) : Components.StandardAOEs(module, AID.IssueUnbound, new AOEShapeRect(2.5f, 5f));
 class DiscontinueUnbound(BossModule module) : Components.StandardAOEs(module, AID.DiscontinueUnbound, new AOEShapeRect(20.5f, 5f));
 
-// Issue Top shoves everyone ~5y towards their own side wall 0.6s after the cast
 class IssueTopPush(BossModule module) : Components.Knockback(module, AID.IssueTopPush, stopAtWall: true)
 {
     private DateTime _activation;

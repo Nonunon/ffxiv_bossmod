@@ -24,7 +24,6 @@ public enum OID : uint
 
 public enum AID : uint
 {
-    // Onslaughter
     Discharge = 5934, // Boss->player, no cast, single-target
     HydrothermalMissile = 5935, // Boss->player, no cast, range 3 circle
     PerpetualRay = 5936, // Boss->player, 4.0s cast, single-target
@@ -37,28 +36,24 @@ public enum AID : uint
     HundredMegatonzeShock = 5942, // Boss->self, no cast, range 80+R circle (split, proximity)
     Drop = 5686, // Helper->self, 3.0s cast, range 80+R circle (split, no damage)
 
-    // Blaster
     AutoAttackBlaster = 5943, // Blaster->player, no cast, single-target
     BruteForceBlaster = 5944, // Blaster->player, no cast, single-target
     MindBlast = 5945, // Blaster->self, no cast, range 80+R circle
     Mirage = 5960, // BlasterMirage->location, no cast, range 5 circle
     Supercharge = 5961, // BlasterMirage->self, 5.0s cast, range 70+R width 5 rect
 
-    // Brawler
     AutoAttackBrawler = 5946, // Brawler->player, no cast, single-target
     MagickedMarkBrawler = 5947, // Brawler->player, no cast, single-target
     Attachment = 5692, // Brawler->self, no cast, single-target
     SingleBuster = 5948, // Brawler->self, no cast, range 70+R width 8 rect
     DoubleBuster = 5949, // Brawler->self, no cast, range 70+R width 16 rect
 
-    // Swindler
     AutoAttackSwindler = 5950, // Swindler->player, no cast, single-target
     MagickedMarkSwindler = 5951, // Swindler->player, no cast, single-target
     Height = 5952, // Swindler->self, 5.0s cast, single-target
     HeightError = 5953, // Helper->player, no cast, single-target
     Enumeration = 5954, // Helper->self, no cast, range 5 circle
 
-    // Vortexer
     AutoAttackVortexer = 5955, // Vortexer->player, no cast, single-target
     BruteForceVortexer = 5956, // Vortexer->player, no cast, single-target
     BallisticMissile = 5712, // Vortexer->self, no cast, single-target
@@ -66,11 +61,9 @@ public enum AID : uint
     IceMissile = 5958, // Helper->player, no cast, range 6 circle
     SuperCyclone = 5959, // Vortexer->self, 3.0s cast, range 80+R circle
 
-    // split phase
     Minefield = 5962, // Helper->location, 3.0s cast, range 5 circle
     Mine = 5963, // SteamBomb->self, no cast, range 12 circle
 
-    // Brute Justice
     AutoAttack = 5964, // BruteJustice->player, no cast, single-target
     Flarethrower = 5965, // BruteJustice->self, no cast, range 31+R 90-degree cone
     DoubleRocketPunch = 5966, // BruteJustice->players, 4.0s cast, range 3 circle
@@ -115,8 +108,6 @@ class PerpetualRay(BossModule module) : Components.SingleTargetCast(module, AID.
 class SeedOfTheSky(BossModule module) : Components.StandardAOEs(module, AID.SeedOfTheSky, 5f);
 class MegaBeam(BossModule module) : Components.StandardAOEs(module, AID.MegaBeam, new AOEShapeRect(76.4f, 3f));
 
-// Hydrothermal Missile (no cast, 3y on the tank) runs on a fixed script in both kills: 6.2s after the pull, 5.1s and 8.3s after
-// each Perpetual Ray, 4.1s after Execution and 3.2s after the second Mega Beam; only shown while one is due
 class HydrothermalMissile(BossModule module) : TimedTankBait(module, AID.HydrothermalMissile, new AOEShapeCircle(3f), true)
 {
     private int _beams;
@@ -148,14 +139,12 @@ class HydrothermalMissile(BossModule module) : TimedTankBait(module, AID.Hydroth
         if (!_started)
         {
             _started = true;
-            Expect(6.2f); // first update after the pull
+            Expect(6.2f);
         }
         base.Update();
     }
 }
 
-// Execution brings two Steam Regulator A and two B at (+-12,+-12); every one still alive 22.1s after Execution resolves
-// blows up on the whole raid (Retribution A/B, seen once in the 12-09 DRK run, 1s before the last one died)
 class SteamRegulators(BossModule module) : BossComponent(module)
 {
     private static readonly uint[] _oids = [(uint)OID.SteamRegulatorA, (uint)OID.SteamRegulatorB];
@@ -186,8 +175,6 @@ class SteamRegulators(BossModule module) : BossComponent(module)
     }
 }
 
-// one module for the whole fight: Onslaughter is the primary actor, but it leaves at ~1 HP and the second phase runs on Brute Justice
-// (which only spawns once the robots are dead); a wipe unloads the module through the duty director, so the gone primary is no problem
 class A8NOnslaughterStates : StateMachineBuilder
 {
     public A8NOnslaughterStates(BossModule module) : base(module)

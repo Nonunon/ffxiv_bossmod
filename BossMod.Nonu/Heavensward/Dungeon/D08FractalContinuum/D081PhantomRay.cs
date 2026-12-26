@@ -19,7 +19,6 @@ public enum AID : uint
     RapidSever = 3962 // Boss->players, 3.0s cast, single-target, tankbuster
 }
 
-// always twice in a row, the second set hits the quadrants the first one left safe
 class DoubleSever(BossModule module) : Components.StandardAOEs(module, AID.DoubleSever, new AOEShapeCone(30.5f, 45f.Degrees()))
 {
     private readonly List<AOEInstance> _next = [];

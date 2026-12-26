@@ -2,19 +2,15 @@ namespace BossMod.Heavensward.Raid.A9NRefurbisher;
 
 enum Corner { NW, NE, SW, SE }
 
-// Lava: each corner is a 20x20 square (EventRanges in the layout, meeting at the middle) with two event objects. The first one runs it:
-// marked with the slow animation it erupts 45.0s later, with the fast one (Full-metal Faust phase) 18.1s later, and it stays hot ~10.7s.
-// Until it erupts the corner does nothing at all, and that's where the robots have to die: anything in it burns, so Stockpile can't eat it.
-// Every Burns in three logs (12) falls inside the hot windows. Order: NE, SW, then NW NE SW SE in the Faust phase, then SE.
 class Lava(BossModule module) : Components.GenericAOEs(module, default, "Get out of the lava!")
 {
     private const float HotFor = 10.7f;
-    private const float ShowFor = 5f; // crossing a whole corner takes 3.3s
+    private const float ShowFor = 5f;
     private static readonly AOEShapeRect _shape = new(10, 10, 10);
-    private readonly DateTime[] _erupt = new DateTime[4]; // default = quiet, past = hot
+    private readonly DateTime[] _erupt = new DateTime[4];
 
     public static WPos Center(Corner c) => A9NRefurbisher.ArenaCenter + 10 * Dir(c);
-    public static WPos Deep(Corner c) => A9NRefurbisher.ArenaCenter + 14 * Dir(c); // robots stop short of whoever they chase
+    public static WPos Deep(Corner c) => A9NRefurbisher.ArenaCenter + 14 * Dir(c);
     public static Corner At(WPos p) => p.Z < A9NRefurbisher.ArenaCenter.Z ? p.X < A9NRefurbisher.ArenaCenter.X ? Corner.NW : Corner.NE : p.X < A9NRefurbisher.ArenaCenter.X ? Corner.SW : Corner.SE;
 
     private static WDir Dir(Corner c) => c switch
@@ -25,7 +21,6 @@ class Lava(BossModule module) : Components.GenericAOEs(module, default, "Get out
         _ => new(1, 1)
     };
 
-    // the corner that erupts next, with the seconds left
     public (Corner Corner, float In)? Next
     {
         get
@@ -67,12 +62,12 @@ class Lava(BossModule module) : Components.GenericAOEs(module, default, "Get out
             return;
         _erupt[(int)c] = state switch
         {
-            0x00400080 => WorldState.FutureTime(45.0f), // slow
+            0x00400080 => WorldState.FutureTime(45.0f),
             0x01000200 => WorldState.FutureTime(30.0f),
             0x04000800 => WorldState.FutureTime(15.0f),
-            0x04002000 => WorldState.FutureTime(18.0f), // fast
-            0x00040008 => WorldState.CurrentTime, // erupts
-            0x00010001 or 0x00010002 => default, // over
+            0x04002000 => WorldState.FutureTime(18.0f),
+            0x00040008 => WorldState.CurrentTime,
+            0x00010001 or 0x00010002 => default,
             _ => _erupt[(int)c]
         };
     }
@@ -92,22 +87,18 @@ class Lava(BossModule module) : Components.GenericAOEs(module, default, "Get out
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        // marked corners are still fine to stand in, so they only get an outline
         for (var i = 0; i < 4; ++i)
             if (_erupt[i] > WorldState.FutureTime(ShowFor))
                 _shape.Outline(Arena, Center((Corner)i), default, Next?.Corner == (Corner)i ? ArenaColor.Danger : ArenaColor.Object);
     }
 }
 
-// Power Generators: one set down next to dead robots bursts 2.9s later (6y, ~1000) and brings back every robot it touches, even ones
-// already killed once. The revived robots chase whoever set it down (tether 17).
 class EnergyDischarge(BossModule module) : Components.GenericAOEs(module, AID.EnergyDischarge)
 {
     public const float Radius = 6;
     private static readonly AOEShapeCircle _shape = new(Radius);
     private readonly List<(Actor Generator, DateTime Activation)> _placed = [];
 
-    // also true for the moment between the burst and the robots getting up
     public bool Covers(Actor robot) => _placed.Any(p => p.Activation > WorldState.FutureTime(-1.5f) && robot.Position.InCircle(p.Generator.Position, Radius + robot.HitboxRadius));
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _placed.Where(p => p.Activation > WorldState.CurrentTime).Select(p => new AOEInstance(_shape, p.Generator.Position, default, p.Activation));
@@ -132,15 +123,10 @@ class EnergyDischarge(BossModule module) : Components.GenericAOEs(module, AID.En
     }
 }
 
-// Stockpile starts right as the lava erupts (0.5s later) and eats every dead robot still on the floor, which rebuilds him or makes him
-// stronger. So each set has to end up in the marked corner: revive whatever lies outside it, let it chase its tethered player in there,
-// and kill it there before the eruption (a robot still alive in lava explodes on the raid). Robots that already lie in the corner
-// burn by themselves and are best left alone.
-// Sets seen: Gobtank NE + Panzer Doll NW (lava NE), 3 Vangobs NW (lava SW), Faust, 2 Gobtanks NE (lava SE).
 class Robots(BossModule module) : BossComponent(module)
 {
-    private const float TurnLength = 4; // how long each role gets before the next one goes too
-    private const float FetchUntil = 20; // later than this there's no time left to revive, kite and kill
+    private const float TurnLength = 4;
+    private const float FetchUntil = 20;
     private static readonly uint[] _oids = [(uint)OID.PanzerDollScrap, (uint)OID.GobtankScrap, (uint)OID.VangobScrap];
     private readonly Lava? _lava = module.FindComponent<Lava>();
     private readonly EnergyDischarge? _discharge = module.FindComponent<EnergyDischarge>();
@@ -149,12 +135,10 @@ class Robots(BossModule module) : BossComponent(module)
     public IEnumerable<Actor> All => _oids.SelectMany(Module.Enemies).Where(r => !r.IsDestroyed);
     private IEnumerable<Actor> Alive => All.Where(r => r.IsTargetable && !r.IsDead && r.HPMP.CurHP > 0);
 
-    // the corner this set has to burn in; the fast lava of the Faust phase has no robots
     public Corner? BurnIn => All.Any() ? _lava?.Next?.Corner : null;
 
     public static bool IsAlive(Actor r) => r.IsTargetable && !r.IsDead && r.HPMP.CurHP > 0;
 
-    // lying outside the marked corner: Stockpile eats these
     private IEnumerable<Actor> Stranded => BurnIn is { } c ? All.Where(r => !IsAlive(r) && Lava.At(r.Position) != c && _discharge?.Covers(r) != true) : [];
 
     private WPos? SetDownSpot(Actor carrier)
@@ -175,9 +159,6 @@ class Robots(BossModule module) : BossComponent(module)
 
     private IEnumerable<Actor> Generators => Module.Enemies(OID.PowerGeneratorObj).Where(g => g.IsTargetable && !g.IsDestroyed);
 
-    // Fetching takes you out of range and the robots go for whoever revives them, so it goes to whoever loses the least by it: healers
-    // first, then the tank the boss isn't on, then dps as a last resort (xan, for level 60). Most players don't run this module, so it
-    // goes by role alone: each role gets a few seconds before the next one goes too, and two of the same role just race for it.
     private static int FetchRank(Actor actor, Actor boss) => actor.Role switch
     {
         Role.Healer => 0,
@@ -249,7 +230,6 @@ class Robots(BossModule module) : BossComponent(module)
             return;
         }
 
-        // a hit makes the carrier drop it for good
         if (MyTurnToFetch(actor))
             hints.InteractWithTarget = Generators.MinBy(g => (g.Position - actor.Position).LengthSq());
     }
@@ -269,8 +249,6 @@ class Robots(BossModule module) : BossComponent(module)
     }
 }
 
-// Full-metal Faust can be hit once Panzer Vor is out, and Stockpile starts 62.6s after that. Eaten, he's a wipe; alive in lava, he's a
-// wipe. So he has to die early enough, in a corner that hasn't had its lava yet. SE goes last, 3s into Stockpile, and burns his corpse in time.
 class FullMetalFaust(BossModule module) : BossComponent(module)
 {
     private const Corner Last = Corner.SE;

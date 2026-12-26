@@ -25,7 +25,6 @@ class FeatherSquall1(BossModule module) : Components.StandardAOEs(module, AID.Fe
 
 class NunyenuncsShadowAdds(BossModule module) : Components.Adds(module, (uint)OID.NunyenuncsShadow, 1);
 
-// the shadow hides in the mist and each player can only see and target it from within 8.3y, but its position is known all along
 class ShadowSight(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _shadows = module.Enemies(OID.NunyenuncsShadow);
@@ -42,7 +41,6 @@ class ShadowSight(BossModule module) : BossComponent(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        // feathers can be out of melee range from the circle, so it's only a preference while one is up
         var weight = _feathers.Any(f => f.IsTargetable && !f.IsDead) ? 0.5f : 5;
         foreach (var s in Shadows)
             hints.GoalZones.Add(AIHints.GoalSingleTarget(s.Position, SightRadius - 1, weight));

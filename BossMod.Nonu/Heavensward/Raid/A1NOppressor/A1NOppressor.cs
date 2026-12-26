@@ -54,9 +54,6 @@ public enum TetherID : uint
     DamageUp = 6, // Boss->OppressorZeroFive
 }
 
-// Royal Fount comes on a fixed script in every log (9 pulls): one right after the pull, two after Hydrothermal Missile
-// (+7s, +11s from its cast start) and one after the second Photon Spaser (+5.5s); none once 0.5 is out.
-// The cone only shows while one is due.
 class RoyalFount(BossModule module) : Components.Cleave(module, AID.RoyalFount, new AOEShapeCone(21.5f, 45f.Degrees()))
 {
     private int _due = 1;
@@ -124,9 +121,6 @@ class DamageUp(BossModule module) : BossComponent(module)
     }
 }
 
-// Oppressor 0.5 spawns at ~20% HP while Oppressor is near 10% (same max HP); when either dies the other starts Self-Detonate
-// (15.7s) and wipes the party unless it dies first. Shows both HP and points the non-tank AI at whichever is higher,
-// switching only once the other gets 3% ahead so it doesn't flip back and forth.
 class HpRace(BossModule module) : BossComponent(module)
 {
     private const float Hysteresis = 0.03f;

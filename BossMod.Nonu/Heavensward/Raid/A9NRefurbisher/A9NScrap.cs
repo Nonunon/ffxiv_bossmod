@@ -1,13 +1,9 @@
 namespace BossMod.Heavensward.Raid.A9NRefurbisher;
 
-// Scrap Burst: four marked players each get a pile of scrap dropped where they stand 5.2s later (no damage), and 4.9s after that the boss
-// blasts the whole room. Only the piles block it. Nine hits, three logs: everyone right on a pile or within 1y of it was hit, and the
-// shadow is as wide as the pile (1.8y) seen from the middle. Players walk through piles, so they're no obstacles.
-// Bleeding/Concussion on top for whoever is hit.
 class ScrapBurst(BossModule module) : Components.GenericLineOfSightAOE(module, AID.ScrapBurst, 50, false, 1)
 {
-    private const float PileRadius = 1.5f; // a little less than the real 1.8
-    private const float MaxDrop = 16; // further out there's no floor left behind the pile
+    private const float PileRadius = 1.5f;
+    private const float MaxDrop = 16;
     private readonly Lava? _lava = module.FindComponent<Lava>();
     private BitMask _marked;
     private DateTime _drop;
@@ -52,7 +48,6 @@ class ScrapBurst(BossModule module) : Components.GenericLineOfSightAOE(module, A
         if (_burst == default)
             return;
         List<Actor> piles = [.. Module.Enemies(OID.Scrap).Where(p => !p.IsDestroyed)];
-        // a pile in a corner that is hot at that moment is no use
         List<Actor> usable = [.. piles.Where(p => _lava?.HotAt(Lava.At(p.Position), _burst) != true)];
         if (piles.Count > 0)
             Modify(Module.PrimaryActor.Position, (usable.Count > 0 ? usable : piles).Select(p => (p.Position, PileRadius)), _burst);
@@ -86,7 +81,6 @@ class ScrapBurst(BossModule module) : Components.GenericLineOfSightAOE(module, A
     }
 }
 
-// cleaves without a cast bar that run on the script: only shown while one is due
 abstract class TimedCleave(BossModule module, Enum aid, AOEShape shape) : Components.GenericBaitAway(module, aid, damageType: AIHints.PredictedDamageType.Tankbuster)
 {
     private const float ShowFor = 4f;
@@ -105,7 +99,7 @@ abstract class TimedCleave(BossModule module, Enum aid, AOEShape shape) : Compon
     public override void Update()
     {
         CurrentBaits.Clear();
-        _due.RemoveAll(t => t < WorldState.FutureTime(-1.5f)); // never came
+        _due.RemoveAll(t => t < WorldState.FutureTime(-1.5f));
         if (_due.Count > 0 && _due[0] < WorldState.FutureTime(ShowFor) && Source is { } src && WorldState.Actors.Find(src.TargetID) is { IsDead: false } tank)
             CurrentBaits.Add(new(src, tank, _shape, _due[0]));
     }
@@ -121,7 +115,6 @@ abstract class TimedCleave(BossModule module, Enum aid, AOEShape shape) : Compon
     }
 }
 
-// Scrap (8y line on the tank): same seconds after each Stockpile in all three logs; nothing known past the fourth
 class Scrap(BossModule module) : TimedCleave(module, AID.Scrap, new AOEShapeRect(38.4f, 4f))
 {
     private int _stockpiles;
@@ -148,7 +141,6 @@ class Scrap(BossModule module) : TimedCleave(module, AID.Scrap, new AOEShapeRect
     }
 }
 
-// Faust: two Kaltstrahl 23.2s and 30.3s after Panzer Vor, then a Panzerschreck on everyone at 37.5s if he's still up
 class Kaltstrahl(BossModule module) : TimedCleave(module, AID.Kaltstrahl, new AOEShapeCone(8.5f, 45f.Degrees()))
 {
     protected override Actor? Source => Module.Enemies(OID.FullMetalFaust).FirstOrDefault(Robots.IsAlive);

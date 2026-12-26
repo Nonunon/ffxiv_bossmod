@@ -38,7 +38,6 @@ public enum TetherID : uint
 
 class StripMine(BossModule module) : Components.ProximityAOEs(module, AID.StripMine, 15f);
 class Corrupture(BossModule module) : Components.RaidwideCast(module, AID.Corrupture);
-// no cast, but it follows Strip Mine by 7.7-8s, Batter by 3s and Loose Screw by 4-6s, so it only shows then
 class Frack(BossModule module) : Components.Cleave(module, AID.Frack, new AOEShapeRect(10, 2))
 {
     private DateTime _from;
@@ -103,7 +102,6 @@ class LooseScrew(BossModule module) : Components.SimpleGenericAOE(module, AID.Lo
 class TitansAnger(BossModule module) : Components.StandardAOEs(module, AID.TitansAnger, 3f);
 class Furnaceman(BossModule module) : Components.Adds(module, (uint)OID.Furnaceman, 2);
 
-// Shocking Counter starts ~5s after they spawn and only ends when the last one dies
 class AlchemyEngine(BossModule module) : Components.Adds(module, (uint)OID.AlchemyEngine, 4)
 {
     public override void AddGlobalHints(GlobalHints hints)
@@ -134,8 +132,6 @@ class ShockingCounter(BossModule module) : BossComponent(module)
     }
 }
 
-// every open fissure lets a gel in about every 15s; a gel that dies within 2y of one plugs it for good, and one left alive for 25s casts Corrupture
-// gels trail ~2y behind the player they're tethered to, so that player stands just past the fissure
 class Plumes(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _plumes = module.Enemies(OID.Plume);

@@ -45,7 +45,6 @@ public enum IconID : uint
 }
 
 class Glory(BossModule module) : Components.StandardAOEs(module, AID.Glory, new AOEShapeCone(42.7f, 45f.Degrees()));
-// the icon can come without a cast when Kuribu dies or revives during it
 class CureIII(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.CureIII, AID.CureIII, 10f, 3.5f)
 {
     public override void Update() => Spreads.RemoveAll(s => s.Activation < WorldState.FutureTime(-1.5f));
@@ -56,7 +55,6 @@ class Puttos(BossModule module) : Components.AddsMulti(module, [OID.HighPutto, O
 
 class RegenBleed(BossModule module) : Components.VoidzoneAtCastTarget(module, 8, AID.RegenReverse, OID.RegenBleed, 0.2f);
 
-// Regen heals Kuribu while she stands in it, so the tank drags her out
 class RegenHeal(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _zones = module.Enemies(OID.RegenHeal);

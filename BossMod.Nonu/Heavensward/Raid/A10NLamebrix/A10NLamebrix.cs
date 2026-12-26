@@ -69,10 +69,9 @@ public enum TetherID : uint
 
 class IlluminatiHandCannon(BossModule module) : Components.StandardAOEs(module, AID.IlluminatiHandCannon, new AOEShapeRect(51.8f, 3f));
 
-// Gobpress comes in from one end and moves 8y further with every roll. Nobody gets past it, and the floor behind it stays deadly until it dies.
 class BehindGobpress(BossModule module) : Components.GenericAOEs(module, default, "Get in front of Gobpress!")
 {
-    public const float Front = 9f; // closest anyone gets to its middle
+    public const float Front = 9f;
 
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
@@ -81,11 +80,10 @@ class BehindGobpress(BossModule module) : Components.GenericAOEs(module, default
     }
 }
 
-// 14.7s cast, and the press has to be killed in the meantime: what it will roll over is only outlined until it's time to leave
 class SteamRoller(BossModule module) : Components.StandardAOEs(module, AID.SteamRollerCrush, new AOEShapeRect(Length, A10NLamebrix.HalfWidth))
 {
     private const float Length = 15.5f;
-    private const float LeaveBefore = 3f; // at most 7.5y to walk
+    private const float LeaveBefore = 3f;
 
     private bool Imminent(Actor caster) => Module.CastFinishAt(caster.CastInfo) < WorldState.FutureTime(LeaveBefore);
 
@@ -95,7 +93,6 @@ class SteamRoller(BossModule module) : Components.StandardAOEs(module, AID.Steam
     {
         foreach (var c in Casters.Where(c => !Imminent(c)))
         {
-            // from Gobpress (or the wall, for the first roll) to the far end of the roll
             var dir = c.CastInfo!.Rotation.ToDirection();
             var start = Math.Max(BehindGobpress.Front, -A10NLamebrix.HalfLength - dir.Dot(c.CastInfo.LocXZ - Module.Center));
             Arena.AddRect(c.CastInfo.LocXZ, dir, Length, -start, A10NLamebrix.HalfWidth, ArenaColor.Danger, 2);
@@ -107,8 +104,6 @@ class GobrushRushgob(BossModule module) : Components.SingleTargetCast(module, AI
 class CriticalWrath(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.CriticalWrath, AID.CriticalWrath, 4f, 5f);
 class Gobpress(BossModule module) : Components.Adds(module, (uint)OID.Gobpress, 1);
 
-// Tether for 6s, then a line through the target and on to the far wall. The target takes a hit of its own that gets weaker with distance
-// (solo: 10164 at 4.3y, 4613 at 10.7y), anyone else in the line takes the full one. It can't be passed on, and it doesn't break with distance.
 class GobslashSlicetops(BossModule module) : Components.BaitAwayTethers(module, new AOEShapeRect(51.8f, 2f), (uint)TetherID.GobslashSlicetops, AID.GobslashSlicetops)
 {
     private static readonly AOEShapeCircle _tooClose = new(15f);
@@ -135,7 +130,7 @@ class GobslashSlicetops(BossModule module) : Components.BaitAwayTethers(module, 
                 b.Activation = WorldState.FutureTime(6.2f);
     }
 
-    public override void OnUntethered(Actor source, in ActorTetherInfo tether) { } // drops 0.2-0.8s before the hit
+    public override void OnUntethered(Actor source, in ActorTetherInfo tether) { }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
@@ -152,7 +147,6 @@ class SingleCharge(BossModule module) : Components.GenericAOEs(module)
     private AOEShape? _shape;
     private DateTime _activation;
 
-    // he calls it while he's still walking, so it has to follow him (he was 2.8y further on when it hit once)
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor)
     {
         if (_shape != null)
@@ -183,14 +177,12 @@ class SingleCharge(BossModule module) : Components.GenericAOEs(module)
 
 enum Trap { Arrows, Weights, Spikes }
 
-// The three buttons. Whoever steps on one while it is up sets off its trap, boss and players alike. It comes back up 6s after a press and
-// takes a step again 2s later; all three are off during the Gobpress phase.
 class Buttons(BossModule module) : Components.GenericAOEs(module, default, "Get off the button!")
 {
     private const float Rearm = 2f;
-    private static readonly AOEShapeCircle _shape = new(1); // event ranges in the layout
+    private static readonly AOEShapeCircle _shape = new(1);
     private static readonly AOEShapeCircle _shapeAI = new(1.5f);
-    private readonly DateTime[] _live = new DateTime[3]; // default = down or off
+    private readonly DateTime[] _live = new DateTime[3];
 
     public static WPos Position(Trap trap) => new(0, trap switch
     {
@@ -223,13 +215,10 @@ class Buttons(BossModule module) : Components.GenericAOEs(module, default, "Get 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
         if (Find(actor) is { } trap)
-            _live[(int)trap] = (state & 0xFFFF) == 0x0008 ? WorldState.FutureTime(Rearm) : default; // 0x0020 = pressed, 0x0002 = off
+            _live[(int)trap] = (state & 0xFFFF) == 0x0008 ? WorldState.FutureTime(Rearm) : default;
     }
 }
 
-// Arrows and weights go off 4.1s after their button is pressed, the spikes after 4.9s. The boss announces his own jumps with a cast,
-// players don't, and he never picks the spikes. Those bind and hurt everyone on the floor for 5s, only the buttons stay clear, and of
-// those only the one that was pressed doesn't set off another trap (it's back in use 1s after the spikes are gone).
 class Traps(BossModule module) : Components.GenericAOEs(module, invertedText: "Spikes! Stand on the south button!")
 {
     private const float Delay = 4.1f;
@@ -267,7 +256,7 @@ class Traps(BossModule module) : Components.GenericAOEs(module, invertedText: "S
             _ => null
         };
         if (trap is { } t)
-            _activation[(int)t] = Module.CastFinishAt(spell, 1f + Delay); // he lands on it 1s after the cast
+            _activation[(int)t] = Module.CastFinishAt(spell, 1f + Delay);
     }
 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
@@ -290,12 +279,10 @@ class Traps(BossModule module) : Components.GenericAOEs(module, invertedText: "S
     }
 }
 
-// Three rows of saws, one over each button, from both sides at once. They show up 6.1s before the first of three cuts, 3s apart, and each
-// cut throws whoever it hits 10y sideways, onto the electric edge. The gaps between the rows are safe all along.
 class Laceration(BossModule module) : Components.GenericAOEs(module, AID.Laceration)
 {
     private static readonly AOEShapeRect _shape = new(10f, 2f, 10f);
-    private static readonly AOEShapeRect _shapeAI = new(10f, 2.5f, 10f); // a graze is enough to end up on the electric edge
+    private static readonly AOEShapeRect _shapeAI = new(10f, 2.5f, 10f);
     private DateTime _next;
     private int _cuts;
 
@@ -315,18 +302,18 @@ class Laceration(BossModule module) : Components.GenericAOEs(module, AID.Lacerat
 
     public override void OnActorTimelineStateChange(Actor actor, uint state)
     {
-        if (actor.OID != (uint)OID.Floor || actor.LayoutID != 0x62FCF3) // middle row, all three move together
+        if (actor.OID != (uint)OID.Floor || actor.LayoutID != 0x62FCF3)
             return;
         switch (state)
         {
-            case 0x00040008: // out
+            case 0x00040008:
                 _next = WorldState.FutureTime(6.1f);
                 _cuts = 0;
                 break;
-            case 0x00040020: // cut
+            case 0x00040020:
                 _next = ++_cuts < 3 ? WorldState.FutureTime(3f) : default;
                 break;
-            case 0x00010002: // gone
+            case 0x00010002:
                 _next = default;
                 break;
         }
@@ -358,8 +345,6 @@ class A10NLamebrixStates : StateMachineBuilder
 [ModuleInfo(Contributors = "The Combat Reborn Team (LTS) & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 187, NameID = 5180)]
 public class A10NLamebrix(ModuleInit init) : BossModule(init, default, new ArenaBoundsRect(HalfWidth, HalfLength))
 {
-    // The floor is walkable to 9.5y east and west, but from 8y on it's electric (stun, paralysis and electrocution, no cast, on before the
-    // pull already), so the room ends just short of that.
     public const float HalfWidth = 7.75f;
     public const float HalfLength = 19.5f;
 
@@ -368,7 +353,6 @@ public class A10NLamebrix(ModuleInit init) : BossModule(init, default, new Arena
 
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        // whoever ends up on the edge has to find the way back, which doesn't work from outside the bounds
         hints.PathfindMapBounds = _walkable;
         hints.AddForbiddenZone(_edge, new(-HalfWidth - 1, 0));
         hints.AddForbiddenZone(_edge, new(HalfWidth + 1, 0));

@@ -32,11 +32,8 @@ public enum IconID : uint
 class Minefield(BossModule module) : Components.StandardAOEs(module, AID.Minefield, 5f);
 class Supercharge(BossModule module) : Components.StandardAOEs(module, AID.Supercharge, new AOEShapeRect(72.3f, 2.5f));
 
-// Steam Bombs land 0.4s after Ballistic Missile, stay ~39s (or until Blaster dies) and explode for 12y when set off;
-// drawn as 5y puddles (the Minefield cast at their spots) for their whole life
 class SteamBomb(BossModule module) : Components.Voidzone(module, 5f, OID.SteamBomb, a => a.IsDead);
 
-// no cast; ~21-22s apart after the first, ~8s into the fight
 class MindBlast(BossModule module) : Components.CastCounter(module, AID.MindBlast)
 {
     private DateTime _next;

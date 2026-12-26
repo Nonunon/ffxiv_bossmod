@@ -39,8 +39,6 @@ class VanuStripe(BossModule module) : Components.StandardAOEs(module, AID.VanuSt
 class Morrowcloud(BossModule module) : Components.SingleTargetCast(module, AID.Morrowcloud);
 class CanuVanusTotem(BossModule module) : Components.Adds(module, (uint)OID.CanuVanusTotem, 1);
 
-// Totem Chant itself does nothing, but every totem inside it when it ends (even one being carried) becomes an add
-// that shields the boss; pick those up and Set Down outside the circle
 class TotemChant(BossModule module) : BossComponent(module)
 {
     private const float Radius = 12;
@@ -51,7 +49,6 @@ class TotemChant(BossModule module) : BossComponent(module)
     private IEnumerable<Actor> Lying => WorldState.Actors.Where(a => IsTotem(a) && a.IsTargetable);
     private bool Active => _end != default;
     private float Left => (float)(_end - WorldState.CurrentTime).TotalSeconds;
-    // carried a bit further out than a lying totem has to be, so one that was just set down is left alone
     private bool Inside(WPos p) => Active && p.InCircle(_center, Radius + 1.5f);
     private bool Caught(Actor totem) => Active && totem.Position.InCircle(_center, Radius + 0.5f);
     private static bool Carrying(Actor p) => p.FindStatus(SID.Carrying) != null;
@@ -71,10 +68,8 @@ class TotemChant(BossModule module) : BossComponent(module)
             _end = default;
     }
 
-    // picking up is a 2s cast on the totem
     private static bool PickingUp(Actor player, Actor totem) => player.CastInfo?.TargetID == totem.InstanceID;
 
-    // totems someone else is already picking up are theirs; each other totem in the circle goes to the nearest free player; with little time left, every free player goes for the nearest one
     private Actor? MyTotem(Actor actor)
     {
         if (Carrying(actor))
@@ -144,7 +139,6 @@ class TotemChant(BossModule module) : BossComponent(module)
     }
 }
 
-// the totems drop on locations, so the stock clear-by-target never fires
 class SacredTotem1Spread(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Icon23, AID.SacredTotem1, 1, 5.1f)
 {
     public override void OnEventCast(Actor caster, ActorCastEvent spell)

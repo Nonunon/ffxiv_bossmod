@@ -32,7 +32,6 @@ class Water(BossModule module) : Components.SingleTargetCast(module, AID.Water);
 class Turbine(BossModule module) : Components.RaidwideCast(module, AID.Turbine);
 class Aero(BossModule module) : Components.SingleTargetCast(module, AID.Aero);
 
-// only ever hits the marked player, no line; the Divine Mist add appears where they stand
 class Ability74Degrees(BossModule module) : BossComponent(module)
 {
     private Actor? _target;
@@ -62,7 +61,6 @@ class Ability74Degrees(BossModule module) : BossComponent(module)
     }
 }
 
-// movement direction from the last ~0.5s of positions
 class Mover
 {
     private readonly Dictionary<ulong, Queue<(DateTime at, WPos pos)>> _tracks = [];
@@ -79,7 +77,6 @@ class Mover
         }
     }
 
-    // units per second, zero if standing still
     public WDir Velocity(DateTime now, Actor a)
     {
         if (!_tracks.TryGetValue(a.InstanceID, out var q) || q.Count == 0)
@@ -91,7 +88,6 @@ class Mover
     }
 }
 
-// after Deep Depression he rushes wall to wall at ~6y/s until Turbine, Vacuum Wave going off around him every ~1.6s
 class VacuumWave(BossModule module) : Components.GenericAOEs(module, AID.VacuumWave)
 {
     private bool _active;
@@ -133,7 +129,6 @@ class VacuumWave(BossModule module) : Components.GenericAOEs(module, AID.VacuumW
     }
 }
 
-// tornadoes drift at ~3y/s and launch anyone within ~5.5y; the path ahead for the next 3s is out too
 class DivineWind(BossModule module) : Components.GenericAOEs(module, AID.StrongWind)
 {
     private readonly IReadOnlyList<Actor> _winds = module.Enemies(OID.DivineWind);
@@ -155,7 +150,6 @@ class DivineWind(BossModule module) : Components.GenericAOEs(module, AID.StrongW
     public override void Update() => _mover.Sample(WorldState.CurrentTime, _winds.Where(w => !w.IsDead));
 }
 
-// knocks everyone 15y away from him; the edge is a drop, so stand next to him with room behind
 class TurbineKnockback(BossModule module) : Components.KnockbackFromCastTarget(module, AID.Turbine, 15);
 
 class DivineMistAdds(BossModule module) : Components.Adds(module, (uint)OID.DivineMist, 2);

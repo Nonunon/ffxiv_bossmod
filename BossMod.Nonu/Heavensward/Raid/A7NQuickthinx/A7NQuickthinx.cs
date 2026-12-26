@@ -81,7 +81,6 @@ class Sizzlespark(BossModule module) : Components.RaidwideCast(module, AID.Sizzl
 class CermetDrill(BossModule module) : Components.Cleave(module, AID.CermetDrill, new AOEShapeRect(8.1f, 2.5f), (uint)OID.Vangob);
 class Kugelblitz(BossModule module) : Components.CastInterruptHint(module, AID.Kugelblitz);
 
-// prey target gets stunned by Flashthoom, then the boss lands on them and grabs everyone within 6y
 class Prey(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Prey, null, 7f, 12.4f)
 {
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -90,7 +89,6 @@ class Prey(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.P
             Spreads.Clear();
     }
 
-    // the grab can't be dodged, so the target keeps fighting where they are; everyone else still stays away from them
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (!IsSpreadTarget(actor))
@@ -98,17 +96,13 @@ class Prey(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.P
     }
 }
 
-// Spikes cover the whole floor outside the 15y centre circle and the four corner cages, up except while Shanoa is out.
-// Standing on them bleeds (Flesh Wound + Vulnerability Up, no action). They rise over ~2s (0x00100020, then 0x00010002).
-// An opened cage has no dry way out (8y of spikes to the circle), so everyone left in a corner runs across
-// right away: they stay up until Shanoa, waiting only delays the same bleed out of healing range.
 class Spikes(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly AOEShapeCustom _shape = new(BuildShape());
-    private const float CrossTime = 8f; // the pathfinder only enters a zone it can leave before it activates; covers the far end of a cage to the circle
+    private const float CrossTime = 8f;
     private bool _up = true;
     private DateTime _rising;
-    private BitMask _crossing; // went into a corner, not back in the circle yet
+    private BitMask _crossing;
 
     private static RelSimplifiedComplexPolygon BuildShape()
     {
@@ -181,7 +175,6 @@ class Spikes(BossModule module) : Components.GenericAOEs(module)
     }
 }
 
-// steel ball that rolls once straight across the room along its facing
 class WeightOfTheWorld(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly AOEShapeRect _shape = new(60f, 5.5f, 5.5f);
@@ -194,8 +187,6 @@ class WeightOfTheWorld(BossModule module) : Components.GenericAOEs(module)
     }
 }
 
-// Every action costs a flat ~870 hp, and so does every ~0.75s of moving. The Padlock has 27k and can be hit from inside the cage,
-// so attacking it is worth that much until half hp.
 class Pyretic(BossModule module) : Components.StayMove(module)
 {
     private const float HitCost = 900f;
@@ -223,7 +214,6 @@ class Pyretic(BossModule module) : Components.StayMove(module)
         var spare = player.HPMP.CurHP - player.HPMP.MaxHP * 0.5f;
         if (padlock == null || spare < HitCost)
             return Requirement.Stay;
-        // getting into melee range costs about two hits more
         var mustWalk = player.Role is Role.Tank or Role.Melee && player.DistanceToHitbox(padlock) > 3f;
         return mustWalk && spare >= 3 * HitCost ? Requirement.None : Requirement.NoMove;
     }
@@ -247,11 +237,10 @@ class Pyretic(BossModule module) : Components.StayMove(module)
     }
 }
 
-// grabbed players are dropped in a corner cage until its add dies (or its timer runs out); the walls freeze on touch
 class Cage(BossModule module) : BossComponent(module)
 {
     private const float HalfSize = 6.85f;
-    private const float VentRadius = 0.2f; // event range in the territory layout; 0.17y off covered it, 0.21y didn't
+    private const float VentRadius = 0.2f;
     private WPos? _center;
     private BitMask _caged;
     private bool _gas;
@@ -301,7 +290,7 @@ class Cage(BossModule module) : BossComponent(module)
             return;
         }
         hints.AddForbiddenZone(ShapeDistance.InvertedRect(c, new WDir(0f, 1f), HalfSize - 1.5f, HalfSize - 1.5f, HalfSize - 1.5f));
-        if (Vent is Actor vent) // smaller than a pathfinding cell
+        if (Vent is Actor vent)
             hints.AddForbiddenZone(ShapeDistance.PrecisePosition(vent.Position, new WDir(0f, 1f), Arena.Bounds.MapResolution, actor.Position, 0.1f));
     }
 
@@ -314,7 +303,6 @@ class Cage(BossModule module) : BossComponent(module)
     }
 }
 
-// The purple cage: a grabbed player gets Throttle (20s) and dies when it runs out, like a Doom. Killing the Alarum in the cage is the only way out.
 class Throttle(BossModule module) : BossComponent(module)
 {
     private readonly DateTime[] _expire = new DateTime[PartyState.MaxPartySize];
@@ -375,7 +363,6 @@ public class A7NQuickthinx(ModuleInit init) : BossModule(init, default, new Aren
 
     protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        // caged players only fight what holds them: the Vangob, or the Padlock while they can afford the Pyretic; everyone else leaves the Vangob alone
         var caged = FindComponent<Cage>()?.IsCaged(slot) == true;
         var pyretic = FindComponent<Pyretic>();
         var throttled = FindComponent<Throttle>()?.IsThrottled(slot) == true;
@@ -383,7 +370,7 @@ public class A7NQuickthinx(ModuleInit init) : BossModule(init, default, new Aren
         {
             e.Priority = (OID)e.Actor.OID switch
             {
-                OID.Alarum => throttled ? 10 : AIHints.Enemy.PriorityPointless, // only the caged player can reach it, the rest stay on the boss
+                OID.Alarum => throttled ? 10 : AIHints.Enemy.PriorityPointless,
                 _ when throttled => AIHints.Enemy.PriorityPointless,
                 OID.Padlock when pyretic?.CanAttack(slot) == true => 1,
                 _ when pyretic?.IsAffected(slot) == true => AIHints.Enemy.PriorityForbidden,

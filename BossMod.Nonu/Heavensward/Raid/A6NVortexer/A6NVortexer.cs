@@ -44,18 +44,12 @@ public enum IconID : uint
     IceMissile = 67, // player->self
 }
 
-// Earth Missile lands 4 meteors and leaves a sludge puddle on each ~0.7s later (Sludge + Leaden, ~15s);
-// players picked up Sludge up to ~5.8y from the puddle centre, so both are drawn at 6y
 class EarthMissile(BossModule module) : Components.StandardAOEs(module, AID.EarthMissile, 6f);
 class Sludge(BossModule module) : Components.Voidzone(module, 6f, OID.SludgeVoidzone);
 class IcePatch(BossModule module) : Components.Voidzone(module, 6f, OID.IceVoidzone);
 class SuperCyclone(BossModule module) : Components.RaidwideCast(module, AID.SuperCyclone);
 class SuperCycloneKnockback(BossModule module) : Components.KnockbackFromCastTarget(module, AID.SuperCyclone, 20f, stopAtWall: true);
 
-// Compressed Water: 21s later Crashing Wave (8y) goes off where the marked player stands and a Waterspout spawns there.
-// It's meant to be dropped alone (it hit 1, 2 and 3 players in three logs), so it's a spread, not a stack. There's no fixed
-// spot, and Super Cyclone always throws everyone ~7.3s before it lands (7 of 7 logs), so the circle and the AI only start after that.
-// Crashing Wave is a helper hitting itself at the marked player's spot, so the spread is cleared by the nearest target.
 class CrashingWave(BossModule module) : Components.GenericStackSpread(module, alwaysShowSpreads: true)
 {
     private const float ShowBefore = 7f;
@@ -71,7 +65,7 @@ class CrashingWave(BossModule module) : Components.GenericStackSpread(module, al
             Spreads.Add(new(target, 8f, activation));
             _marked.RemoveAt(i);
         }
-        Spreads.RemoveAll(s => s.Activation.AddSeconds(2) < WorldState.CurrentTime); // no wave if the marked player died
+        Spreads.RemoveAll(s => s.Activation.AddSeconds(2) < WorldState.CurrentTime);
         base.Update();
     }
 
@@ -101,8 +95,6 @@ class CrashingWave(BossModule module) : Components.GenericStackSpread(module, al
     }
 }
 
-// a marked player who is holding the boss would otherwise run from all the melee and drag the boss around (12-07 GNB run):
-// the tank stays put and only keeps out of other markers, everyone else steps away from the tank
 static class TankHolds
 {
     public static void AddAIHints(Components.GenericStackSpread comp, int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints, Action baseHints)
@@ -117,9 +109,6 @@ static class TankHolds
     }
 }
 
-// Ice Missile (6y on four players, 5.2s after the icon) leaves an ice patch; one landing within ~5y of the Waterspout
-// freezes it into a Gelid Gaol (4.7-5.3y froze it, 9y+ didn't). The ice target nearest the spout takes it there,
-// the rest spread as usual.
 class IceMissile(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.IceMissile, AID.IceMissile, 6f, 5.2f)
 {
     private Actor? Spout => Module.Enemies((uint)OID.GelidGaol).Count == 0 ? Module.Enemies((uint)OID.Waterspout).FirstOrDefault(a => !a.IsDead) : null;
@@ -148,8 +137,6 @@ class IceMissile(BossModule module) : Components.SpreadFromIcon(module, (uint)Ic
     }
 }
 
-// the Gaol only shadows a narrow line: 12-09 survivors were within 0.75y of the centre line, a player 4.25y off it (6.7y behind) died,
-// so the shadow uses 1.2y instead of the 2.88y hitbox
 class UltraFlash(BossModule module) : Components.CastLineOfSightAOE(module, AID.UltraFlash, 80f, false, blockerRadius: 1.2f)
 {
     public override IEnumerable<Actor> BlockerActors() => Module.Enemies((uint)OID.GelidGaol);

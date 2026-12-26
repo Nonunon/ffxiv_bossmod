@@ -34,7 +34,6 @@ public enum AID : uint
     ShockTherapy = 5532, // Boss->self, 3.0s cast, single-target
     ShockTherapyAOE = 5533, // Helper->self, no cast, range 45 circle
 
-    // actions of transformed players
     Browbeat = 5475, // sasquatch, knocks the target back about 20y
     Apothecary = 5476, // either form, turns back
     WingCutter = 5477, // vulture, range 6 cone
@@ -64,7 +63,6 @@ public enum TetherID : uint
 class ShockTherapy(BossModule module) : Components.RaidwideCastDelay(module, AID.ShockTherapy, AID.ShockTherapyAOE, 1f);
 class Glupgloop(BossModule module) : Components.StandardAOEs(module, AID.Glupgloop, 8f);
 
-// baited on the marked player's spot at cast start and leaves a puddle, so the marked player spreads from everyone until then
 class GlupgloopBait(BossModule module) : Components.SpreadFromIcon(module, (uint)IconID.Glupgloop, null, 8f, 8.1f)
 {
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
@@ -76,7 +74,6 @@ class GlupgloopBait(BossModule module) : Components.SpreadFromIcon(module, (uint
 
 class GlupgloopPuddle(BossModule module) : Components.Voidzone(module, 8f, OID.GlupgloopPuddle);
 
-// the 4th Gobjab stuns the tank with Concussion, then the boss winds up (model state 8) and Gobstraights his target ~5s later
 class Gobstraight(BossModule module) : Components.GenericBaitAway(module, AID.Gobstraight, damageType: AIHints.PredictedDamageType.Tankbuster)
 {
     private DateTime _activation;
@@ -119,22 +116,16 @@ class Gobstraight(BossModule module) : Components.GenericBaitAway(module, AID.Go
 
 class Gobbledygroper(BossModule module) : Components.Adds(module, (uint)OID.Gobbledygroper);
 
-// The tower in the middle lights both wall puddles for a while once someone stands next to it.
-// Violet (west) makes a vulture: immune to Gobswing, only has Wing Cutter. Red (east) makes a sasquatch: Browbeat knocks bombs away.
-// Apothecary turns either back. Every drink stacks Goblixer Overgulp, and a lit puddle serves anyone in it, transformed or not,
-// again every ~3s, so it's off limits except for the one drink.
 class Goblixers(BossModule module) : BossComponent(module)
 {
     public static readonly WPos TowerPos = new(0f, -190f);
     public static readonly WPos VulturePos = new(-16f, -190f);
     public static readonly WPos SasquatchPos = new(16f, -190f);
-    public const float Radius = 4f; // tower and both puddles, measured in game
+    public const float Radius = 4f;
     private const float CornerOffset = 17f;
 
     public bool PuddlesLit { get; private set; }
     public bool TowerOn { get; private set; }
-    // from Boost's cast start until his model state drops back from 4 to 0, ~1.5-2s after the 4th Gobswing (after its damage lands;
-    // two BMR players died ~1.2s after the 4th cast event). Relaxant is not the end: it follows Gobstraight, 36s later here.
     public bool BoostPending { get; private set; }
     private bool _boosted;
     private DateTime _boostEnd;
@@ -151,7 +142,6 @@ class Goblixers(BossModule module) : BossComponent(module)
 
     public IEnumerable<Actor> LiveBombs() => Module.Enemies((uint)OID.Smartbomb).Where(b => !b.IsDead);
 
-    // bombs go to the corner farthest from the boss, so the party can stay on the boss side
     public WPos BombCorner()
     {
         var boss = Module.PrimaryActor.Position;
@@ -162,7 +152,6 @@ class Goblixers(BossModule module) : BossComponent(module)
 
     public const float CornerDone = 8f;
 
-    // bombs still worth pushing: out of the corner and with time left to reach them and Browbeat
     public IEnumerable<Actor> BombsToPush(Actor? pusher = null)
     {
         var corner = BombCorner();
@@ -170,14 +159,12 @@ class Goblixers(BossModule module) : BossComponent(module)
         return LiveBombs().Where(b => !b.Position.InCircle(corner, CornerDone) && (bursts == null || bursts.TimeLeft(b) > (pusher == null ? 0f : (b.Position - pusher.Position).Length() / 6f) + 4f));
     }
 
-    // Browbeat knocks the bomb straight away from us, so stand on the far side of it from the corner
     private WPos PushSpot(Actor bomb) => bomb.Position - (BombCorner() - bomb.Position).Normalized() * (bomb.HitboxRadius + 1.5f);
 
     private bool NeedVulture(Actor actor) => TowerOn && BoostPending && !IsVulture(actor);
     private bool NeedSasquatch(Actor actor) => TowerOn && !BoostPending && actor.Role != Role.Tank && !IsVulture(actor) && !IsSasquatch(actor)
         && BombsToPush().Any() && !Raid.WithoutSlot().Any(IsSasquatch);
 
-    // lit puddles this player has no business in
     private IEnumerable<WPos> PuddlesToAvoid(Actor actor)
     {
         if (!PuddlesLit)
@@ -239,12 +226,11 @@ class Goblixers(BossModule module) : BossComponent(module)
     {
         var pushed = IsSasquatch(actor) ? BombsToPush(actor).MinBy(b => (b.Position - actor.Position).LengthSq()) : null;
         foreach (var p in PuddlesToAvoid(actor))
-            if (pushed == null || !PushSpot(pushed).InCircle(p, Radius + 1.5f)) // getting the bomb away matters more than a drink
+            if (pushed == null || !PushSpot(pushed).InCircle(p, Radius + 1.5f))
                 hints.AddForbiddenZone(ShapeDistance.Circle(p, Radius + 0.5f));
 
         if (NeedVulture(actor) || NeedSasquatch(actor))
         {
-            // aim a bit inside the room from the puddle centres, which sit 4y off the wall
             var dest = !PuddlesLit ? TowerPos : NeedVulture(actor) ? VulturePos + new WDir(1.5f, 0) : SasquatchPos - new WDir(1.5f, 0);
             var radius = PuddlesLit ? 2f : Radius - 1f;
             if (NeedVulture(actor))
@@ -258,7 +244,6 @@ class Goblixers(BossModule module) : BossComponent(module)
         {
             if (BoostPending)
             {
-                // Wing Cutter is a cone from the bird's facing, so keep near the boss and face him
                 var boss = Module.PrimaryActor;
                 hints.GoalZones.Add(AIHints.GoalSingleTarget(boss.Position, 5f + boss.HitboxRadius, 1f));
                 if (actor.Position.InCircle(boss.Position, 5.5f + boss.HitboxRadius))
@@ -276,7 +261,7 @@ class Goblixers(BossModule module) : BossComponent(module)
         else if (IsSasquatch(actor))
         {
             if (pushed == null && LiveBombs().Any(b => !b.Position.InCircle(BombCorner(), CornerDone)))
-                return; // too late to push the rest, BigBurst's zones take over
+                return;
             if (pushed == null)
             {
                 EnsureRegistered(AID.Apothecary);
@@ -343,7 +328,6 @@ class BigBurst(BossModule module) : Components.GenericAOEs(module)
             if (b.Bomb.IsDeadOrDestroyed)
                 continue;
             var risky = (b.Activation - now).TotalSeconds <= RiskyWindow;
-            // the sasquatch has to walk up to the bombs it can still push in time; the rest it runs from like everyone else
             if (Goblixers.IsSasquatch(actor) && Module.FindComponent<Goblixers>() is var g && g != null && g.BombsToPush(actor).Contains(b.Bomb))
                 continue;
             yield return new(circle, b.Bomb.Position, default, b.Activation, risky ? ArenaColor.Danger : ArenaColor.AOE, risky);

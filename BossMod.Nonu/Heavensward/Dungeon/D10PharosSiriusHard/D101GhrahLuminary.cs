@@ -48,8 +48,6 @@ class CorruptionAdds(BossModule module) : Components.AddsMulti(module, [(uint)OI
 
 class PoisonPuddle(BossModule module) : Components.Voidzone(module, 4.5f, OID.PoisonPuddle, a => a.EventState == 7);
 
-// Prey passes on contact: run it into one of the passive mobs circling the room before Aetheric Mimicry goes off
-// spiders leave poison pools behind and screamers don't, so a spider has to be a lot closer to be worth it
 class Prey(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _screamers = module.Enemies(OID.SiriusScreamer);

@@ -26,7 +26,6 @@ public enum SID : uint
     Heavy = 14
 }
 
-// no cast, but always at the same moments, so the cone only shows then: right after the pull, 9.2s after Inflammable Fumes, and twice after Excretion
 class WildHorn(BossModule module) : Components.Cleave(module, AID.WildHorn, new AOEShapeCone(16.96f, 60f.Degrees()))
 {
     private DateTime _from;
@@ -100,7 +99,6 @@ class Excretion(BossModule module) : Components.SingleTargetCast(module, AID.Exc
 class Heavy(BossModule module) : Components.CleanseHint(module, (uint)SID.Heavy, AID.Excretion);
 class InflammableFumes(BossModule module) : Components.RaidwideCastDelay(module, AID.InflammableFumesVisual, AID.InflammableFumes, 4f);
 
-// the big sac hits the whole room, deadly up close and flat from 20y out
 class SporeSacs(BossModule module) : Components.GenericAOEs(module)
 {
     private readonly List<(Actor sac, AOEShape shape, DateTime activation)> _sacs = [];

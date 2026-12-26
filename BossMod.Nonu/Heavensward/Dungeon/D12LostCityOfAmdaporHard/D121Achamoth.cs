@@ -40,7 +40,6 @@ class NeuroSquama(BossModule module) : Components.RaidwideCast(module, AID.Neuro
 class Enthrallment(BossModule module) : Components.StandardAOEs(module, AID.Enthrallment, new AOEShapeCone(30.5f, 45f.Degrees()));
 class PsychoSquama(BossModule module) : Components.StandardAOEs(module, AID.PsychoSquama, new AOEShapeCone(33.6f, 45f.Degrees()));
 
-// the ghosts copy everyone's spot and facing ~0.7-1.1s after the cast ends and appear up to 0.5s later, so hold still until they are out
 class NeuroSquamaFacing(BossModule module) : Components.CastCounter(module, AID.NeuroSquama)
 {
     private DateTime _activation;
@@ -91,18 +90,16 @@ class NeuroSquamaFacing(BossModule module) : Components.CastCounter(module, AID.
     {
         if (_activation != default)
         {
-            // the arena is ~20y across: from the outer 5y a ghost facing out covers almost nobody
             hints.AddForbiddenZone(ShapeDistance.Circle(Arena.Center, 15), _activation);
             hints.ForbiddenDirections.Add((Angle.FromDirection(Arena.Center - actor.Position), 135.Degrees(), _activation));
         }
     }
 }
 
-// the cloud chases its tethered player at ~4.5y/s and explodes if it catches them: they kite it, everyone else stays off its path
 class ToxicCloud(BossModule module) : Components.GenericAOEs(module, AID.Dissipate)
 {
     private readonly IReadOnlyList<Actor> _clouds = module.Enemies(OID.ToxicSquama);
-    private readonly Dictionary<ulong, ulong> _targets = []; // cloud -> chased player
+    private readonly Dictionary<ulong, ulong> _targets = [];
     private static readonly AOEShapeCircle _circle = new(4);
 
     private Actor? Target(Actor cloud) => _targets.TryGetValue(cloud.InstanceID, out var t) ? WorldState.Actors.Find(t) : null;
@@ -144,9 +141,6 @@ class ToxicCloud(BossModule module) : Components.GenericAOEs(module, AID.Dissipa
     }
 }
 
-// each ghost keeps the facing its player had just after Neuro Squama and casts Enthrallment that way on a fixed rhythm
-// first set: 8.3-9.2s after they appear, then every 10.1s; later sets: 5.7-6.1s, then every 21.1s
-// four crossed cones cover most of the room, so they count as dangerous a bit before the cast to leave time to walk out
 class GhostCones(BossModule module) : Components.GenericAOEs(module)
 {
     private const float Lead = 1.5f;

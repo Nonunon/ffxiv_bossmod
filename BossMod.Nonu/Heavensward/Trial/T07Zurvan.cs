@@ -74,7 +74,6 @@ public enum IconID : uint
     DemonicDive = 62
 }
 
-// cleaves are only shown from 2.5s before they're due
 abstract class MetalCutter(BossModule module, AID aid, AOEShape shape, uint enemyOID = 0) : Components.Cleave(module, aid, shape, enemyOID)
 {
     private bool Imminent => NextExpected != default && WorldState.CurrentTime >= NextExpected.AddSeconds(-2.5f);
@@ -100,7 +99,6 @@ abstract class MetalCutter(BossModule module, AID aid, AOEShape shape, uint enem
 
 class MetalCutterP1 : MetalCutter
 {
-    // the first one comes right at the pull
     public MetalCutterP1(BossModule module) : base(module, AID.MetalCutterP1, new AOEShapeCone(37.4f, 45f.Degrees()))
     {
         NextExpected = WorldState.FutureTime(2);
@@ -125,7 +123,6 @@ class MetalCutterP1 : MetalCutter
     }
 }
 
-// one cleave 6.1s after each Demonic Dive, Sarva and Ice and Fire, sometimes 8.2s after the dive
 class MetalCutterP2(BossModule module) : MetalCutter(module, AID.MetalCutterP2, new AOEShapeCone(35.3f, 45f.Degrees()), (uint)OID.BossP2)
 {
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -143,7 +140,6 @@ class MetalCutterP2(BossModule module) : MetalCutter(module, AID.MetalCutterP2, 
 class FlareStar(BossModule module) : Components.StandardAOEs(module, AID.FlareStar, 6f);
 class TwinSpiritFirst(BossModule module) : Components.ChargeAOEs(module, AID.TwinSpiritFirst, 5);
 class TwinSpiritSecond(BossModule module) : Components.ChargeAOEs(module, AID.TwinSpiritSecond, 5);
-// the dive lands on a location, not on the marked healer, so the stock clear-by-target never fires
 class DemonicDive(BossModule module) : Components.StackWithIcon(module, (uint)IconID.DemonicDive, AID.DemonicDive, 7f, 5.2f, 7)
 {
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -160,7 +156,6 @@ class SouthernCross(BossModule module) : Components.StandardAOEs(module, AID.Sou
 class Comet(BossModule module) : Components.StandardAOEs(module, AID.Comet, 4f);
 class MeracydianMeteor(BossModule module) : Components.CastHint(module, AID.MeracydianMeteor, "Kill the Execrated Wit!", true);
 class Tyrfing(BossModule module) : Components.SingleTargetCast(module, AID.Tyrfing);
-// Fire III is a 5y circle on the Tyrfing target about 5s after the combo ends
 class FireIII(BossModule module) : Components.GenericBaitAway(module, AID.FireIII, centerAtTarget: true)
 {
     private static readonly AOEShapeCircle _shape = new(5);
@@ -187,7 +182,6 @@ class FireIII(BossModule module) : Components.GenericBaitAway(module, AID.FireII
 class BitingHalberd(BossModule module) : Components.StandardAOEs(module, AID.BitingHalberd, new AOEShapeCone(55.27f, 135.Degrees()));
 class TailEnd(BossModule module) : Components.StandardAOEs(module, AID.TailEnd, 15);
 
-// Ahura Mazda hits everyone 9.6s after the third Sarva (9.4-9.7 over nine logs)
 class AhuraMazda(BossModule module) : Components.RaidwideInstant(module, AID.AhuraMazda, 9.6f)
 {
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -212,7 +206,6 @@ class FlamingHalberdVoidzone(BossModule module) : Components.Voidzone(module, 8,
 class IcyVoidzone(BossModule module) : Components.Voidzone(module, 5, OID.IcyVoidzone, a => a.EventState == 7);
 class SouthernCrossVoidzone(BossModule module) : Components.Voidzone(module, 6, OID.SouthernCrossVoidzone, a => a.EventState == 7);
 
-// a quarter of the floor starts to glow, falls 5s later and is gone until 10s after The Purge
 class Platforms(BossModule module) : Components.GenericAOEs(module)
 {
     private static readonly AOEShapeCone _shape = new(20f, 45f.Degrees());
@@ -253,8 +246,6 @@ class Platforms(BossModule module) : Components.GenericAOEs(module)
     }
 }
 
-// Infinite Fire players soak fire towers, Infinite Ice players soak ice towers; each tower needs at least one player of its color
-// towers exist for 6s before they become visible, and go off 8.5s after that
 class BrokenSeal(BossModule module) : BossComponent(module)
 {
     private readonly List<Actor> _towers = [];
@@ -279,7 +270,6 @@ class BrokenSeal(BossModule module) : BossComponent(module)
         var own = _towers.Where(t => Matches(t, actor)).ToList();
         if (own.Count == 0)
             return;
-        // towers nobody else has come first, as long as there's time to get there
         var open = own.Where(t => !Covered(t, actor) && WorldState.FutureTime((t.Position - actor.Position).Length() / 6 + 0.3f) < _activation).ToList();
         hints.AddForbiddenZone(ShapeDistance.Union([.. (open.Count > 0 ? open : own).Select(t => ShapeDistance.Circle(t.Position, Radius - 0.5f))]).Inverted(), _activation);
     }
@@ -351,7 +341,6 @@ class T07ZurvanStates : StateMachineBuilder
 [ModuleInfo(Contributors = "LTS & Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 223, NameID = 5567)]
 public class T07Zurvan(ModuleInit init) : BossModule(init, default, P1Floor)
 {
-    // phase 1 Zurvan fills the middle, nobody can stand closer than 5.4y; the hole is gone in phase 2
     private static readonly ArenaBoundsCustom P1Floor = new(20, new(CurveApprox.Donut(5.4f, 20, 0.05f)));
     public static readonly ArenaBoundsCircle FullFloor = new(20);
 

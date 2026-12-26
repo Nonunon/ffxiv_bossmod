@@ -1,17 +1,10 @@
 namespace BossMod.Heavensward.Raid.A8NOnslaughter;
 
-// Brute Justice runs a fixed cycle (same timings in both kills, from the Double Rocket Punch cast): Double Rocket Punch, Missile Command
-// -> Long Needle, Flarethrower, Apocalyptic Ray, Super Jump, Flarethrower, Missile Command -> Short Needle x3, Double Rocket Punch,
-// Flarethrower, Missile Command -> Long Needle, Mega Beam, J Kick. Then the split: Blaster + Vortexer, Brawler, Swindler and Onslaughter
-// each do one thing, untargetable, and Brute Justice comes back to start over.
-
 class DoubleRocketPunch(BossModule module) : Components.CastSharedTankbuster(module, AID.DoubleRocketPunch, 3f);
 class MegaBeamBJ(BossModule module) : Components.StandardAOEs(module, AID.MegaBeamBJ, new AOEShapeRect(75.4f, 3f));
 class LongNeedlePuddle(BossModule module) : Components.StandardAOEs(module, AID.LongNeedlePuddle, 6f);
 class LongNeedleStack(BossModule module) : Components.StackWithIcon(module, (uint)IconID.LongNeedle, AID.LongNeedleStack, 6f, 5.8f, 2, 8);
 
-// lands on the target's spot at the cast end and hits everyone within 10y (8.1-10.2y hit, 14y+ safe) with a knockback;
-// the target is usually still moving, so the AI keeps 2y more than the circle (12-09 MCH was clipped on its edge)
 class SuperJump(BossModule module) : Components.BaitAwayCast(module, AID.SuperJump, new AOEShapeCircle(10f), true)
 {
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
@@ -23,8 +16,6 @@ class SuperJump(BossModule module) : Components.BaitAwayCast(module, AID.SuperJu
     }
 }
 
-// Flarethrower (no cast, 90-degree cone at the tank) comes 5.3s after the first Double Rocket Punch of the cycle, 6.2s after Super Jump
-// and 7.1s after the second Double Rocket Punch; hits seen out to 44 degrees off the tank, misses from 48
 class Flarethrower(BossModule module) : TimedTankBait(module, AID.Flarethrower, new AOEShapeCone(36.4f, 45f.Degrees()), false)
 {
     private int _punches;
@@ -49,7 +40,6 @@ class Flarethrower(BossModule module) : TimedTankBait(module, AID.Flarethrower, 
     }
 }
 
-// the cast is a visual, then 5 ticks ~1.07s apart along its rotation from 0.6s after it ends: stand behind the boss
 class ApocalypticRay(BossModule module) : Components.GenericAOEs(module, AID.ApocalypticRay)
 {
     private static readonly AOEShapeCone _shape = new(30.4f, 45f.Degrees());
@@ -73,7 +63,6 @@ class ApocalypticRay(BossModule module) : Components.GenericAOEs(module, AID.Apo
     }
 }
 
-// Missile Command opens each needle: 1st and 3rd of the cycle are Long Needle, the 2nd is Short Needle (3 raidwides, 2.1s then 3s apart)
 class ShortNeedle(BossModule module) : Components.CastCounter(module, AID.ShortNeedle)
 {
     private int _commands;
@@ -116,7 +105,6 @@ class ShortNeedle(BossModule module) : Components.CastCounter(module, AID.ShortN
     }
 }
 
-// J Kick (raidwide, no cast) lands 5.3s after Mega Beam; Brute Justice is untargetable from just before it until the split ends
 class JKick(BossModule module) : Components.RaidwideInstant(module, AID.JKick, 5.3f)
 {
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -127,8 +115,6 @@ class JKick(BossModule module) : Components.RaidwideInstant(module, AID.JKick, 5
     }
 }
 
-// split: Onslaughter lands in the middle (Drop does no damage itself) and 100-megatonze Shock follows 1.1s later, then one Mega Beam.
-// The Shock is proximity damage: 5658 at 9.3y and 1672 at 17.0y counting shields, flat (~900-1300, tanks ~500-650) from 19.3y out.
 class HundredMegatonzeShock(BossModule module) : Components.SimpleGenericAOE(module, AID.HundredMegatonzeShock, new AOEShapeCircle(18f))
 {
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
@@ -151,7 +137,6 @@ class HundredMegatonzeShock(BossModule module) : Components.SimpleGenericAOE(mod
     }
 }
 
-// the robots merge into Brute Justice: Transform hits everyone and knocks back 9.9-10.1s after it spawns (when this phase starts)
 class Transform : Components.RaidwideInstant
 {
     public Transform(BossModule module) : base(module, AID.Transform, 10f, "Raidwide + knockback (Transform)")

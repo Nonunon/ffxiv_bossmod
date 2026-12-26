@@ -52,7 +52,6 @@ class GravityDrop(BossModule module) : Components.StandardAOEs(module, AID.Gravi
 class MeteorImpact(BossModule module) : Components.ProximityAOEs(module, AID.MeteorImpact, 15f);
 class Comet(BossModule module) : Components.StandardAOEs(module, AID.Comet, 4f);
 
-// standing in a circle of the right kind gives the status that makes the next property harmless; it falls off within a second of stepping out, so stay in until it hits
 abstract class PropertyCircles(BossModule module, OID circleOID, SID statusID, AID resolveCast, float radius, string hint) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _circles = module.Enemies(circleOID);
@@ -95,7 +94,6 @@ abstract class PropertyCircles(BossModule module, OID circleOID, SID statusID, A
 class Quakes(BossModule module) : PropertyCircles(module, OID.LevitationCircle, SID.Levitation, AID.Quakes, 6, "Stay in a levitation circle!");
 class Tornados(BossModule module) : PropertyCircles(module, OID.GravityCircle, SID.Leaden, AID.TornadosVisual, 5, "Stay in a gravity circle!");
 
-// stepping into water toggles Imp: it cures imps and turns everyone else into one
 class WaterCircles(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _circles = module.Enemies(OID.WaterCircle);
@@ -135,7 +133,6 @@ class WaterCircles(BossModule module) : BossComponent(module)
     }
 }
 
-// two rocks drop while the Behemoth casts for 24s, anyone without a rock between them and the middle gets hit by the meteor
 class BehemothWard(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _wards = module.Enemies(OID.BehemothWard);
@@ -160,7 +157,6 @@ class BehemothWard(BossModule module) : BossComponent(module)
     }
 }
 
-// the cover is short: people 9y+ straight behind a rock or leaning out of its side still got hit, everyone right behind it lived
 class EclipticMeteor(BossModule module) : Components.CastCounter(module, AID.EclipticMeteor)
 {
     private static readonly WPos _origin = new(364, -154);

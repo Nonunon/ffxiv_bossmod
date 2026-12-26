@@ -46,8 +46,6 @@ class AmdaporiGargoyle(BossModule module) : Components.Adds(module, (uint)OID.Am
 class AncientHolyVisual(BossModule module) : Components.RaidwideCast(module, AID.AncientHolyVisual, "Kill the sphere!");
 class ArcaneSphere(BossModule module) : Components.Adds(module, (uint)OID.ArcaneSphere, 2);
 
-// orbs grow until they explode on everyone; step in to pop them early, but not with the matching resistance down from Ancient Libra
-// (wind down skips aero orbs, earth down skips stone orbs); the healer goes first, DPS join after 2s, the tank after 4s
 class Orbs(BossModule module) : BossComponent(module)
 {
     private readonly IReadOnlyList<Actor> _wind = module.Enemies(OID.WindOrb);
@@ -86,7 +84,6 @@ class Orbs(BossModule module) : BossComponent(module)
         _ => 2
     };
 
-    // other players may not follow any assignment, so everyone whose turn has come races for the nearest orb they can take
     private bool CanPop(Actor orb, Actor player) => SafeToPop(orb, player) && JoinDelay(player) <= Age(orb);
     private Actor? MyOrb(Actor actor) => ActiveOrbs.Where(o => CanPop(o, actor)).MinBy(o => (o.Position - actor.Position).LengthSq());
 

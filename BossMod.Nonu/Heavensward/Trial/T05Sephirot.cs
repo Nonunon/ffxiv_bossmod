@@ -82,7 +82,6 @@ class EarthShaker(BossModule module) : Components.BaitAwayIcon(module, new AOESh
     public override Actor? BaitSource(Actor target) => ((T05Sephirot)Module).BossP3();
 }
 
-// the tank cast is followed by three random 5y hits, so everyone spreads until they land
 class DaatSpread(BossModule module) : Components.GenericStackSpread(module)
 {
     private int _randomHits;
@@ -104,7 +103,6 @@ class DaatSpread(BossModule module) : Components.GenericStackSpread(module)
     }
 }
 
-// the wind circle lifts players up, standing in it dodges Pillar of Severity
 class Ascension(BossModule module) : Components.SimpleGenericAOE(module, AID.Ascension, new AOEShapeCircle(5), invertedText: "Stand in the Ascension circle!")
 {
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
