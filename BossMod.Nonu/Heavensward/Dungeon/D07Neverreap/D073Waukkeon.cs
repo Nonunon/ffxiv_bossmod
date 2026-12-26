@@ -178,5 +178,5 @@ class D073WaukkeonStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 33, NameID = 3740, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 33, NameID = 3740)]
 public class D073Waukkeon(ModuleInit init) : BossModule(init, new(171.7f, -341.7f), new ArenaBoundsCircle(18));

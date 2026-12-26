@@ -73,5 +73,5 @@ class D071NunyenuncStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 33, NameID = 3726, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 33, NameID = 3726)]
 public class D071Nunyenunc(ModuleInit init) : BossModule(init, new(53.9f, 221.6f), new ArenaBoundsCircle(20));

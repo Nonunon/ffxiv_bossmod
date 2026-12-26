@@ -167,5 +167,5 @@ class D072CanuVanuStates : StateMachineBuilder
     }
 }
 
-[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 33, NameID = 3734, Incomplete = true)]
+[ModuleInfo(Contributors = "Nonu", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 33, NameID = 3734)]
 public class D072CanuVanu(ModuleInit init) : BossModule(init, new(170.8f, -9.8f), new ArenaBoundsCircle(19.5f));
